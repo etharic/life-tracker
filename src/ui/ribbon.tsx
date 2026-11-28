@@ -1,8 +1,15 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { StyleSheet, View, type ColorValue } from 'react-native';
 
 import { T } from './text';
 import { GUTTER, space } from './theme';
+
+/**
+ * How far a ribbon reaches past the page's content on each side. Normally the gutter, so it runs
+ * from one screen edge to the other; on Today, where the goal and hobby strips own the screen's
+ * edges, it stops at their lanes.
+ */
+export const RibbonReach = createContext(GUTTER);
 
 /**
  * A ribbon: a band of soft colour from one edge of the screen to the other, with no corners and
@@ -22,8 +29,14 @@ export function Ribbon({
   soft: ColorValue;
   children: ReactNode;
 }) {
+  const reach = useContext(RibbonReach);
   return (
-    <View style={[styles.ribbon, { backgroundColor: soft }]}>
+    <View
+      style={[
+        styles.ribbon,
+        { backgroundColor: soft, marginHorizontal: -reach, paddingRight: Math.max(reach - space.xs, space.s) },
+      ]}
+    >
       <View style={styles.side} accessible accessibilityRole="header" accessibilityLabel={label}>
         <T
           variant="caption"

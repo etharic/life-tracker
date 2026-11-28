@@ -221,7 +221,7 @@ export function TodayGroup({ date, locked }: { date: ISODate; locked?: boolean }
  * What keeps a goal or hobby going: its run of days once there is one (the pull of not breaking
  * it), otherwise how the month is going.
  */
-function useHabitMeta(date: ISODate, c: Category): string | undefined {
+export function useHabitMeta(date: ISODate, c: Category): string | undefined {
   const setup = useMonth(monthOf(date)).setup;
   const bankId = setup
     ? (c in setup.goals ? setup.goals[c as GoalCategory] : setup.hobbies[c as HobbyCategory]).bankId
@@ -233,13 +233,13 @@ function useHabitMeta(date: ISODate, c: Category): string | undefined {
   return run >= 2 ? `${run} days running` : stat.passed ? `${stat.ticked} of ${stat.passed} days` : undefined;
 }
 
-function HabitDot({ date, ...props }: { date: ISODate } & Omit<ComponentProps<typeof HoldDot>, 'meta'>) {
+export function HabitDot({ date, ...props }: { date: ISODate } & Omit<ComponentProps<typeof HoldDot>, 'meta'>) {
   const meta = useHabitMeta(date, props.category);
   return <HoldDot {...props} meta={meta} />;
 }
 
 /** A tapped goal's name and how it is going, in its colour, for a few seconds. */
-function GoalInfo({
+export function GoalInfo({
   date,
   category,
   name,
@@ -276,7 +276,7 @@ function GoalInfo({
  * Time on a hobby today, under the rings: a tick is an hour; more can be added in half hours.
  * Down to nothing clears the tick.
  */
-function HoursRow({
+export function HoursRow({
   date,
   category,
   name,
@@ -342,9 +342,12 @@ export function JournalGroup({
   full,
   titled = true,
   locked,
+  hideFeeling,
 }: {
   date: ISODate;
   isToday: boolean;
+  /** Today shows how the day felt in its own ribbon above, so the entry leaves it out. */
+  hideFeeling?: boolean;
   full?: boolean;
   /** Today puts the entry first and needs no title over it. */
   titled?: boolean;
@@ -352,7 +355,7 @@ export function JournalGroup({
   locked?: boolean;
 }) {
   const day = useDay(date);
-  const f = feeling(day.feeling);
+  const f = hideFeeling ? null : feeling(day.feeling);
   const hasEntry = !!(day.title || day.writing || day.media.length);
   const write = () => router.push(`/close-day/${date}`);
 

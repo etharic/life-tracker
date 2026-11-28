@@ -5,9 +5,12 @@ import Animated from 'react-native-reanimated';
 import { formatTitle, monthOf } from '@/domain/dates';
 import { unjudgedMisogi } from '@/domain/misogi';
 import { misogiOf, NAMES } from '@/domain/names';
-import { JournalGroup, NoSetupNote, TodayGroup, useActiveChallenges, WeekGroup } from '@/features/day/day-layout';
+import { AllDone } from '@/features/day/all-done';
+import { JournalGroup, NoSetupNote, useActiveChallenges, WeekGroup } from '@/features/day/day-layout';
+import { FeelingToday } from '@/features/day/feeling-today';
+import { HabitStrips, STRIP_LANE } from '@/features/day/habit-strips';
 import { ChallengesRow } from '@/features/day/challenges-tile';
-import { useMonth, usePrompts, useStreaks, useToday } from '@/features/hooks';
+import { orderedGoals, orderedHobbies, useDay, useMonth, usePrompts, useStreaks, useToday } from '@/features/hooks';
 import { PromptCard, UpkeepRow } from '@/features/prompts/prompt-card';
 import { judgeMisogi } from '@/features/year/commit';
 import { useJournal } from '@/state/journal';
@@ -15,7 +18,8 @@ import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { Press } from '@/ui/press';
 import { Screen, TopBar } from '@/ui/layout';
-import { colors, space } from '@/ui/theme';
+import { RibbonReach } from '@/ui/ribbon';
+import { colors, GUTTER, space } from '@/ui/theme';
 import { useBump } from '@/ui/use-pop';
 import { RollingText } from '@/ui/rolling-text';
 
@@ -107,47 +111,63 @@ function DayMenu() {
 }
 
 /**
- * Today, in the order a day is lived and looked at: what is due (a prompt card, only when
- * something is), the eight goal and hobby circles in one line, the challenges row and the
- * journal row (each opens its own screen), then this week's commitments.
+ * Today, top to bottom: what is due (a prompt card, only when something is), how today felt, the
+ * challenges row and the journal row (each opens its own screen), then this week's commitments.
+ * The goals and hobbies are not in the page: they are two strips down the screen's edges from its
+ * middle, where a thumb reaches them, and the page keeps a lane clear for them on each side.
  */
 export default function TodayScreen() {
   const today = useToday();
   const prompts = usePrompts();
   const { current } = useStreaks();
   const month = useMonth(monthOf(today));
+  const day = useDay(today);
   const setupSkipped = !month.setup && !prompts.some((p) => p.kind === 'setup');
   const challenges = useActiveChallenges();
+  const setup = month.setup;
+  const allDone =
+    !!setup && orderedGoals(setup).every((c) => day.goals[c]) && orderedHobbies(setup).every((c) => day.hobbies[c]);
+  // The strips own the screen's edges only when there is a month to tick.
+  const lane = setup ? STRIP_LANE : GUTTER;
 
   return (
-    <Screen topInset>
-      <TopBar
-        title={formatTitle(today)}
-        trailing={
-          <View style={styles.trailing}>
-            <Streak days={current} />
-            <DayMenu />
-          </View>
-        }
-      />
-      <PromptCard prompts={prompts} />
-      {setupSkipped ? <NoSetupNote date={today} /> : null}
-      <View style={styles.groups}>
-        <TodayGroup date={today} />
-        {/* Two rows that each open their own screen sit together, as one group. */}
-        <View>
-          <ChallengesRow active={challenges} />
-          {/* The row itself says "Journal": no title over it. */}
-          <JournalGroup date={today} isToday titled={false} />
+    <View style={styles.fill}>
+      <Screen topInset contentContainerStyle={{ paddingHorizontal: lane }}>
+        <View style={{ marginHorizontal: GUTTER - lane }}>
+          <TopBar
+            title={formatTitle(today)}
+            trailing={
+              <View style={styles.trailing}>
+                <Streak days={current} />
+                <DayMenu />
+              </View>
+            }
+          />
         </View>
-        <WeekGroup date={today} />
-        <UpkeepRow prompts={prompts} />
-      </View>
-    </Screen>
+        <RibbonReach.Provider value={setup ? 4 : GUTTER}>
+          <PromptCard prompts={prompts} />
+          {setupSkipped ? <NoSetupNote date={today} /> : null}
+          <View style={styles.groups}>
+            <FeelingToday date={today} />
+            <AllDone date={today} done={allDone} streak={current} />
+            {/* Two rows that each open their own screen sit together, as one group. */}
+            <View>
+              <ChallengesRow active={challenges} />
+              {/* The row itself says "Journal": no title over it; how today felt is above. */}
+              <JournalGroup date={today} isToday titled={false} hideFeeling />
+            </View>
+            <WeekGroup date={today} />
+            <UpkeepRow prompts={prompts} />
+          </View>
+        </RibbonReach.Provider>
+      </Screen>
+      <HabitStrips date={today} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   groups: { gap: space.xxl },
   trailing: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   more: {

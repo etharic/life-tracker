@@ -82,17 +82,21 @@ export default function CloseDaySheet() {
         onClose={() => router.back()}
       />
       <Screen footer={<Button title="Save" onPress={save} />}>
-        {/* The one place the day's feeling is chosen; Today shows the answer. All on the page, no boxes. */}
-        <View style={styles.gap}>
-          <T variant="subhead" weight="600" tone="ink2" accessibilityRole="header">
-            {date === today ? 'How did today feel?' : 'How did the day feel?'}
-          </T>
-          <FeelingDial
-            value={day.feeling}
-            onChange={(v) => useJournal.getState().updateDay(date, (d) => void (d.feeling = v))}
-          />
-        </View>
-        <Divider inset={0} />
+        {/* Today's feeling is set on Today itself; a past day's is set here. All on the page, no boxes. */}
+        {date === today ? null : (
+          <>
+            <View style={styles.gap}>
+              <T variant="subhead" weight="600" tone="ink2" accessibilityRole="header">
+                How did the day feel?
+              </T>
+              <FeelingDial
+                value={day.feeling}
+                onChange={(v) => useJournal.getState().updateDay(date, (d) => void (d.feeling = v))}
+              />
+            </View>
+            <Divider inset={0} />
+          </>
+        )}
         <Field
           // The field's name sits inside it, as its placeholder: no line spent on a label.
           value={title}

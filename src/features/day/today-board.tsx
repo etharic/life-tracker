@@ -52,6 +52,17 @@ export type HabitKind = 'goal' | 'hobby';
 /** The hello hop plays once per launch, the first time the circles are seen. */
 let introduced = false;
 
+/** Plays the hello hop the first time it is asked in a launch (Today's strips or the row). */
+export function takeIntro(): boolean {
+  if (introduced) return false;
+  introduced = true;
+  return true;
+}
+
+/** Today's strips: circle size and the space between circles. */
+export const STRIP_DOT = 46;
+export const STRIP_GAP = 14;
+
 /**
  * One goal or hobby on Today as a small circle with its symbol (after Instagram's story circles,
  * smaller): goals in ember, hobbies in sage. Touch and hold and the ring fills under the
@@ -236,15 +247,18 @@ export function DotStrip({
 }
 
 /** Four circles that hop in turn when the last of them is ticked (after Apple Fitness's closed rings). */
-function WaveGroup({
+export function WaveGroup({
   done,
   intro,
   offset,
+  vertical,
   children,
 }: {
   done: number;
   intro: boolean;
   offset: number;
+  /** A column of circles (Today's strips) rather than a row. */
+  vertical?: boolean;
   children: ReactNode;
 }) {
   // Counts each time the group becomes full while on screen (not when it opens already full).
@@ -258,7 +272,7 @@ function WaveGroup({
     return () => clearTimeout(t);
   }, [done]);
   return (
-    <View style={styles.wave}>
+    <View style={vertical ? styles.waveColumn : styles.wave}>
       {Children.map(children, (c, i) => (
         <Wave index={i} play={wave} intro={intro ? offset + i : undefined}>
           {c}
@@ -322,6 +336,7 @@ export interface ActiveChallenge {
 const styles = StyleSheet.create({
   strip: { flexDirection: 'row', justifyContent: 'center' },
   wave: { flexDirection: 'row', gap: DOT_GAP },
+  waveColumn: { flexDirection: 'column', gap: STRIP_GAP },
   dot: { alignItems: 'center', justifyContent: 'center' },
   dotFace: { position: 'absolute', borderRadius: 999 },
   dotPressed: { opacity: 0.85 },
