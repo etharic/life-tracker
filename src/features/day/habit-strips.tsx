@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Settings, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { monthOf } from '@/domain/dates';
 import {
@@ -15,8 +14,6 @@ import {
 import { orderedGoals, orderedHobbies, useDay, useMonth } from '@/features/hooks';
 import { useJournal } from '@/state/journal';
 import { haptic } from '@/ui/haptics';
-import { enterSoft, exitSoft } from '@/ui/motion';
-import { T } from '@/ui/text';
 import { colors, radius, space } from '@/ui/theme';
 
 import { GoalInfo, HabitDot, HoursRow } from './day-layout';
@@ -36,19 +33,24 @@ export const STRIP_LANE = EDGE + STRIP_DOT + 6;
  * on the right, four circles each. They stay put while the page scrolls. Hold a circle to tick
  * it; a tap on a goal names it beside its circle, a tap on a hobby opens its time beside it.
  */
-export function HabitStrips({ date }: { date: ISODate }) {
+export function HabitStrips({
+  date,
+  learned,
+  onLearn,
+}: {
+  date: ISODate;
+  /** The first circle has been held (the page then drops its how-to line). */
+  learned: boolean;
+  onLearn: () => void;
+}) {
   const { height } = useWindowDimensions();
   const setup = useMonth(monthOf(date)).setup;
   const day = useDay(date);
   const [timing, setTiming] = useState<HobbyCategory | null>(null);
   const [info, setInfo] = useState<GoalCategory | null>(null);
   const [intro] = useState(takeIntro);
-  // Until the first circle is held, one line beside the strips says how. Kept on the phone.
-  const [learned, setLearned] = useState(() => !!Settings.get('LTRingsLearned'));
   const learn = () => {
-    if (learned) return;
-    Settings.set({ LTRingsLearned: 1 });
-    setLearned(true);
+    if (!learned) onLearn();
   };
   useEffect(() => {
     if (!info) return;
@@ -161,19 +163,6 @@ export function HabitStrips({ date }: { date: ISODate }) {
           <HoursRow date={date} category={timing} name={setup.hobbies[timing].text} onClose={() => setTiming(null)} />
         </View>
       ) : null}
-      {/* Until the first hold: how to tick, and which side is which. */}
-      {!learned && !info && !timing ? (
-        <Animated.View
-          entering={enterSoft}
-          exiting={exitSoft}
-          pointerEvents="none"
-          style={[styles.bubble, styles.fromLeft, styles.tip, { top: top - 58 }]}
-        >
-          <T variant="footnote" tone="ink2">
-            Touch and hold a circle to tick it off. Goals on the left, hobbies on the right.
-          </T>
-        </Animated.View>
-      ) : null}
     </View>
   );
 }
@@ -195,7 +184,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   fromLeft: { left: STRIP_LANE, maxWidth: 280 },
-  tip: { right: STRIP_LANE },
   panel: {
     position: 'absolute',
     left: STRIP_LANE,

@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { ActionSheetIOS, Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { ActionSheetIOS, Pressable, Settings, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { formatTitle, monthOf } from '@/domain/dates';
@@ -19,6 +20,7 @@ import { Icon } from '@/ui/icon';
 import { Press } from '@/ui/press';
 import { Screen, TopBar } from '@/ui/layout';
 import { RibbonReach } from '@/ui/ribbon';
+import { T } from '@/ui/text';
 import { colors, GUTTER, space } from '@/ui/theme';
 import { useBump } from '@/ui/use-pop';
 import { RollingText } from '@/ui/rolling-text';
@@ -129,6 +131,12 @@ export default function TodayScreen() {
     !!setup && orderedGoals(setup).every((c) => day.goals[c]) && orderedHobbies(setup).every((c) => day.hobbies[c]);
   // The strips own the screen's edges only when there is a month to tick.
   const lane = setup ? STRIP_LANE : GUTTER;
+  // Until the first circle is held, one quiet line in the page says how. Kept on the phone.
+  const [learned, setLearned] = useState(() => !!Settings.get('LTRingsLearned'));
+  const learn = () => {
+    Settings.set({ LTRingsLearned: 1 });
+    setLearned(true);
+  };
 
   return (
     <View style={styles.fill}>
@@ -155,19 +163,25 @@ export default function TodayScreen() {
               <ChallengesRow active={challenges} />
               {/* The row itself says "Journal": no title over it; how today felt is above. */}
               <JournalGroup date={today} isToday titled={false} hideFeeling />
+              {setup && !learned ? (
+                <T variant="footnote" tone="ink2" style={styles.tip}>
+                  Touch and hold a circle to tick it off. Goals on the left, hobbies on the right.
+                </T>
+              ) : null}
             </View>
             <WeekGroup date={today} />
             <UpkeepRow prompts={prompts} />
           </View>
         </RibbonReach.Provider>
       </Screen>
-      <HabitStrips date={today} />
+      <HabitStrips date={today} learned={learned} onLearn={learn} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  tip: { textAlign: 'center', paddingTop: space.s },
   groups: { gap: space.xxl },
   trailing: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   more: {
