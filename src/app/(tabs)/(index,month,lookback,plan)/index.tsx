@@ -113,8 +113,8 @@ function DayMenu() {
 }
 
 /**
- * Today, top to bottom: what is due (a prompt card, only when something is), how today felt, the
- * challenges row and the journal row (each opens its own screen), then this week's commitments.
+ * Today, top to bottom: what is due (a prompt card, only when something is), how today felt,
+ * this week's commitments, then the challenges row and the journal row (each opens its own screen).
  * The goals and hobbies are not in the page: they are two strips down the screen's edges from its
  * middle, where a thumb reaches them, and the page keeps a lane clear for them on each side.
  */
@@ -152,12 +152,13 @@ export default function TodayScreen() {
             }
           />
         </View>
-        <RibbonReach.Provider value={setup ? 4 : GUTTER}>
+        <RibbonReach.Provider value={lane}>
           <PromptCard prompts={prompts} />
           {setupSkipped ? <NoSetupNote date={today} /> : null}
           <View style={styles.groups}>
             <FeelingToday date={today} />
             <AllDone date={today} done={allDone} streak={current} />
+            <WeekGroup date={today} />
             {/* Two rows that each open their own screen sit together, as one group. */}
             <View>
               <ChallengesRow active={challenges} />
@@ -169,7 +170,6 @@ export default function TodayScreen() {
                 </T>
               ) : null}
             </View>
-            <WeekGroup date={today} />
             <UpkeepRow prompts={prompts} />
           </View>
         </RibbonReach.Provider>

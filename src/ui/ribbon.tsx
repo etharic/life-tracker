@@ -5,9 +5,9 @@ import { T } from './text';
 import { GUTTER, space } from './theme';
 
 /**
- * How far a ribbon reaches past the page's content on each side. Normally the gutter, so it runs
- * from one screen edge to the other; on Today, where the goal and hobby strips own the screen's
- * edges, it stops at their lanes.
+ * How far the page's content sits from the screen's edges: a ribbon reaches back by this much so
+ * its colour always runs from one screen edge to the other. Normally the gutter; on Today, the
+ * strip lanes, so the ribbon's contents stay clear of the goal and hobby circles.
  */
 export const RibbonReach = createContext(GUTTER);
 
@@ -34,7 +34,13 @@ export function Ribbon({
     <View
       style={[
         styles.ribbon,
-        { backgroundColor: soft, marginHorizontal: -reach, paddingRight: Math.max(reach - space.xs, space.s) },
+        {
+          backgroundColor: soft,
+          marginHorizontal: -reach,
+          // The colour runs to both screen edges; what is inside keeps the page's own margins.
+          paddingLeft: reach - GUTTER + space.s,
+          paddingRight: reach - space.xs,
+        },
       ]}
     >
       <View style={styles.side} accessible accessibilityRole="header" accessibilityLabel={label}>
