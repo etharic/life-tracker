@@ -115,7 +115,7 @@ function DayMenu() {
 /**
  * Today, top to bottom: what is due (a prompt card, only when something is), how today felt,
  * the journal card (which opens the entry, challenges inside it), then this week's commitments.
- * Every section is one card with its title inside it.
+ * No cards: each section is on the paper, told apart by its heading and the space around it.
  * The goals and hobbies are not in the page: they are two strips down the screen's edges from its
  * middle, where a thumb reaches them, and the page keeps a lane clear for them on each side.
  */
@@ -180,7 +180,7 @@ export default function TodayScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   tip: { textAlign: 'center', paddingTop: space.s },
-  groups: { gap: space.l },
+  groups: { gap: space.xxxl },
   trailing: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   more: {
     width: 34,

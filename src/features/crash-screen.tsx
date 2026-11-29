@@ -8,7 +8,7 @@ import { errorText, logError } from '@/storage/error-log';
 import { Button } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
 import { T } from '@/ui/text';
-import { colors, radius, space } from '@/ui/theme';
+import { colors, space } from '@/ui/theme';
 
 // Try again re-renders the same screen; if it fails again, a way back to Today is offered.
 let retried = false;
@@ -78,6 +78,6 @@ const styles = StyleSheet.create({
   body: { padding: space.xl, gap: space.l },
   buttons: { gap: space.m },
   // About six lines of footnote text; longer errors scroll inside the box.
-  box: { maxHeight: 6 * 18 + 2 * space.l, borderRadius: radius.section, backgroundColor: colors.fill },
+  box: { maxHeight: 6 * 18 + 2 * space.l, borderLeftWidth: 3, borderLeftColor: colors.hairline },
   boxContent: { padding: space.l },
 });

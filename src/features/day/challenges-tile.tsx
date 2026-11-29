@@ -6,7 +6,7 @@ import { useDay } from '@/features/hooks';
 import { Icon } from '@/ui/icon';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
-import { colors, radius, space, TARGET } from '@/ui/theme';
+import { colors, space, TARGET } from '@/ui/theme';
 
 import { Ember } from './day-layout';
 import type { ActiveChallenge } from './today-board';
@@ -25,9 +25,9 @@ function mediaLine(media: MediaRef[]): string {
 }
 
 /**
- * Today's journal, as one card (after Apple Journal and Day One): the breathing ember and the
+ * Today's journal, on the paper (after Apple Journal and Day One): the breathing ember and the
  * name, then either the day's own words (its line in the serif face, a glimpse of the writing)
- * or an invitation to write its one line. The whole card opens the entry.
+ * or an invitation to write its one line. A tap anywhere on it opens the entry.
  */
 export function JournalCard({ date }: { date: ISODate }) {
   const day = useDay(date);
@@ -110,15 +110,8 @@ export function ChallengesRow({ active }: { active: ActiveChallenge[] }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 1 },
-  card: {
-    gap: space.m,
-    padding: space.l,
-    backgroundColor: colors.surface,
-    borderRadius: radius.section,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
-    borderCurve: 'continuous',
-  },
+  // On the paper: the ember, the name, then the day's words or the invitation, no card.
+  card: { gap: space.m, paddingVertical: space.xs },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   words: { gap: space.xs },
   icon: {

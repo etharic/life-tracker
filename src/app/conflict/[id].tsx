@@ -102,7 +102,7 @@ export default function ConflictScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
   footer: { gap: space.s },
-  text: { maxHeight: 260, backgroundColor: colors.fill, borderRadius: radius.control, padding: space.m },
+  text: { maxHeight: 260, borderLeftWidth: 3, borderLeftColor: colors.hairline, paddingLeft: space.m },
   mono: { fontFamily: 'Menlo' },
   photo: { width: '100%', height: 220, borderRadius: radius.control },
 });

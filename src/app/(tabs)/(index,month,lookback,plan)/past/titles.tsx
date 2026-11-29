@@ -9,7 +9,7 @@ import { EntryRow } from '@/features/past/entry-row';
 import { useJournal } from '@/state/journal';
 import { Empty } from '@/ui/layout';
 import { T } from '@/ui/text';
-import { colors, GUTTER, radius, space } from '@/ui/theme';
+import { colors, GUTTER, space } from '@/ui/theme';
 
 /** Every day title, newest first, grouped by month. Tap opens the day. */
 export default function DayTitles() {
@@ -67,22 +67,9 @@ export default function DayTitles() {
 const styles = StyleSheet.create({
   list: { flex: 1, backgroundColor: colors.bg },
   header: { marginTop: space.xl, marginBottom: space.s, marginLeft: space.xs },
-  cell: {
-    backgroundColor: colors.surface,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
-    overflow: 'hidden',
-  },
-  first: {
-    borderTopLeftRadius: radius.section,
-    borderTopRightRadius: radius.section,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  last: {
-    borderBottomLeftRadius: radius.section,
-    borderBottomRightRadius: radius.section,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
+  // A plain list on the paper: lines between the titles, no grouped box around them.
+  cell: { marginHorizontal: -space.l },
+  first: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+  last: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
   sepLine: { height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline, marginLeft: space.l },
 });

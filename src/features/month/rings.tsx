@@ -183,7 +183,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     borderRadius: radius.section,
   },
-  ringOpen: { backgroundColor: colors.surface },
+  // The open ring is underlined, as a chosen tab is.
+  ringOpen: { borderBottomWidth: 2.5, borderBottomColor: colors.ink2, borderRadius: 0 },
   ringLabel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, alignSelf: 'stretch' },
   detail: { gap: space.m },
   detailTop: { flexDirection: 'row', alignItems: 'center', gap: space.m },

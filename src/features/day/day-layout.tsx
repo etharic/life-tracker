@@ -68,7 +68,7 @@ export function NoSetupNote({ date }: { date: ISODate }) {
       feedback="highlight"
       onPress={() => router.push(`/setup/${monthOf(date)}`)}
       accessibilityLabel={`Set up ${name}`}
-      style={[styles.card, styles.note]}
+      style={styles.note}
     >
       <T variant="subhead" tone="ink2">{`Goals and hobbies appear here once ${name} is set up.`}</T>
       <T variant="subhead" weight="600" tone="accent">{`Set up ${name}`}</T>
@@ -523,7 +523,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  note: { padding: space.l, gap: space.xs },
+  // A note beside the ember rule, not in a box.
+  note: { gap: space.xs, borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: space.m },
   cardTitle: { paddingHorizontal: space.l },
   ember: { position: 'absolute', width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accent },
   hoursRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, paddingLeft: space.l },

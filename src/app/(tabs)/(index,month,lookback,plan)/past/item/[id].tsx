@@ -16,7 +16,7 @@ import { Icon } from '@/ui/icon';
 import { Empty, Screen, Section } from '@/ui/layout';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
-import { colors, radius, space, TARGET } from '@/ui/theme';
+import { colors, space, TARGET } from '@/ui/theme';
 
 /** One goal's or hobby's history: every month it was used, priority/skill months marked. */
 export default function ItemHistory() {
@@ -129,9 +129,11 @@ const styles = StyleSheet.create({
     gap: space.m,
     minHeight: TARGET,
     paddingHorizontal: space.s,
-    borderRadius: radius.control,
+    borderLeftWidth: 3,
+    borderLeftColor: 'transparent',
   },
-  rowOpen: { backgroundColor: colors.accentSoft },
+  // The open month takes the ember rule down its side, not a tinted box.
+  rowOpen: { borderLeftColor: colors.accent },
   month: { width: 40 },
   pct: { width: 48, textAlign: 'right', fontVariant: ['tabular-nums'] },
   tag: { width: 62, flexDirection: 'row', alignItems: 'center', gap: 3 },

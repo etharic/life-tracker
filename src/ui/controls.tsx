@@ -1,5 +1,5 @@
 import { SegmentedControl } from '@expo/ui/community/segmented-control';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View, type ColorValue, type TextInputProps } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
@@ -308,7 +308,9 @@ interface FieldProps extends TextInputProps {
   minHeight?: number;
 }
 
-export function Field({ label, limit, multiline, minHeight, value, style, ...rest }: FieldProps) {
+export function Field({ label, limit, multiline, minHeight, value, style, onFocus, onBlur, ...rest }: FieldProps) {
+  // Written on a line: a hairline under the words that turns ember while the field is in use.
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.fieldWrap}>
       {label ? (
@@ -324,7 +326,15 @@ export function Field({ label, limit, multiline, minHeight, value, style, ...res
         selectionColor={colors.accent}
         cursorColor={colors.accent}
         textAlignVertical={multiline ? 'top' : 'center'}
-        style={[styles.field, multiline && { minHeight: minHeight ?? 120, paddingTop: 12 }, style]}
+        style={[styles.field, focused && styles.fieldFocused, multiline && { minHeight: minHeight ?? 120 }, style]}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
         {...rest}
       />
       {limit ? (
@@ -371,7 +381,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 54,
     paddingHorizontal: space.xl,
-    borderRadius: radius.section,
+    borderRadius: radius.pill,
   },
   buttonCompact: { minHeight: TARGET, paddingHorizontal: space.l, borderRadius: radius.pill },
   primary: { backgroundColor: colors.accentStrong },
@@ -394,11 +404,12 @@ const styles = StyleSheet.create({
   field: {
     ...type.body,
     color: colors.ink,
-    backgroundColor: colors.fill,
-    borderRadius: radius.control,
-    paddingHorizontal: space.l,
+    paddingHorizontal: 0,
     paddingVertical: space.m,
     minHeight: TARGET + 4,
+    borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    borderBottomColor: colors.boxBorder,
   },
+  fieldFocused: { borderBottomColor: colors.accent },
   counter: { alignSelf: 'flex-end', fontVariant: ['tabular-nums'] },
 });

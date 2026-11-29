@@ -137,7 +137,8 @@ export function SwipeRow({
 
 const styles = StyleSheet.create({
   wrap: { overflow: 'hidden' },
-  row: { backgroundColor: colors.surface },
+  // The paper itself, so the actions under a row stay hidden until it is swiped.
+  row: { backgroundColor: colors.bg },
   rowPaper: { backgroundColor: colors.bg },
   under: {
     position: 'absolute',

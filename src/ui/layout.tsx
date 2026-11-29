@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './icon';
 import { Press } from './press';
 import { T } from './text';
-import { colors, elevation, GUTTER, radius, space, TARGET } from './theme';
+import { colors, GUTTER, space, TARGET } from './theme';
 
 // ---------- Screen ----------
 
@@ -134,14 +134,17 @@ interface SectionProps {
   tone?: 'surface' | 'accent';
 }
 
-/** A grouped section: a white card on paper with a hairline and a very soft shadow. */
+/**
+ * A grouped section, on the paper: its title over a hairline rule (as in Things), the content
+ * under it. No card, no fill, no corners.
+ */
 export function Section({ title, count, action, children, style, flush, tone = 'surface' }: SectionProps) {
   // The shadow lives on an outer layer: a view that clips its corners cannot cast one.
   return (
     <View style={[styles.sectionShadow, tone === 'accent' && styles.flat, style]}>
-      <View style={[styles.section, tone === 'accent' && styles.sectionAccent]}>
+      <View style={[styles.section, flush && styles.sectionFlush, tone === 'accent' && styles.sectionAccent]}>
         {title || count || action ? (
-          <View style={[styles.sectionHead, flush && styles.sectionHeadFlush]}>
+          <View style={[styles.sectionHead, flush && styles.sectionHeadInFlush]}>
             {title ? (
               <T
                 variant="subhead"
@@ -300,26 +303,25 @@ const styles = StyleSheet.create({
     // iOS aligns a grouped section's header with the text inside its rows.
     paddingHorizontal: space.l,
   },
-  sectionShadow: { borderRadius: radius.section, backgroundColor: colors.surface, ...elevation.card },
-  flat: { shadowOpacity: 0, elevation: 0, backgroundColor: colors.accentSoft },
-  section: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.section,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
-    overflow: 'hidden',
-  },
-  sectionAccent: { backgroundColor: colors.accentSoft, borderColor: colors.accentSoft },
+  sectionShadow: {},
+  flat: {},
+  section: {},
+  // An accent section keeps the ember rule down its side instead of a tinted box.
+  sectionAccent: { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: space.m },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m,
-    paddingHorizontal: space.l,
-    paddingTop: space.m + 2,
-    paddingBottom: space.xs,
+    paddingBottom: space.s,
+    marginBottom: space.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.hairline,
   },
-  sectionHeadFlush: { paddingBottom: space.xs },
-  sectionBody: { padding: space.l, paddingTop: space.s },
+  // Rows that draw their own padding reach out to the gutter, so their text lines up with the title.
+  sectionHeadFlush: {},
+  sectionFlush: { marginHorizontal: -space.l },
+  sectionHeadInFlush: { marginHorizontal: space.l },
+  sectionBody: { paddingTop: space.s },
   flex: { flex: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline },

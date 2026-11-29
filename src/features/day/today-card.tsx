@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radius, space } from '@/ui/theme';
+import { space } from '@/ui/theme';
 
 /**
- * Today is a column of cards, each with its title inside it (as the summary cards of Health and
- * Fitness are): the same surface, the one radius, a hairline edge, one padding.
+ * A section of Today, on the paper: no card. Sections are told apart by their titles and the
+ * space between them, as in an editorial page.
  */
 export function TodayCard({
   children,
@@ -13,22 +13,13 @@ export function TodayCard({
   style,
 }: {
   children: ReactNode;
-  /** Rows that bring their own padding (the commitments) reach the card's edges. */
+  /** Rows that bring their own padding (the commitments) reach out so their text lines up. */
   flush?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  return <View style={[styles.card, flush ? styles.flush : styles.padded, style]}>{children}</View>;
+  return <View style={[flush ? styles.flush : undefined, style]}>{children}</View>;
 }
 
-export const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.section,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
-  padded: { padding: space.l },
-  flush: { paddingTop: space.l },
+const styles = StyleSheet.create({
+  flush: { marginHorizontal: -space.l },
 });

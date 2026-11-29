@@ -29,7 +29,7 @@ import { ModalHeader } from '@/ui/modal';
 import { Press } from '@/ui/press';
 import { SuggestPicker } from '@/ui/suggest-picker';
 import { T } from '@/ui/text';
-import { colors, radius, space, TARGET, type } from '@/ui/theme';
+import { colors, space, TARGET, type } from '@/ui/theme';
 import { launchStep } from '@/ui/launch';
 
 type Draft = {
@@ -570,25 +570,21 @@ const styles = StyleSheet.create({
   radioOn: { borderColor: colors.accent },
   emptyLine: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.accent },
-  newIdea: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.section,
-    borderWidth: 1.5,
-    borderColor: colors.accent,
-    paddingHorizontal: space.l,
-  },
+  newIdea: { borderBottomWidth: StyleSheet.hairlineWidth * 2, borderBottomColor: colors.accent },
   newInput: { ...type.body, color: colors.ink, minHeight: TARGET + 10 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m,
-    padding: space.l,
-    borderRadius: radius.section,
-    borderWidth: 1.5,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surface,
+    paddingVertical: space.l,
+    paddingLeft: space.m,
+    borderLeftWidth: 3,
+    borderLeftColor: 'transparent',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.hairline,
   },
-  cardOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  // The chosen one takes the ember rule down its side.
+  cardOn: { borderLeftColor: colors.accent },
   footer: { flexDirection: 'row', gap: space.s },
   back: { width: 110 },
 });

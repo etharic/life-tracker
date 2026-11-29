@@ -13,7 +13,7 @@ import { AddButton, Button, CheckRow, Field, TextAction } from '@/ui/controls';
 import { Empty, Row, Rows, Section } from '@/ui/layout';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
-import { colors, radius, space } from '@/ui/theme';
+import { colors, space } from '@/ui/theme';
 import { Ribbon } from '@/ui/ribbon';
 
 import { DoneStamp, STAMP_ROOM } from './done-stamp';
@@ -178,7 +178,7 @@ function WeeksGroup({ month }: { month: MonthId }) {
         {weeks.map((wk) => {
           const score = weekScore(wk, today, lookup, rec.weeks[wk], skill);
           const on = wk === current;
-          const color = on ? colors.bg : score == null ? colors.ink3 : colors.ink;
+          const color = on ? colors.accentText : score == null ? colors.ink3 : colors.ink;
           return (
             <View
               key={wk}
@@ -264,9 +264,16 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', justifyContent: 'flex-end' },
   planRow: { gap: space.xs, paddingHorizontal: space.l, paddingVertical: space.m + 2 },
   weekPills: { flexDirection: 'row', gap: space.xs },
-  weekPill: { alignItems: 'center', gap: 5, paddingVertical: space.s, borderRadius: radius.control },
-  weekPillOn: { backgroundColor: colors.ink },
-  weekPillOff: { backgroundColor: colors.surface },
+  weekPill: {
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: space.s,
+    borderBottomWidth: 2.5,
+    borderBottomColor: 'transparent',
+  },
+  // This week: its figures in ember over an ember underline. No boxes.
+  weekPillOn: { borderBottomColor: colors.accent },
+  weekPillOff: {},
   // Rows reach the card's edges: the box lines up with the label above it.
   // Kevin's Rule and the Outlook lie one on the other, a hairline of paper between them.
   planRibbons: { gap: 2 },

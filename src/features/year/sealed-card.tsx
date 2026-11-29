@@ -12,7 +12,7 @@ import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
-import { colors, radius, space } from '@/ui/theme';
+import { colors, space } from '@/ui/theme';
 
 function clock(sec: number): string {
   const s = Math.max(0, Math.round(sec));
@@ -165,11 +165,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m,
-    padding: space.l,
-    borderRadius: radius.section,
-    backgroundColor: colors.accentSoft,
+    paddingVertical: space.s,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.accent,
+    paddingLeft: space.m,
   },
-  cardCol: { gap: space.m, padding: space.l, borderRadius: radius.section, backgroundColor: colors.accentSoft },
+  cardCol: {
+    gap: space.m,
+    paddingVertical: space.s,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.accent,
+    paddingLeft: space.m,
+  },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   play: {
     width: 48,

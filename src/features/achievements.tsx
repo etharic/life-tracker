@@ -10,7 +10,7 @@ import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { enterPop, SETTLE } from '@/ui/motion';
 import { T } from '@/ui/text';
-import { colors, radius, space } from '@/ui/theme';
+import { colors, space } from '@/ui/theme';
 
 export function AchievementBanner({
   a,
@@ -62,9 +62,10 @@ const styles = StyleSheet.create({
   banner: {
     flexDirection: 'row',
     gap: space.m,
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.section,
-    padding: space.l,
+    paddingVertical: space.s,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.accent,
+    paddingLeft: space.m,
   },
   badgeWrap: { width: 34, height: 34 },
   badge: {
