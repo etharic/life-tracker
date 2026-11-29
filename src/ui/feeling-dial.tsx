@@ -133,7 +133,7 @@ export function FeelingDial({
 
   return (
     <View
-      style={styles.wrap}
+      style={compact ? styles.wrapCompact : styles.wrap}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel="How did the day feel"
@@ -154,7 +154,7 @@ export function FeelingDial({
           {title}
         </T>
       ) : null}
-      <View style={[styles.stage, { height: size * (compact ? 1.18 : 1.28) }]}>
+      <View style={[styles.stage, { height: size * (compact ? 1.08 : 1.28) }]}>
         <Animated.View style={[styles.halo, ring, halo]} />
         <Animated.View style={[styles.orb, ring, orb, !f && { borderColor: p.hairline, borderWidth: 1.5 }]}>
           {f ? (
@@ -196,7 +196,7 @@ export function FeelingDial({
         </View>
       )}
       <GestureDetector gesture={gesture}>
-        <View style={styles.hit} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        <View style={[styles.hit, compact && styles.hitCompact]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
           {/* Eleven solid steps, one per feeling: no blend between them. */}
           <View style={styles.steps}>
             {HUES.map((h, i) => (
@@ -223,6 +223,7 @@ export function FeelingDial({
 
 const styles = StyleSheet.create({
   wrap: { gap: space.m },
+  wrapCompact: { gap: space.s },
   stage: { alignItems: 'center', justifyContent: 'center' },
   orb: {
     alignItems: 'center',
@@ -237,6 +238,7 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   nameRow: { alignItems: 'center', minHeight: 30 },
   hit: { height: 48, justifyContent: 'center' },
+  hitCompact: { height: 40 },
   steps: { flexDirection: 'row', gap: 2, height: 12, marginHorizontal: THUMB / 2 - 6 },
   step: { flex: 1, borderRadius: 3, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.edge },
   thumb: {
