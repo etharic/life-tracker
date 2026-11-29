@@ -14,7 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './icon';
 import { Press } from './press';
 import { T } from './text';
-import { colors, GUTTER, radius, space, TARGET } from './theme';
+import { useBoxed } from './boxed';
+import { colors, elevation, GUTTER, radius, space, TARGET } from './theme';
 
 // ---------- Screen ----------
 
@@ -139,7 +140,39 @@ interface SectionProps {
  * A grouped section, on the paper: its title over a hairline rule (as in Things), the content
  * under it. No card, no fill, no corners.
  */
-export function Section({ title, count, action, children, style, flush, tone = 'surface' }: SectionProps) {
+export function Section(props: SectionProps) {
+  return useBoxed() ? <BoxedSection {...props} /> : <PaperSection {...props} />;
+}
+
+/** The card the app's sections were before: a white card on the paper, a hairline, a soft shadow. */
+function BoxedSection({ title, count, action, children, style, flush }: SectionProps) {
+  return (
+    <View style={[styles.boxShadow, style]}>
+      <View style={styles.box}>
+        {title || count || action ? (
+          <View style={[styles.boxHead, flush && styles.boxHeadFlush]}>
+            {title ? (
+              <T variant="subhead" weight="600" tone="ink2" accessibilityRole="header" style={styles.flex}>
+                {title}
+              </T>
+            ) : (
+              <View style={styles.flex} />
+            )}
+            {count ? (
+              <T variant="subhead" tone="ink2" style={styles.tabular}>
+                {count}
+              </T>
+            ) : null}
+            {action}
+          </View>
+        ) : null}
+        <View style={flush ? undefined : styles.boxBody}>{children}</View>
+      </View>
+    </View>
+  );
+}
+
+function PaperSection({ title, count, action, children, style, flush, tone = 'surface' }: SectionProps) {
   // The shadow lives on an outer layer: a view that clips its corners cannot cast one.
   return (
     <View style={[styles.sectionShadow, style]}>
@@ -306,6 +339,24 @@ const styles = StyleSheet.create({
     // iOS aligns a grouped section's header with the text inside its rows.
     paddingHorizontal: space.l,
   },
+  boxShadow: { borderRadius: radius.section, backgroundColor: colors.surface, ...elevation.card },
+  box: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.section,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+    overflow: 'hidden',
+  },
+  boxHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    paddingHorizontal: space.l,
+    paddingTop: space.m + 2,
+    paddingBottom: space.xs,
+  },
+  boxHeadFlush: { paddingBottom: space.xs },
+  boxBody: { padding: space.l, paddingTop: space.s },
   sectionShadow: {},
   flat: {},
   section: {},

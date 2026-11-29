@@ -1,11 +1,12 @@
 import { router, Stack } from 'expo-router';
+import { Boxed } from '@/ui/boxed';
 
 import { AchievementBanner } from '@/features/achievements';
 import { ListScreen } from '@/features/past/lists';
 import { useJournal } from '@/state/journal';
 import { Press } from '@/ui/press';
 
-export default function Achievements() {
+function AchievementsPage() {
   const list = useJournal((s) => s.achievements);
   const sorted = [...list].sort((a, b) => (a.earned < b.earned ? 1 : -1));
   return (
@@ -22,5 +23,14 @@ export default function Achievements() {
         ))}
       </ListScreen>
     </>
+  );
+}
+
+/** This page keeps the boxed design it had (see ui/boxed). */
+export default function Achievements() {
+  return (
+    <Boxed.Provider value>
+      <AchievementsPage />
+    </Boxed.Provider>
   );
 }

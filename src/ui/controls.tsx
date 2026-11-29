@@ -8,6 +8,7 @@ import { Icon } from './icon';
 import { colorEase, POP, RM } from './motion';
 import { Press } from './press';
 import { T } from './text';
+import { useBoxed } from './boxed';
 import { colors, radius, space, TARGET, type, usePalette } from './theme';
 import { usePop } from './use-pop';
 
@@ -208,6 +209,7 @@ export function Button({
   accessibilityLabel?: string;
 }) {
   const fg = kind === 'primary' ? colors.onAccent : colors.accent;
+  const inBox = useBoxed();
   return (
     <Press
       onPress={onPress}
@@ -219,7 +221,7 @@ export function Button({
         kind === 'primary' && styles.primary,
         kind === 'secondary' && styles.secondary,
         kind === 'plain' && styles.plain,
-        boxed && styles.buttonBoxed,
+        (boxed || inBox) && styles.buttonBoxed,
       ]}
     >
       {icon ? <Icon name={icon} size={16} color={fg} weight="semibold" /> : null}

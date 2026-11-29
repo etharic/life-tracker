@@ -10,7 +10,8 @@ import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { enterPop, SETTLE } from '@/ui/motion';
 import { T } from '@/ui/text';
-import { colors, space } from '@/ui/theme';
+import { useBoxed } from '@/ui/boxed';
+import { colors, radius, space } from '@/ui/theme';
 
 export function AchievementBanner({
   a,
@@ -21,6 +22,7 @@ export function AchievementBanner({
   fresh?: boolean;
   showText?: boolean;
 }) {
+  const boxed = useBoxed();
   // A new achievement springs in, its star turns once, and the phone answers with a success tap.
   const turn = useSharedValue(0);
   useEffect(() => {
@@ -34,7 +36,7 @@ export function AchievementBanner({
   return (
     <Animated.View
       entering={fresh ? enterPop : undefined}
-      style={styles.banner}
+      style={[styles.banner, boxed && styles.bannerBoxed]}
       accessible
       accessibilityLabel={`${fresh ? 'New achievement' : 'Achievement'}: ${a.text}, ${achievementSentence(a)}`}
     >
@@ -59,6 +61,12 @@ export function AchievementBanner({
 
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
+  bannerBoxed: {
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.section,
+    padding: space.l,
+    borderLeftWidth: 0,
+  },
   banner: {
     flexDirection: 'row',
     gap: space.m,

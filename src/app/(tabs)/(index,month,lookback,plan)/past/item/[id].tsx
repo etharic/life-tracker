@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Boxed } from '@/ui/boxed';
 
 import { monthName, monthShort } from '@/domain/dates';
 import { hobbyTotals } from '@/domain/achievements';
@@ -16,10 +17,10 @@ import { Icon } from '@/ui/icon';
 import { Empty, Screen, Section } from '@/ui/layout';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
-import { colors, space, TARGET } from '@/ui/theme';
+import { colors, radius, space, TARGET } from '@/ui/theme';
 
 /** One goal's or hobby's history: every month it was used, priority/skill months marked. */
-export default function ItemHistory() {
+function ItemHistoryPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const months = useJournal((s) => s.months);
   const bank = useJournal((s) => s.bank);
@@ -80,7 +81,7 @@ export default function ItemHistory() {
                     setSelected(u.month);
                   }}
                   accessibilityLabel={`${monthName(u.month)} ${u.month.slice(0, 4)}, ${u.stat.percent} percent${u.priority ? ', priority' : ''}${u.skill ? ', skill' : ''}`}
-                  style={[styles.row, isOpen && styles.rowOpen]}
+                  style={[styles.row, isOpen && styles.rowOpenBoxed]}
                 >
                   <T variant="headline" style={styles.month}>
                     {monthShort(u.month)}
@@ -134,8 +135,18 @@ const styles = StyleSheet.create({
   },
   // The open month takes the ember rule down its side, not a tinted box.
   rowOpen: { borderLeftColor: colors.accent },
+  rowOpenBoxed: { backgroundColor: colors.accentSoft, borderRadius: radius.control, borderLeftColor: 'transparent' },
   month: { width: 40 },
   pct: { width: 48, textAlign: 'right', fontVariant: ['tabular-nums'] },
   tag: { width: 62, flexDirection: 'row', alignItems: 'center', gap: 3 },
   strip: { gap: space.s, marginTop: space.l },
 });
+
+/** This page keeps the boxed design it had (see ui/boxed). */
+export default function ItemHistory() {
+  return (
+    <Boxed.Provider value>
+      <ItemHistoryPage />
+    </Boxed.Provider>
+  );
+}

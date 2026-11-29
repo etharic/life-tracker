@@ -1,12 +1,22 @@
 import { Stack } from 'expo-router';
+import { Boxed } from '@/ui/boxed';
 
 import { ExtremesList } from '@/features/past/lists';
 
-export default function Screen() {
+function ScreenPage() {
   return (
     <>
       <Stack.Screen options={{ title: 'Kevin’s Rules', headerLargeTitleEnabled: true }} />
       <ExtremesList />
     </>
+  );
+}
+
+/** This page keeps the boxed design it had (see ui/boxed). */
+export default function Screen() {
+  return (
+    <Boxed.Provider value>
+      <ScreenPage />
+    </Boxed.Provider>
   );
 }

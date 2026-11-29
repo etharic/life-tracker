@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Boxed } from '@/ui/boxed';
 
 import { addDays, formatLong } from '@/domain/dates';
 import { backupLine } from '@/domain/prompts';
@@ -39,7 +40,7 @@ const BACKUPS: Record<BackupKind, { label: string; button: string; body: string 
   },
 };
 
-export default function BackupScreen() {
+function BackupScreenPage() {
   const { due } = useLocalSearchParams<{ due?: string }>();
   const days = useJournal((s) => s.days);
   const settings = useJournal((s) => s.settings);
@@ -191,3 +192,12 @@ const styles = StyleSheet.create({
   busy: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 54 },
   pad: { padding: space.l },
 });
+
+/** This page keeps the boxed design it had (see ui/boxed). */
+export default function BackupScreen() {
+  return (
+    <Boxed.Provider value>
+      <BackupScreenPage />
+    </Boxed.Provider>
+  );
+}
