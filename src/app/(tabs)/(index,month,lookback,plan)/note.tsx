@@ -1,12 +1,13 @@
 import { Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { Boxed } from '@/ui/boxed';
 
 import { useJournal } from '@/state/journal';
 import { Field } from '@/ui/controls';
 import { Explainer, Screen, Section } from '@/ui/layout';
 
 /** An optional note to children and grandchildren, kept at the top of README.txt. */
-export default function NoteToReaders() {
+function NoteToReadersPage() {
   const saved = useJournal((s) => s.settings.noteToReaders);
   const [text, setText] = useState(saved);
   const latest = useRef(text);
@@ -37,5 +38,14 @@ export default function NoteToReaders() {
         />
       </Section>
     </Screen>
+  );
+}
+
+/** This page keeps the boxed design it had (see ui/boxed). */
+export default function NoteToReaders() {
+  return (
+    <Boxed.Provider value>
+      <NoteToReadersPage />
+    </Boxed.Provider>
   );
 }

@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { useBoxed } from './boxed';
 import { haptic } from './haptics';
 import { appleSpring } from './motion';
 import { Icon } from './icon';
@@ -68,6 +69,7 @@ export function SwipeRow({
   /** On the page rather than in a card: the row takes the paper colour. */
   onPaper?: boolean;
 }) {
+  const inBox = useBoxed();
   const x = useSharedValue(0);
   const armed = useSharedValue(0);
 
@@ -130,7 +132,9 @@ export function SwipeRow({
         <Icon name={left.icon} size={18} color={colors.onAccent} weight="bold" />
       </Animated.View>
       <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.row, onPaper && styles.rowPaper, rowStyle]}>{children}</Animated.View>
+        <Animated.View style={[styles.row, inBox && !onPaper && styles.rowCard, onPaper && styles.rowPaper, rowStyle]}>
+          {children}
+        </Animated.View>
       </GestureDetector>
     </View>
   );
@@ -141,6 +145,8 @@ const styles = StyleSheet.create({
   // The paper itself, so the actions under a row stay hidden until it is swiped.
   row: { backgroundColor: colors.bg },
   rowPaper: { backgroundColor: colors.bg },
+  // Inside a boxed page's card, the card's own white.
+  rowCard: { backgroundColor: colors.surface },
   under: {
     position: 'absolute',
     top: 0,

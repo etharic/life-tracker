@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActionSheetIOS, StyleSheet, TextInput, View } from 'react-native';
+import { Boxed } from '@/ui/boxed';
 
 import {
   CATEGORY_LABEL,
@@ -192,7 +193,7 @@ function CategoryBlock({
   );
 }
 
-export default function BankScreen() {
+function BankScreenPage() {
   const { kind } = useLocalSearchParams<{ kind: string }>();
   const k: BankKind = kind === 'hobbies' ? 'hobbies' : 'goals';
   const months = useMonthsMap();
@@ -224,3 +225,12 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center' },
   plusEnd: { paddingRight: space.l },
 });
+
+/** This page keeps the boxed design it had (see ui/boxed). */
+export default function BankScreen() {
+  return (
+    <Boxed.Provider value>
+      <BankScreenPage />
+    </Boxed.Provider>
+  );
+}

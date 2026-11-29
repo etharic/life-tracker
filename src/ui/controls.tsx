@@ -330,6 +330,8 @@ export function Field({
 }: FieldProps) {
   // Written on a line: a hairline under the words that turns ember while the field is in use.
   const [focused, setFocused] = useState(false);
+  const inBox = useBoxed();
+  const filled = boxed || inBox;
   return (
     <View style={styles.fieldWrap}>
       {label ? (
@@ -346,9 +348,9 @@ export function Field({
         cursorColor={colors.accent}
         textAlignVertical={multiline ? 'top' : 'center'}
         style={[
-          boxed ? styles.fieldBoxed : [styles.field, focused && styles.fieldFocused],
+          filled ? styles.fieldBoxed : [styles.field, focused && styles.fieldFocused],
           multiline && { minHeight: minHeight ?? 120 },
-          boxed && multiline && { paddingTop: 12 },
+          filled && multiline && { paddingTop: 12 },
           style,
         ]}
         onFocus={(e) => {
