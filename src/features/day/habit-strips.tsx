@@ -63,10 +63,10 @@ function Wing({ side }: { side: 'left' | 'right' }) {
   );
 }
 /**
- * The lane a strip keeps for itself on each side of Today. The page's content starts after it,
- * so nothing ever sits under a circle.
+ * The lane a strip keeps for itself on each side of Today: its capsule and a small breath after
+ * it. The page's content starts after it, so nothing ever sits under or against a capsule.
  */
-export const STRIP_LANE = EDGE + STRIP_DOT + 6;
+export const STRIP_LANE = WING_W + 8;
 
 /**
  * Today's goals and hobbies, where a thumb reaches them (after the one-handed reach zones of
