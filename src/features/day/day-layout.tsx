@@ -343,7 +343,10 @@ export function JournalGroup({
   titled = true,
   locked,
   hideFeeling,
+  oneLine,
 }: {
+  /** Today: always the one row (the pulsing circle, Journal, the arrow), written or not. */
+  oneLine?: boolean;
   date: ISODate;
   isToday: boolean;
   /** Today shows how the day felt in its own ribbon above, so the entry leaves it out. */
@@ -416,7 +419,7 @@ export function JournalGroup({
                   </T>
                 )}
               </View>
-            ) : hasEntry ? (
+            ) : hasEntry && !oneLine ? (
               <Animated.View key="entry" entering={enterRow}>
                 <Press feedback="highlight" onPress={write} accessibilityLabel="Open the entry">
                   <View style={styles.entry}>
@@ -439,7 +442,7 @@ export function JournalGroup({
                 >
                   <View style={styles.writeRow}>
                     <View style={styles.writeIcon}>
-                      {isToday ? <Ember /> : null}
+                      {isToday && !hasEntry ? <Ember /> : null}
                       <Icon name="square.and.pencil" size={16} color={colors.onAccent} weight="semibold" />
                     </View>
                     <View style={styles.flex}>

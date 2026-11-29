@@ -7,10 +7,9 @@ import { formatTitle, monthOf } from '@/domain/dates';
 import { unjudgedMisogi } from '@/domain/misogi';
 import { misogiOf, NAMES } from '@/domain/names';
 import { AllDone } from '@/features/day/all-done';
-import { NoSetupNote, WeekGroup } from '@/features/day/day-layout';
+import { JournalGroup, NoSetupNote, WeekGroup } from '@/features/day/day-layout';
 import { FeelingToday } from '@/features/day/feeling-today';
 import { HabitStrips, STRIP_LANE } from '@/features/day/habit-strips';
-import { JournalCard } from '@/features/day/challenges-tile';
 import { orderedGoals, orderedHobbies, useDay, useMonth, usePrompts, useStreaks, useToday } from '@/features/hooks';
 import { PromptCard, UpkeepRow } from '@/features/prompts/prompt-card';
 import { judgeMisogi } from '@/features/year/commit';
@@ -114,7 +113,7 @@ function DayMenu() {
 
 /**
  * Today, top to bottom: what is due (a prompt card, only when something is), how today felt,
- * the journal card (which opens the entry, challenges inside it), then this week's commitments.
+ * the journal row (which opens the entry, challenges inside it), then this week's commitments.
  * No cards: each section is on the paper, told apart by its heading and the space around it.
  * The goals and hobbies are not in the page: they are two strips down the screen's edges from its
  * middle, where a thumb reaches them, and the page keeps a lane clear for them on each side.
@@ -160,7 +159,8 @@ export default function TodayScreen() {
             <AllDone date={today} done={allDone} streak={current} />
             {/* The journal: one card that opens the entry (challenges are inside it). */}
             <View>
-              <JournalCard date={today} />
+              {/* One line, as in 1.28: the pulsing circle, Journal, and the arrow. */}
+              <JournalGroup date={today} isToday titled={false} hideFeeling oneLine />
               {setup && !learned ? (
                 <T variant="footnote" tone="ink2" style={styles.tip}>
                   Touch and hold a circle to tick it off. Goals on the left, hobbies on the right.
