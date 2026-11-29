@@ -203,7 +203,7 @@ export function HabitStrips({
       {/* A tapped hobby's time, beside its circle. */}
       {timing ? (
         <View style={[styles.panel, { top: rowTop(hobbies.indexOf(timing)) - space.xs }]}>
-          <HoursRow date={date} category={timing} name={setup.hobbies[timing].text} onClose={() => setTiming(null)} />
+          <HoursRow date={date} category={timing} name={setup.hobbies[timing].text} />
         </View>
       ) : null}
     </View>

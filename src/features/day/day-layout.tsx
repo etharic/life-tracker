@@ -41,7 +41,7 @@ import { Divider } from '@/ui/layout';
 import { enterRow, enterSoft, exitSoft, layoutMove, RM } from '@/ui/motion';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
-import { colors, elevation, radius, space, TARGET } from '@/ui/theme';
+import { colors, elevation, GUTTER, radius, space, TARGET } from '@/ui/theme';
 import { GroupHeader } from '@/ui/group';
 import { RibbonReach } from '@/ui/ribbon';
 
@@ -49,6 +49,7 @@ import { AllDone } from './all-done';
 import { MediaStrip } from './media';
 import { DotStrip, HoldDot, type ActiveChallenge } from './today-board';
 import { TodayCard } from './today-card';
+import { HoursWheel } from './hours-wheel';
 import { WeekItems } from './week-items';
 
 /**
@@ -209,9 +210,7 @@ export function TodayGroup({ date, locked }: { date: ISODate; locked?: boolean }
         {info ? (
           <GoalInfo date={date} category={info} name={setup.goals[info].text} done={day.goals[info]} locked={locked} />
         ) : null}
-        {timing && !locked ? (
-          <HoursRow date={date} category={timing} name={setup.hobbies[timing].text} onClose={() => setTiming(null)} />
-        ) : null}
+        {timing && !locked ? <HoursRow date={date} category={timing} name={setup.hobbies[timing].text} /> : null}
       </View>
       <AllDone date={date} done={goalsDone === 4 && hobbiesDone === 4} streak={current} />
     </View>
@@ -277,17 +276,7 @@ export function GoalInfo({
  * Time on a hobby today, under the rings: a tick is an hour; more can be added in half hours.
  * Down to nothing clears the tick.
  */
-export function HoursRow({
-  date,
-  category,
-  name,
-  onClose,
-}: {
-  date: ISODate;
-  category: HobbyCategory;
-  name: string;
-  onClose: () => void;
-}) {
+export function HoursRow({ date, category, name }: { date: ISODate; category: HobbyCategory; name: string }) {
   const day = useDay(date);
   const hours = hobbyHours(day, category);
   const meta = useHabitMeta(date, category);
@@ -309,28 +298,7 @@ export function HoursRow({
           {meta ? `Time today, ${meta}` : 'Time today'}
         </T>
       </View>
-      <Press
-        onPress={() => set(Math.max(0, hours - 0.5))}
-        disabled={hours <= 0}
-        accessibilityLabel="Half an hour less"
-        style={styles.stepper}
-      >
-        <Icon name="minus" size={14} color={colors.ink} weight="semibold" />
-      </Press>
-      <T variant="headline" style={[styles.tabular, styles.hoursValue]} accessibilityLiveRegion="polite">
-        {formatHours(hours)}
-      </T>
-      <Press
-        onPress={() => set(Math.min(24, hours + (hours === 0 ? HOUR_PER_TICK : 0.5)))}
-        disabled={hours >= 24}
-        accessibilityLabel="Half an hour more"
-        style={styles.stepper}
-      >
-        <Icon name="plus" size={14} color={colors.ink} weight="semibold" />
-      </Press>
-      <Press onPress={onClose} accessibilityLabel="Close the time" hitSlop={10} style={styles.close}>
-        <Icon name="xmark" size={12} color={colors.ink3} weight="semibold" />
-      </Press>
+      <HoursWheel hours={hours} onChange={set} />
     </Animated.View>
   );
 }
@@ -369,8 +337,8 @@ export function JournalGroup({
       {titled ? <GroupHeader title="Journal" /> : null}
       <Animated.View
         layout={layoutMove}
-        // Today: a band from one screen edge to the other, as the ribbons are; its words stay clear of the strips.
-        style={oneLine ? [styles.band, { marginHorizontal: -reach }] : styles.bare}
+        // Today: the line spans the screen as it did before the strips, with no background.
+        style={oneLine ? { marginHorizontal: -reach } : styles.bare}
       >
         <View>
           {/* How the day felt: one colour, one name. The scale opens only to choose or change it. */}
@@ -446,7 +414,7 @@ export function JournalGroup({
                   onPress={write}
                   accessibilityLabel={isToday ? 'Journal' : 'Write about this day'}
                 >
-                  <View style={[styles.writeRow, oneLine && { paddingHorizontal: reach }]}>
+                  <View style={[styles.writeRow, oneLine && styles.writeRowWide]}>
                     <View style={styles.writeIcon}>
                       {isToday && !hasEntry ? <Ember /> : null}
                       <Icon name="square.and.pencil" size={16} color={colors.onAccent} weight="semibold" />
@@ -520,7 +488,8 @@ const styles = StyleSheet.create({
    * gutter so their text lines up with the titles and pills above.
    */
   bare: { marginHorizontal: -space.l },
-  band: { backgroundColor: colors.fill },
+  // Today's journal line spans the screen as it did before the strips, on the paper.
+  writeRowWide: { paddingHorizontal: GUTTER },
   feelingRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, minHeight: TARGET + 16 },
   swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.edge },
   entry: { gap: space.s, padding: space.l },
@@ -538,14 +507,4 @@ const styles = StyleSheet.create({
   cardTitle: { paddingHorizontal: space.l },
   ember: { position: 'absolute', width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accent },
   hoursRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, paddingLeft: space.l },
-  close: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  stepper: {
-    width: 36,
-    height: 32,
-    borderRadius: radius.pill,
-    backgroundColor: colors.fill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hoursValue: { minWidth: 48, textAlign: 'center' },
 });

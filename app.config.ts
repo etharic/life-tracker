@@ -9,7 +9,7 @@ const CAMERA = 'Take photos and videos for a day in your journal.';
 const config: ExpoConfig = {
   name: 'Life-Tracker',
   slug: 'life-tracker',
-  version: '1.33.6',
+  version: '1.34.0',
   scheme: 'lifetracker',
   orientation: 'portrait',
   icon: './assets/icon.png',
