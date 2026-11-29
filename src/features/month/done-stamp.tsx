@@ -14,6 +14,7 @@ import Animated, {
 import { dayNumber, monthName, monthOf, yearOf } from '@/domain/dates';
 import type { ISODate } from '@/domain/types';
 import { haptic } from '@/ui/haptics';
+import { CELEBRATE } from '@/ui/motion';
 
 const INK = { light: '#2E8B3E', dark: '#5BBE6A' };
 const TILT = -11;
@@ -33,7 +34,7 @@ export function DoneStamp({ date, fresh }: { date: ISODate | null; fresh?: boole
 
   useEffect(() => {
     if (still) return;
-    drop.set(withDelay(250, withSpring(1, { damping: 11, stiffness: 260, mass: 0.7 })));
+    drop.set(withDelay(250, withSpring(1, CELEBRATE)));
     // The ink darkens on impact and settles a little lighter, as a real stamp does.
     ink.set(
       withDelay(

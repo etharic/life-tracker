@@ -20,7 +20,7 @@ import { Burst } from '@/ui/burst';
 import { Button } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
-import { POP, RM } from '@/ui/motion';
+import { CELEBRATE, RM } from '@/ui/motion';
 import { RollingText } from '@/ui/rolling-text';
 import { T } from '@/ui/text';
 import { colors, space, usePalette } from '@/ui/theme';
@@ -48,7 +48,7 @@ export default function StreakMoment() {
   const flame = useSharedValue(0);
   const flicker = useSharedValue(1);
   useEffect(() => {
-    flame.set(withSpring(1, { ...POP, damping: 12 }));
+    flame.set(withSpring(1, CELEBRATE));
     flicker.set(
       withDelay(
         BEAT,
@@ -145,7 +145,7 @@ function Dot({
 }) {
   const s = useSharedValue(isToday ? 0 : 1);
   useEffect(() => {
-    if (isToday && lit) s.set(withSpring(1, { ...POP, damping: 10 }));
+    if (isToday && lit) s.set(withSpring(1, CELEBRATE));
   }, [isToday, lit, s]);
   const fill = useAnimatedStyle(() => ({ transform: [{ scale: s.get() }] }));
   return (

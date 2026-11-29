@@ -21,7 +21,7 @@ import { TextAction } from './controls';
 import { haptic } from './haptics';
 import { Icon } from './icon';
 import { Press } from './press';
-import { RM } from './motion';
+import { appleSpring, RM } from './motion';
 import { T } from './text';
 import { colors, space, usePalette } from './theme';
 
@@ -30,9 +30,9 @@ const COMPACT_ORB = 96;
 const THUMB = 30;
 const STOPS = FEELINGS.map((f) => f.score);
 const HUES = FEELINGS.map((f) => f.color);
-const SNAP = { damping: 20, stiffness: 320, mass: 0.7, reduceMotion: RM } as const;
+const SNAP = appleSpring(0.3);
 /** The orb's contents trade places softly: no bounce, a little slower than the orb itself. */
-const SWAP = { damping: 26, stiffness: 260, mass: 0.8, reduceMotion: RM } as const;
+const SWAP = appleSpring(0.36);
 /** A ring of the feeling's colour leaving the orb, as a ripple leaves where a stone fell. */
 const RIPPLE_MS = 760;
 const RIPPLE_EASE = Easing.bezier(0.23, 1, 0.32, 1);

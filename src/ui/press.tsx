@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { colorEase, EASE_OUT } from './motion';
+import { appleSpring, colorEase, EASE_OUT } from './motion';
 import { colors } from './theme';
 
 interface Props extends Omit<PressableProps, 'style' | 'children'> {
@@ -30,7 +30,7 @@ interface Props extends Omit<PressableProps, 'style' | 'children'> {
 const PRESS_IN = { duration: 100, easing: EASE_OUT, reduceMotion: ReduceMotion.System };
 /** Back to rest with no overshoot: a press confirms, it does not wobble. */
 const FADE_OUT = { duration: 220, easing: EASE_OUT, reduceMotion: ReduceMotion.Never };
-const RELEASE = { damping: 24, stiffness: 420, mass: 0.6, reduceMotion: ReduceMotion.System };
+const RELEASE = appleSpring(0.25);
 
 export function Press({
   children,

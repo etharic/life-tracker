@@ -2,12 +2,12 @@ import { useEffect, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 
-import { RM } from './motion';
+import { appleSpring } from './motion';
 import { T } from './text';
 
 type TProps = Omit<ComponentProps<typeof T>, 'children'>;
 
-const ROLL = { damping: 22, stiffness: 140, mass: 0.9, reduceMotion: RM } as const;
+const ROLL = appleSpring(0.5);
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 /**

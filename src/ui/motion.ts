@@ -32,12 +32,27 @@ export const colorEase: CSSTransitionProperties = {
 export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
 /**
- * A quick spring with a trace of overshoot (bounce about 0.2): ticks and selections happen many
- * times a day, so they should feel answered, not bouncy.
+ * Springs as Apple describes them (SwiftUI's duration and bounce): how long it takes to settle,
+ * and how far past its mark it goes. Bounce 0 is critically damped: it arrives fast and stops
+ * dead, with no wobble, as in Things and Apple's own apps (SwiftUI's default `.smooth`).
  */
-export const POP = { damping: 19, stiffness: 420, mass: 0.7, reduceMotion: RM } as const;
-/** A calm spring for things moving into place. */
-export const SETTLE = { damping: 18, stiffness: 220, mass: 0.9, reduceMotion: RM } as const;
+export function appleSpring(duration: number, bounce = 0) {
+  const k = (2 * Math.PI) / duration;
+  return { mass: 1, stiffness: k * k, damping: 2 * k * (1 - bounce), reduceMotion: RM } as const;
+}
+
+/**
+ * Ticks and selections, many times a day: quick and still, no overshoot (`.snappy` timing,
+ * `.smooth` shape). Answered, never bouncy.
+ */
+export const POP = appleSpring(0.3);
+/** Things moving into place: a little calmer, still no overshoot. */
+export const SETTLE = appleSpring(0.42);
+/**
+ * The rare celebration (the streak's flame, the Done stamp): the one place a trace of bounce is
+ * kept, at Apple's `.snappy` amount (0.15), so a moment that happens once feels alive.
+ */
+export const CELEBRATE = appleSpring(0.45, 0.15);
 
 /** A row arriving: fades in while rising 8 pt (not from far away). */
 export function enterRow(values: EntryAnimationsValues) {
@@ -81,4 +96,8 @@ export function enterPop(values: EntryAnimationsValues) {
 /** Leaving is quicker than arriving. */
 export const exitSoft = FadeOut.duration(150).easing(EASE_OUT).reduceMotion(FADE_RM);
 /** Neighbours move aside smoothly when a row appears or leaves. */
-export const layoutMove = LinearTransition.springify().damping(20).stiffness(220).reduceMotion(RM);
+export const layoutMove = LinearTransition.springify()
+  .mass(1)
+  .stiffness(SETTLE.stiffness)
+  .damping(SETTLE.damping)
+  .reduceMotion(RM);

@@ -11,6 +11,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptic } from './haptics';
+import { appleSpring } from './motion';
 import { Icon } from './icon';
 import { T } from './text';
 import { colors, space } from './theme';
@@ -35,7 +36,7 @@ function decide(t: number, v: number): 1 | -1 | 0 {
   if (t < -THRESHOLD || (t < -FLICK_MIN && v < -FLICK_SPEED)) return -1;
   return 0;
 }
-const SETTLE = { damping: 22, stiffness: 260, mass: 0.8 };
+const SETTLE = appleSpring(0.36);
 
 export interface SwipeAction {
   label: string;

@@ -7,7 +7,6 @@ import Animated, {
   useSharedValue,
   withDelay,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
@@ -303,7 +302,7 @@ function Wave({
         500 + intro * 60,
         withSequence(
           withTiming(-5, { duration: 150, easing: Easing.out(Easing.quad), reduceMotion: RM }),
-          withSpring(0, { damping: 10, stiffness: 240, mass: 0.6, reduceMotion: RM }),
+          withTiming(0, { duration: 260, easing: Easing.inOut(Easing.cubic), reduceMotion: RM }),
         ),
       ),
     );
@@ -317,7 +316,7 @@ function Wave({
         index * 70,
         withSequence(
           withTiming(-6, { duration: 140, easing: Easing.out(Easing.quad), reduceMotion: RM }),
-          withSpring(0, { damping: 9, stiffness: 260, mass: 0.6, reduceMotion: RM }),
+          withTiming(0, { duration: 260, easing: Easing.inOut(Easing.cubic), reduceMotion: RM }),
         ),
       ),
     );
