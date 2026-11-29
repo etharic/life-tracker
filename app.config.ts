@@ -3,12 +3,13 @@ import type { ExpoConfig } from 'expo/config';
 const PAPER = '#FBF5EC';
 const PHOTOS = 'Photos you choose are added to that day in your journal.';
 // One wording for every plugin that touches the microphone (the last plugin to run wins).
-const MIC = 'Record voice notes for a day in your journal.';
+const MIC = 'Record voice notes and videos for a day in your journal.';
+const CAMERA = 'Take photos and videos for a day in your journal.';
 
 const config: ExpoConfig = {
   name: 'Life-Tracker',
   slug: 'life-tracker',
-  version: '1.29.1',
+  version: '1.30.0',
   scheme: 'lifetracker',
   orientation: 'portrait',
   icon: './assets/icon.png',
@@ -40,7 +41,7 @@ const config: ExpoConfig = {
     ],
     // The Journal folder appears in the Files app: On My iPhone > Life-Tracker.
     ['expo-file-system', { enableFileSharing: true, supportsOpeningDocumentsInPlace: true }],
-    ['expo-image-picker', { photosPermission: PHOTOS, cameraPermission: false, microphonePermission: MIC }],
+    ['expo-image-picker', { photosPermission: PHOTOS, cameraPermission: CAMERA, microphonePermission: MIC }],
     ['expo-audio', { microphonePermission: MIC }],
     'expo-sharing',
     ['expo-secure-store', { faceIDPermission: false }],

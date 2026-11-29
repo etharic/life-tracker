@@ -14,8 +14,9 @@ import { colors, radius, space } from '@/ui/theme';
 import { MediaStrip } from './media';
 
 /**
- * The photos and voice notes of a day (or of a year's defining moment), with Record and
- * "Photo or file" at the end of the row. Long press an item to remove it.
+ * The photos and voice notes of a day (or of a year's defining moment), with three round
+ * buttons at the end of the row: record a voice note, the camera (photo or video), and + for the
+ * library or Files. Long press an item to remove it.
  */
 export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaRef[] }) {
   const [busy, setBusy] = useState(false);
@@ -72,17 +73,37 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
     });
   };
 
+  // The camera, inside the app: a photo, or a video (swipe to Video in the camera).
+  const shoot = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      setError('The camera is off for Life-Tracker. Turn it on in Settings to take photos and videos here.');
+      return;
+    }
+    const res = await ImagePicker.launchCameraAsync({
+      mediaTypes: ['images', 'videos'],
+      quality: 1,
+      videoExportPreset: ImagePicker.VideoExportPreset.Passthrough,
+    });
+    if (res.canceled) return;
+    await run('photo or video', async () => {
+      for (const a of res.assets) {
+        if (a.type === 'video') await addVideo(owner, { uri: a.uri });
+        else await addPhoto(owner, { uri: a.uri, width: a.width, height: a.height });
+      }
+    });
+  };
+
   const addMedia = () =>
     ActionSheetIOS.showActionSheetWithOptions(
       {
-        options: ['Record audio', 'Photo from library', 'Video from library', 'Audio file from Files', 'Cancel'],
-        cancelButtonIndex: 4,
+        options: ['Photo from library', 'Video from library', 'Audio file from Files', 'Cancel'],
+        cancelButtonIndex: 3,
       },
       (i) => {
-        if (i === 0) router.push(`/record/${owner}`);
-        if (i === 1) void pickPhotos();
-        if (i === 2) void pickVideos();
-        if (i === 3) void pickAudio();
+        if (i === 0) void pickPhotos();
+        if (i === 1) void pickVideos();
+        if (i === 2) void pickAudio();
       },
     );
 
@@ -96,10 +117,15 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
           style={[styles.add, styles.record]}
           accessibilityLabel="Record a voice note"
         >
-          <Icon name="mic.fill" size={15} color={colors.accent} weight="semibold" />
-          <T variant="subhead" weight="600" tone="accent" chrome>
-            Record
-          </T>
+          <Icon name="mic.fill" size={20} color={colors.accent} weight="semibold" />
+        </Press>
+        <Press
+          onPress={() => void shoot()}
+          disabled={busy}
+          style={[styles.add, styles.record]}
+          accessibilityLabel="Take a photo or a video"
+        >
+          <Icon name="camera.fill" size={20} color={colors.accent} weight="semibold" />
         </Press>
         <Press
           onPress={addMedia}
@@ -110,11 +136,8 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
           {busy ? (
             <ActivityIndicator color={colors.accent} />
           ) : (
-            <Icon name="plus" size={15} color={colors.ink2} weight="semibold" />
+            <Icon name="plus" size={20} color={colors.ink2} weight="semibold" />
           )}
-          <T variant="subhead" weight="600" tone="ink2" chrome>
-            Photo or file
-          </T>
         </Press>
       </View>
       {media.length ? (
@@ -133,12 +156,12 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
 
 const styles = StyleSheet.create({
   mediaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s },
+  // Round icon buttons, the height of a photo in the row.
   add: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: space.s,
+    justifyContent: 'center',
+    width: 64,
     height: 64,
-    paddingHorizontal: space.l + 2,
     borderRadius: radius.pill,
     borderWidth: 1.5,
     borderColor: colors.hairline,

@@ -7,10 +7,10 @@ import { formatTitle, monthOf } from '@/domain/dates';
 import { unjudgedMisogi } from '@/domain/misogi';
 import { misogiOf, NAMES } from '@/domain/names';
 import { AllDone } from '@/features/day/all-done';
-import { NoSetupNote, useActiveChallenges, WeekGroup } from '@/features/day/day-layout';
+import { NoSetupNote, WeekGroup } from '@/features/day/day-layout';
 import { FeelingToday } from '@/features/day/feeling-today';
 import { HabitStrips, STRIP_LANE } from '@/features/day/habit-strips';
-import { TodayTiles } from '@/features/day/challenges-tile';
+import { JournalCard } from '@/features/day/challenges-tile';
 import { orderedGoals, orderedHobbies, useDay, useMonth, usePrompts, useStreaks, useToday } from '@/features/hooks';
 import { PromptCard, UpkeepRow } from '@/features/prompts/prompt-card';
 import { judgeMisogi } from '@/features/year/commit';
@@ -114,7 +114,7 @@ function DayMenu() {
 
 /**
  * Today, top to bottom: what is due (a prompt card, only when something is), how today felt,
- * the journal and challenges tiles (each opens its own screen), then this week's commitments.
+ * the journal card (which opens the entry, challenges inside it), then this week's commitments.
  * Every section is one card with its title inside it.
  * The goals and hobbies are not in the page: they are two strips down the screen's edges from its
  * middle, where a thumb reaches them, and the page keeps a lane clear for them on each side.
@@ -126,7 +126,6 @@ export default function TodayScreen() {
   const month = useMonth(monthOf(today));
   const day = useDay(today);
   const setupSkipped = !month.setup && !prompts.some((p) => p.kind === 'setup');
-  const challenges = useActiveChallenges();
   const setup = month.setup;
   const allDone =
     !!setup && orderedGoals(setup).every((c) => day.goals[c]) && orderedHobbies(setup).every((c) => day.hobbies[c]);
@@ -159,9 +158,9 @@ export default function TodayScreen() {
           <View style={styles.groups}>
             <FeelingToday date={today} />
             <AllDone date={today} done={allDone} streak={current} />
-            {/* Journal and Challenges: two tiles side by side, each opening its own screen. */}
+            {/* The journal: one card that opens the entry (challenges are inside it). */}
             <View>
-              <TodayTiles date={today} active={challenges} />
+              <JournalCard date={today} />
               {setup && !learned ? (
                 <T variant="footnote" tone="ink2" style={styles.tip}>
                   Touch and hold a circle to tick it off. Goals on the left, hobbies on the right.

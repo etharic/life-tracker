@@ -5,6 +5,8 @@ import { Settings, StyleSheet, View } from 'react-native';
 import { formatLong, isISODate } from '@/domain/dates';
 import { isActive, runEndingToday } from '@/domain/progress';
 import type { ISODate } from '@/domain/types';
+import { ChallengesRow } from '@/features/day/challenges-tile';
+import { useActiveChallenges } from '@/features/day/day-layout';
 import { MediaEditor } from '@/features/day/media-editor';
 import { useDay, useToday } from '@/features/hooks';
 import { useJournal } from '@/state/journal';
@@ -40,6 +42,7 @@ export default function CloseDaySheet() {
   const today = useToday();
   const date = isISODate(params.date) ? params.date : today;
   const day = useDay(date);
+  const challenges = useActiveChallenges();
   const [title, setTitle] = useState(day.title);
   const [writing, setWriting] = useState(day.writing);
 
@@ -108,6 +111,13 @@ export default function CloseDaySheet() {
           autoCapitalize="sentences"
         />
         <Divider inset={0} />
+        {/* Today's challenges, under the day's line: a row that opens them, as before. */}
+        {date === today ? (
+          <>
+            <ChallengesRow active={challenges} />
+            <Divider inset={0} />
+          </>
+        ) : null}
         <View style={styles.gap}>
           <Field
             value={writing}
