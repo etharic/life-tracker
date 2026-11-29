@@ -16,7 +16,7 @@ import { useJournal } from '@/state/journal';
 import { Icon } from '@/ui/icon';
 import { Row, Rows, Screen, TopBar } from '@/ui/layout';
 import { Ribbon } from '@/ui/ribbon';
-import { colors, space, type } from '@/ui/theme';
+import { colors, radius, space, type } from '@/ui/theme';
 import { NAMES } from '@/domain/names';
 
 type Item = { title: string; href: Href; icon: SFSymbol; value: string };
@@ -194,10 +194,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s,
+    paddingHorizontal: space.m,
     minHeight: 44,
-    paddingHorizontal: 0,
-    borderBottomWidth: StyleSheet.hairlineWidth * 2,
-    borderBottomColor: colors.boxBorder,
+    // The search field keeps its box, as iOS search fields do.
+    borderRadius: radius.control,
+    backgroundColor: colors.fill,
   },
   searchInput: { ...type.body, flex: 1, color: colors.ink, paddingVertical: space.s },
 });
