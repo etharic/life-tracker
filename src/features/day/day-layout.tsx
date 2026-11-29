@@ -313,7 +313,13 @@ export function JournalGroup({
   locked,
   hideFeeling,
   oneLine,
+  wide,
 }: {
+  /**
+   * Today with no prompt above it: the line spans the screen as before the strips. With a prompt,
+   * it sits lower, among the strips, so it keeps inside them (as in 1.32).
+   */
+  wide?: boolean;
   /** Today: always the one row (the pulsing circle, Journal, the arrow), written or not. */
   oneLine?: boolean;
   date: ISODate;
@@ -338,7 +344,7 @@ export function JournalGroup({
       <Animated.View
         layout={layoutMove}
         // Today: the line spans the screen as it did before the strips, with no background.
-        style={oneLine ? { marginHorizontal: -reach } : styles.bare}
+        style={oneLine && wide ? { marginHorizontal: -reach } : styles.bare}
       >
         <View>
           {/* How the day felt: one colour, one name. The scale opens only to choose or change it. */}
@@ -414,7 +420,7 @@ export function JournalGroup({
                   onPress={write}
                   accessibilityLabel={isToday ? 'Journal' : 'Write about this day'}
                 >
-                  <View style={[styles.writeRow, oneLine && styles.writeRowWide]}>
+                  <View style={[styles.writeRow, oneLine && wide && styles.writeRowWide]}>
                     <View style={styles.writeIcon}>
                       {isToday && !hasEntry ? <Ember /> : null}
                       <Icon name="square.and.pencil" size={16} color={colors.onAccent} weight="semibold" />

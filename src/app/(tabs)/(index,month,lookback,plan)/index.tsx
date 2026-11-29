@@ -160,7 +160,14 @@ export default function TodayScreen() {
             {/* The journal: one card that opens the entry (challenges are inside it). */}
             <View>
               {/* One line, as in 1.28: the pulsing circle, Journal, and the arrow. */}
-              <JournalGroup date={today} isToday titled={false} hideFeeling oneLine />
+              <JournalGroup
+                date={today}
+                isToday
+                titled={false}
+                hideFeeling
+                oneLine
+                wide={!prompts.some((p) => p.kind !== 'backup')}
+              />
               {setup && !learned ? (
                 <T variant="footnote" tone="ink2" style={styles.tip}>
                   Touch and hold a circle to tick it off. Goals on the left, hobbies on the right.
