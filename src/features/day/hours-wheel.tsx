@@ -13,8 +13,11 @@ import { haptic } from '@/ui/haptics';
 import { T } from '@/ui/text';
 import { colors, radius } from '@/ui/theme';
 
-/** One row of the wheel; three show at a time, the middle one chosen (as in the iPhone's Timer). */
-const ROW = 30;
+/** One row of the wheel: the chosen row, with a sliver of its neighbours above and below. */
+const ROW = 22;
+/** As tall as the panel's two lines of text, so the panel keeps its height. */
+const HEIGHT = 38;
+const PAD = (HEIGHT - ROW) / 2;
 const STEP = 0.5;
 const MAX = 24;
 const VALUES = Array.from({ length: MAX / STEP + 1 }, (_, i) => i * STEP);
@@ -22,8 +25,8 @@ const VALUES = Array.from({ length: MAX / STEP + 1 }, (_, i) => i * STEP);
 const label = (h: number) => (h === 0 ? '0' : Number.isInteger(h) ? `${h}` : h.toFixed(1));
 
 /**
- * The time spent on a hobby today, as a small picker wheel like the iPhone's Timer: scroll the
- * hours up or down in half-hour steps, a light tick at each, and the time is saved where the wheel
+ * The time spent on a hobby today, as a small picker wheel like the iPhone's Timer, no taller than
+ * the panel's text: scroll the hours up or down in half-hour steps, a light tick at each, and the time is saved where the wheel
  * comes to rest. Rows away from the middle fade and lean back, as on a real wheel. 0 unticks.
  */
 export function HoursWheel({ hours, onChange }: { hours: number; onChange: (h: number) => void }) {
@@ -91,7 +94,7 @@ function WheelRow({ index, y, text }: { index: number; y: SharedValue<number>; t
   const style = useAnimatedStyle(() => {
     const d = (y.get() - index * ROW) / ROW;
     return {
-      opacity: interpolate(Math.abs(d), [0, 1, 1.6], [1, 0.35, 0], 'clamp'),
+      opacity: interpolate(Math.abs(d), [0, 1, 1.4], [1, 0.3, 0], 'clamp'),
       transform: [
         { perspective: 300 },
         { rotateX: `${interpolate(d, [-1.6, 0, 1.6], [55, 0, -55], 'clamp')}deg` },
@@ -109,18 +112,18 @@ function WheelRow({ index, y, text }: { index: number; y: SharedValue<number>; t
 }
 
 const styles = StyleSheet.create({
-  wheel: { width: 72, height: ROW * 3, justifyContent: 'center' },
+  wheel: { width: 64, height: HEIGHT, justifyContent: 'center', overflow: 'hidden' },
   band: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: ROW,
+    top: PAD,
     height: ROW,
     borderRadius: radius.s,
     backgroundColor: colors.fill,
   },
-  content: { paddingVertical: ROW },
+  content: { paddingVertical: PAD },
   row: { height: ROW, alignItems: 'center', justifyContent: 'center', paddingRight: 14 },
   value: { fontVariant: ['tabular-nums'] },
-  unit: { position: 'absolute', right: 10, top: ROW + 6 },
+  unit: { position: 'absolute', right: 8, top: PAD + 2 },
 });
