@@ -110,7 +110,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   heading: { marginBottom: space.xs },
   bare: { marginHorizontal: -space.l },
-  selected: { backgroundColor: colors.accentSoft },
+  // The tick says which is chosen: no tinted band behind it.
+  selected: {},
   row: {
     flexDirection: 'row',
     alignItems: 'center',

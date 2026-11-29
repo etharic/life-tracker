@@ -423,7 +423,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   gapS: { gap: space.s },
-  selected: { backgroundColor: colors.accentSoft },
+  // The tick says which is chosen: no tinted band behind it.
+  selected: {},
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingRight: space.l, minHeight: TARGET + 10 },
   bar: { width: 4, alignSelf: 'stretch', marginVertical: space.s, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   barEmpty: { backgroundColor: colors.track },

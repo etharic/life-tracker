@@ -556,7 +556,8 @@ const styles = StyleSheet.create({
     paddingVertical: space.m,
     minHeight: TARGET + 12,
   },
-  selectedRow: { backgroundColor: colors.accentSoft },
+  // The filled radio says which is chosen: no tinted band behind it.
+  selectedRow: {},
   radio: {
     width: 24,
     height: 24,
