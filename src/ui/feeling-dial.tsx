@@ -2,17 +2,25 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
   interpolate,
   interpolateColor,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withSequence,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { feeling, FEELINGS } from '../domain/feelings';
 import { TextAction } from './controls';
 import { haptic } from './haptics';
+import { Icon } from './icon';
+import { Press } from './press';
 import { RM } from './motion';
 import { T } from './text';
 import { colors, space, usePalette } from './theme';
@@ -23,27 +31,37 @@ const THUMB = 30;
 const STOPS = FEELINGS.map((f) => f.score);
 const HUES = FEELINGS.map((f) => f.color);
 const SNAP = { damping: 20, stiffness: 320, mass: 0.7, reduceMotion: RM } as const;
+/** The orb's contents trade places softly: no bounce, a little slower than the orb itself. */
+const SWAP = { damping: 26, stiffness: 260, mass: 0.8, reduceMotion: RM } as const;
+/** A ring of the feeling's colour leaving the orb, as a ripple leaves where a stone fell. */
+const RIPPLE_MS = 760;
+const RIPPLE_EASE = Easing.bezier(0.23, 1, 0.32, 1);
+// The name fades in place (opacity only, so it is kept under Reduce Motion).
+const nameIn = FadeIn.duration(160).reduceMotion(ReduceMotion.Never);
+const nameOut = FadeOut.duration(110).reduceMotion(ReduceMotion.Never);
 
 /**
  * How the day felt, as one dial (after Apple's State of Mind): drag along the scale and the orb
  * above takes on that feeling's colour and grows as the day gets better, with a light tick at each
  * of the eleven steps. A tap on the scale jumps there. Nothing is saved until the finger lifts.
+ *
+ * The orb glows in its colour, in two soft layers, and every step sends a ring of that colour out
+ * from it, so the change is felt where the eye already is. On Today (`question`), the empty orb
+ * asks the question itself; once the day is rated the question gives way to the number, and the
+ * feeling's name sits between the scale's ends, taking no line of its own.
  */
 export function FeelingDial({
   value,
   onChange,
-  title,
+  question,
 }: {
   value: number | null;
   onChange: (v: number | null) => void;
-  /**
-   * Today's card: the question as its title, a smaller orb that carries the feeling's name under
-   * its number, and short ends to the scale. The circle and the scale are the same.
-   */
-  title?: string;
+  /** Today's compact dial: the question inside the empty orb, the name between the scale's ends. */
+  question?: string;
 }) {
   const p = usePalette();
-  const compact = !!title;
+  const compact = !!question;
   const size = compact ? COMPACT_ORB : ORB;
   const ring = { width: size, height: size, borderRadius: size / 2 };
   const [width, setWidth] = useState(0);
@@ -53,14 +71,28 @@ export function FeelingDial({
   const f = feeling(shown);
   const pos = useSharedValue(value ?? 5);
   const set = useSharedValue(value == null ? 0 : 1);
+  // What the orb shows: 0 the question, 1 the number. Follows the finger while dragging.
+  const rated = useSharedValue(value == null ? 0 : 1);
+  const ripple = useSharedValue(1);
   useEffect(() => {
     pos.set(withSpring(value ?? 5, SNAP));
     set.set(withSpring(value == null ? 0 : 1, SNAP));
-  }, [value, pos, set]);
+    rated.set(withSpring(value == null ? 0 : 1, SWAP));
+  }, [value, pos, set, rated]);
 
+  const pulse = () => {
+    ripple.set(
+      withSequence(
+        withTiming(0, { duration: 0 }),
+        withTiming(1, { duration: RIPPLE_MS, easing: RIPPLE_EASE, reduceMotion: RM }),
+      ),
+    );
+  };
   const step = (s: number) => {
     haptic.select();
     setLive(s);
+    rated.set(withSpring(1, SWAP));
+    pulse();
   };
   const commit = (s: number) => {
     setLive(null);
@@ -103,24 +135,54 @@ export function FeelingDial({
       const s = Math.round(toPos(e.x));
       set.set(withSpring(1, SNAP));
       pos.set(withSpring(s, SNAP));
-      scheduleOnRN(haptic.select);
+      scheduleOnRN(step, s);
       scheduleOnRN(commit, s);
     },
   });
   const gesture = useExclusiveGestures(pan, tap);
 
+  const hue = () => {
+    'worklet';
+    return interpolateColor(pos.get(), STOPS, HUES);
+  };
   const orb = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(set.get(), [0, 1], [p.fill, interpolateColor(pos.get(), STOPS, HUES)]),
-    transform: [{ scale: interpolate(pos.get(), [0, 10], [0.78, 1.04]) * interpolate(set.get(), [0, 1], [0.92, 1]) }],
+    backgroundColor: interpolateColor(set.get(), [0, 1], [p.fill, hue()]),
+    transform: [
+      {
+        scale:
+          interpolate(pos.get(), [0, 10], [0.8, 1.04]) * interpolate(set.get(), [0, 1], [compact ? 1.08 : 0.92, 1]),
+      },
+    ],
   }));
-  const halo = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(pos.get(), STOPS, HUES),
-    opacity: 0.22 * set.get(),
-    transform: [{ scale: interpolate(pos.get(), [0, 10], [0.9, 1.3]) }],
+  // The glow: a near layer and a far one, both in the feeling's colour, so it fades out softly
+  // rather than ending at an edge. It widens as the day gets better.
+  const glowNear = useAnimatedStyle(() => ({
+    backgroundColor: hue(),
+    opacity: 0.24 * set.get(),
+    transform: [{ scale: interpolate(pos.get(), [0, 10], [1.02, 1.2]) }],
+  }));
+  const glowFar = useAnimatedStyle(() => ({
+    backgroundColor: hue(),
+    opacity: 0.1 * set.get(),
+    transform: [{ scale: interpolate(pos.get(), [0, 10], [1.1, 1.42]) }],
+  }));
+  const rippleRing = useAnimatedStyle(() => ({
+    borderColor: hue(),
+    opacity: 0.55 * (1 - ripple.get()) * set.get(),
+    transform: [{ scale: interpolate(ripple.get(), [0, 1], [0.96, 1.65]) }],
+  }));
+  // The question leaves as the number arrives: each fades and settles past the other.
+  const questionStyle = useAnimatedStyle(() => ({
+    opacity: 1 - rated.get(),
+    transform: [{ scale: interpolate(rated.get(), [0, 1], [1, 0.9]) }],
+  }));
+  const scoreStyle = useAnimatedStyle(() => ({
+    opacity: rated.get(),
+    transform: [{ scale: interpolate(rated.get(), [0, 1], [1.12, 1]) }],
   }));
   const thumb = useAnimatedStyle(() => ({
     opacity: interpolate(set.get(), [0, 1], [0.55, 1]),
-    borderColor: interpolateColor(pos.get(), STOPS, HUES),
+    borderColor: hue(),
     transform: [{ translateX: (pos.get() / 10) * track }],
   }));
 
@@ -128,7 +190,12 @@ export function FeelingDial({
     // Unset, either direction starts in the middle.
     const s = value == null ? 5 : Math.min(10, Math.max(0, value + d));
     haptic.select();
+    pulse();
     onChange(s);
+  };
+  const clear = () => {
+    haptic.select();
+    onChange(null);
   };
 
   return (
@@ -136,7 +203,7 @@ export function FeelingDial({
       style={compact ? styles.wrapCompact : styles.wrap}
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel="How did the day feel"
+      accessibilityLabel={question ?? 'How did the day feel'}
       accessibilityValue={f ? { min: 0, max: 10, now: f.score, text: `${f.score}, ${f.name}` } : { text: 'Not chosen' }}
       accessibilityActions={[
         { name: 'increment' },
@@ -149,37 +216,29 @@ export function FeelingDial({
         else adjust(a === 'increment' ? 1 : -1);
       }}
     >
-      {title ? (
-        <T variant="headline" accessibilityRole="header">
-          {title}
-        </T>
-      ) : null}
-      <View style={[styles.stage, { height: size * (compact ? 1.08 : 1.28) }]}>
-        <Animated.View style={[styles.halo, ring, halo]} />
+      <View style={[styles.stage, { height: size * (compact ? 1.32 : 1.28) }]}>
+        <Animated.View pointerEvents="none" style={[styles.layer, ring, glowFar]} />
+        <Animated.View pointerEvents="none" style={[styles.layer, ring, glowNear]} />
+        <Animated.View pointerEvents="none" style={[styles.layer, styles.ripple, ring, rippleRing]} />
         <Animated.View style={[styles.orb, ring, orb, !f && { borderColor: p.hairline, borderWidth: 1.5 }]}>
+          {compact ? (
+            <Animated.View style={[styles.fill, questionStyle]}>
+              <T variant="footnote" weight="600" tone="ink2" style={[styles.center, { maxWidth: size - 22 }]}>
+                {question}
+              </T>
+            </Animated.View>
+          ) : !f ? (
+            <T variant="footnote" tone="ink2" style={[styles.center, { maxWidth: size - 40 }]}>
+              Drag or tap the scale
+            </T>
+          ) : null}
           {f ? (
-            <>
+            <Animated.View style={[styles.fill, compact ? scoreStyle : undefined]}>
               <T variant="pageTitle" chrome style={[compact ? styles.scoreSmall : styles.score, { color: f.on }]}>
                 {String(f.score)}
               </T>
-              {compact ? (
-                <T
-                  variant="caption"
-                  weight="600"
-                  chrome
-                  numberOfLines={1}
-                  style={[styles.center, styles.orbName, { color: f.on }]}
-                  accessibilityLiveRegion="polite"
-                >
-                  {f.name}
-                </T>
-              ) : null}
-            </>
-          ) : (
-            <T variant="footnote" tone="ink2" style={[styles.center, { maxWidth: size - 32 }]}>
-              {compact ? 'Drag or tap' : 'Drag or tap the scale'}
-            </T>
-          )}
+            </Animated.View>
+          ) : null}
         </Animated.View>
       </View>
       {compact ? null : (
@@ -210,8 +269,22 @@ export function FeelingDial({
         <T variant="caption" tone="ink2">
           {compact ? '0 worst' : '0 worst day ever'}
         </T>
-        {value != null ? (
-          <TextAction title="Clear" tone="ink2" onPress={() => onChange(null)} accessibilityLabel="Clear the feeling" />
+        {compact ? (
+          // The feeling's name, between the ends, with a small clear mark: no line of its own.
+          f ? (
+            <Animated.View key={f.name} entering={nameIn} exiting={nameOut} style={styles.name}>
+              <T variant="footnote" weight="600" accessibilityLiveRegion="polite" numberOfLines={1}>
+                {f.name}
+              </T>
+              {value != null && live == null ? (
+                <Press onPress={clear} hitSlop={10} accessibilityLabel="Clear the feeling" style={styles.clear}>
+                  <Icon name="xmark" size={9} color={colors.ink2} weight="bold" />
+                </Press>
+              ) : null}
+            </Animated.View>
+          ) : null
+        ) : value != null ? (
+          <TextAction title="Clear" tone="ink2" onPress={clear} accessibilityLabel="Clear the feeling" />
         ) : null}
         <T variant="caption" tone="ink2">
           {compact ? '10 best' : '10 best day ever'}
@@ -223,18 +296,20 @@ export function FeelingDial({
 
 const styles = StyleSheet.create({
   wrap: { gap: space.m },
-  wrapCompact: { gap: space.s },
+  wrapCompact: { gap: space.xs },
   stage: { alignItems: 'center', justifyContent: 'center' },
+  layer: { position: 'absolute' },
+  ripple: { borderWidth: 2, backgroundColor: 'transparent' },
   orb: {
     alignItems: 'center',
     justifyContent: 'center',
     borderColor: colors.edge,
     borderWidth: 1,
   },
-  halo: { position: 'absolute' },
+  // The question and the number lie one on the other in the orb, and trade places.
+  fill: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   score: { fontSize: 64, lineHeight: 72, fontVariant: ['tabular-nums'] },
   scoreSmall: { fontSize: 40, lineHeight: 44, fontVariant: ['tabular-nums'] },
-  orbName: { maxWidth: COMPACT_ORB - 16, opacity: 0.85 },
   center: { textAlign: 'center' },
   nameRow: { alignItems: 'center', minHeight: 30 },
   hit: { height: 48, justifyContent: 'center' },
@@ -253,5 +328,14 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
-  ends: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  ends: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 22 },
+  name: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1 },
+  clear: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.fill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

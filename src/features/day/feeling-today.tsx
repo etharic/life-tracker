@@ -8,7 +8,7 @@ export function FeelingToday({ date }: { date: ISODate }) {
   const value = useDay(date).feeling;
   return (
     <FeelingDial
-      title="How did today feel?"
+      question="How did today feel?"
       value={value}
       onChange={(v) => useJournal.getState().updateDay(date, (d) => void (d.feeling = v))}
     />
