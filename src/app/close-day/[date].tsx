@@ -84,7 +84,7 @@ export default function CloseDaySheet() {
         subtitle={formatLong(date)}
         onClose={() => router.back()}
       />
-      <Screen footer={<Button title="Save" onPress={save} />}>
+      <Screen footer={<Button title="Save" onPress={save} boxed />}>
         {/* Today's feeling is set on Today itself; a past day's is set here. All on the page, no boxes. */}
         {date === today ? null : (
           <>
@@ -101,6 +101,7 @@ export default function CloseDaySheet() {
           </>
         )}
         <Field
+          boxed
           // The field's name sits inside it, as its placeholder: no line spent on a label.
           value={title}
           onChangeText={setTitle}
@@ -120,6 +121,7 @@ export default function CloseDaySheet() {
         ) : null}
         <View style={styles.gap}>
           <Field
+            boxed
             value={writing}
             onChangeText={setWriting}
             multiline

@@ -195,7 +195,10 @@ export function Button({
   icon,
   compact,
   accessibilityLabel,
+  boxed,
 }: {
+  /** The journal keeps its rounded-box button, as it always was. */
+  boxed?: boolean;
   title: string;
   onPress: () => void;
   kind?: ButtonKind;
@@ -216,6 +219,7 @@ export function Button({
         kind === 'primary' && styles.primary,
         kind === 'secondary' && styles.secondary,
         kind === 'plain' && styles.plain,
+        boxed && styles.buttonBoxed,
       ]}
     >
       {icon ? <Icon name={icon} size={16} color={fg} weight="semibold" /> : null}
@@ -306,9 +310,22 @@ interface FieldProps extends TextInputProps {
   limit?: number;
   multiline?: boolean;
   minHeight?: number;
+  /** The journal keeps its filled boxes, as it always was; everywhere else a field is a line. */
+  boxed?: boolean;
 }
 
-export function Field({ label, limit, multiline, minHeight, value, style, onFocus, onBlur, ...rest }: FieldProps) {
+export function Field({
+  label,
+  limit,
+  multiline,
+  minHeight,
+  value,
+  style,
+  onFocus,
+  onBlur,
+  boxed,
+  ...rest
+}: FieldProps) {
   // Written on a line: a hairline under the words that turns ember while the field is in use.
   const [focused, setFocused] = useState(false);
   return (
@@ -326,7 +343,12 @@ export function Field({ label, limit, multiline, minHeight, value, style, onFocu
         selectionColor={colors.accent}
         cursorColor={colors.accent}
         textAlignVertical={multiline ? 'top' : 'center'}
-        style={[styles.field, focused && styles.fieldFocused, multiline && { minHeight: minHeight ?? 120 }, style]}
+        style={[
+          boxed ? styles.fieldBoxed : [styles.field, focused && styles.fieldFocused],
+          multiline && { minHeight: minHeight ?? 120 },
+          boxed && multiline && { paddingTop: 12 },
+          style,
+        ]}
         onFocus={(e) => {
           setFocused(true);
           onFocus?.(e);
@@ -383,6 +405,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     borderRadius: radius.pill,
   },
+  buttonBoxed: { borderRadius: radius.section },
   buttonCompact: { minHeight: TARGET, paddingHorizontal: space.l, borderRadius: radius.pill },
   primary: { backgroundColor: colors.accentStrong },
   secondary: { backgroundColor: colors.accentSoft },
@@ -411,5 +434,14 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.boxBorder,
   },
   fieldFocused: { borderBottomColor: colors.accent },
+  fieldBoxed: {
+    ...type.body,
+    color: colors.ink,
+    backgroundColor: colors.fill,
+    borderRadius: radius.control,
+    paddingHorizontal: space.l,
+    paddingVertical: space.m,
+    minHeight: TARGET + 4,
+  },
   counter: { alignSelf: 'flex-end', fontVariant: ['tabular-nums'] },
 });
