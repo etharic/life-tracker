@@ -8,7 +8,7 @@ const MIC = 'Record voice notes for a day in your journal.';
 const config: ExpoConfig = {
   name: 'Life-Tracker',
   slug: 'life-tracker',
-  version: '1.28.3',
+  version: '1.29.0',
   scheme: 'lifetracker',
   orientation: 'portrait',
   icon: './assets/icon.png',

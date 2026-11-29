@@ -18,6 +18,7 @@ import { T } from './text';
 import { colors, space, usePalette } from './theme';
 
 const ORB = 132;
+const COMPACT_ORB = 96;
 const THUMB = 30;
 const STOPS = FEELINGS.map((f) => f.score);
 const HUES = FEELINGS.map((f) => f.color);
@@ -28,8 +29,23 @@ const SNAP = { damping: 20, stiffness: 320, mass: 0.7, reduceMotion: RM } as con
  * above takes on that feeling's colour and grows as the day gets better, with a light tick at each
  * of the eleven steps. A tap on the scale jumps there. Nothing is saved until the finger lifts.
  */
-export function FeelingDial({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+export function FeelingDial({
+  value,
+  onChange,
+  title,
+}: {
+  value: number | null;
+  onChange: (v: number | null) => void;
+  /**
+   * Today's card: the question as its title, a smaller orb that carries the feeling's name under
+   * its number, and short ends to the scale. The circle and the scale are the same.
+   */
+  title?: string;
+}) {
   const p = usePalette();
+  const compact = !!title;
+  const size = compact ? COMPACT_ORB : ORB;
+  const ring = { width: size, height: size, borderRadius: size / 2 };
   const [width, setWidth] = useState(0);
   // The step under the finger while dragging; the saved value otherwise.
   const [live, setLive] = useState<number | null>(null);
@@ -133,31 +149,52 @@ export function FeelingDial({ value, onChange }: { value: number | null; onChang
         else adjust(a === 'increment' ? 1 : -1);
       }}
     >
-      <View style={styles.stage}>
-        <Animated.View style={[styles.halo, halo]} />
-        <Animated.View style={[styles.orb, orb, !f && { borderColor: p.hairline, borderWidth: 1.5 }]}>
+      {title ? (
+        <T variant="headline" accessibilityRole="header">
+          {title}
+        </T>
+      ) : null}
+      <View style={[styles.stage, { height: size * (compact ? 1.18 : 1.28) }]}>
+        <Animated.View style={[styles.halo, ring, halo]} />
+        <Animated.View style={[styles.orb, ring, orb, !f && { borderColor: p.hairline, borderWidth: 1.5 }]}>
           {f ? (
-            <T variant="pageTitle" chrome style={[styles.score, { color: f.on }]}>
-              {String(f.score)}
-            </T>
+            <>
+              <T variant="pageTitle" chrome style={[compact ? styles.scoreSmall : styles.score, { color: f.on }]}>
+                {String(f.score)}
+              </T>
+              {compact ? (
+                <T
+                  variant="caption"
+                  weight="600"
+                  chrome
+                  numberOfLines={1}
+                  style={[styles.center, styles.orbName, { color: f.on }]}
+                  accessibilityLiveRegion="polite"
+                >
+                  {f.name}
+                </T>
+              ) : null}
+            </>
           ) : (
-            <T variant="footnote" tone="ink2" style={[styles.center, styles.orbHint]}>
-              Drag or tap the scale
+            <T variant="footnote" tone="ink2" style={[styles.center, { maxWidth: size - 32 }]}>
+              {compact ? 'Drag or tap' : 'Drag or tap the scale'}
             </T>
           )}
         </Animated.View>
       </View>
-      <View style={styles.nameRow}>
-        {f ? (
-          <T variant="title3" weight="600" style={styles.center} accessibilityLiveRegion="polite">
-            {f.name}
-          </T>
-        ) : (
-          <T variant="subhead" tone="ink2" style={styles.center}>
-            Not chosen yet
-          </T>
-        )}
-      </View>
+      {compact ? null : (
+        <View style={styles.nameRow}>
+          {f ? (
+            <T variant="title3" weight="600" style={styles.center} accessibilityLiveRegion="polite">
+              {f.name}
+            </T>
+          ) : (
+            <T variant="subhead" tone="ink2" style={styles.center}>
+              Not chosen yet
+            </T>
+          )}
+        </View>
+      )}
       <GestureDetector gesture={gesture}>
         <View style={styles.hit} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
           {/* Eleven solid steps, one per feeling: no blend between them. */}
@@ -171,13 +208,13 @@ export function FeelingDial({ value, onChange }: { value: number | null; onChang
       </GestureDetector>
       <View style={styles.ends}>
         <T variant="caption" tone="ink2">
-          0 worst day ever
+          {compact ? '0 worst' : '0 worst day ever'}
         </T>
         {value != null ? (
           <TextAction title="Clear" tone="ink2" onPress={() => onChange(null)} accessibilityLabel="Clear the feeling" />
         ) : null}
         <T variant="caption" tone="ink2">
-          10 best day ever
+          {compact ? '10 best' : '10 best day ever'}
         </T>
       </View>
     </View>
@@ -186,20 +223,18 @@ export function FeelingDial({ value, onChange }: { value: number | null; onChang
 
 const styles = StyleSheet.create({
   wrap: { gap: space.m },
-  stage: { height: ORB * 1.28, alignItems: 'center', justifyContent: 'center' },
+  stage: { alignItems: 'center', justifyContent: 'center' },
   orb: {
-    width: ORB,
-    height: ORB,
-    borderRadius: ORB / 2,
     alignItems: 'center',
     justifyContent: 'center',
     borderColor: colors.edge,
     borderWidth: 1,
   },
-  halo: { position: 'absolute', width: ORB, height: ORB, borderRadius: ORB / 2 },
+  halo: { position: 'absolute' },
   score: { fontSize: 64, lineHeight: 72, fontVariant: ['tabular-nums'] },
+  scoreSmall: { fontSize: 40, lineHeight: 44, fontVariant: ['tabular-nums'] },
+  orbName: { maxWidth: COMPACT_ORB - 16, opacity: 0.85 },
   center: { textAlign: 'center' },
-  orbHint: { maxWidth: ORB - 40 },
   nameRow: { alignItems: 'center', minHeight: 30 },
   hit: { height: 48, justifyContent: 'center' },
   steps: { flexDirection: 'row', gap: 2, height: 12, marginHorizontal: THUMB / 2 - 6 },

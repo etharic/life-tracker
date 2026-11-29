@@ -43,11 +43,11 @@ import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, elevation, radius, space, TARGET } from '@/ui/theme';
 import { GroupHeader } from '@/ui/group';
-import { Ribbon } from '@/ui/ribbon';
 
 import { AllDone } from './all-done';
 import { MediaStrip } from './media';
 import { DotStrip, HoldDot, type ActiveChallenge } from './today-board';
+import { TodayCard } from './today-card';
 import { WeekItems } from './week-items';
 
 /**
@@ -462,7 +462,7 @@ export function JournalGroup({
  * the one thing on Today that moves on its own, because it is the one thing waiting for you.
  * Still under Reduce Motion.
  */
-function Ember() {
+export function Ember() {
   const t = useSharedValue(0);
   useEffect(() => {
     t.set(withRepeat(withTiming(1, { duration: 2400, easing: Easing.out(Easing.quad), reduceMotion: RM }), -1));
@@ -479,11 +479,14 @@ function Ember() {
 export function WeekGroup({ date, locked }: { date: ISODate; locked?: boolean }) {
   const week = weekOf(date);
   return (
-    <View style={styles.group}>
-      <Ribbon label="Commitments" tint={colors.ink2} soft={colors.fill}>
-        <WeekItems week={week} date={date} interactive={!locked} padded label={null} />
-      </Ribbon>
-    </View>
+    <TodayCard flush>
+      <View style={styles.cardTitle}>
+        <T variant="headline" accessibilityRole="header">
+          Commitments
+        </T>
+      </View>
+      <WeekItems week={week} date={date} interactive={!locked} padded label={null} />
+    </TodayCard>
   );
 }
 
@@ -521,6 +524,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   note: { padding: space.l, gap: space.xs },
+  cardTitle: { paddingHorizontal: space.l },
   ember: { position: 'absolute', width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accent },
   hoursRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, paddingLeft: space.l },
   close: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },

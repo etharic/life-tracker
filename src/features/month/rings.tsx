@@ -149,7 +149,7 @@ export function RingGroup({
                     chrome
                     style={styles.shrink}
                   >
-                    {s.category in setup.goals ? CATEGORY_LABEL[s.category] : choice.text}
+                    {CATEGORY_LABEL[s.category]}
                   </T>
                 </View>
               </Press>

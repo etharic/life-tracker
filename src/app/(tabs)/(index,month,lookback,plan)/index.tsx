@@ -7,10 +7,10 @@ import { formatTitle, monthOf } from '@/domain/dates';
 import { unjudgedMisogi } from '@/domain/misogi';
 import { misogiOf, NAMES } from '@/domain/names';
 import { AllDone } from '@/features/day/all-done';
-import { JournalGroup, NoSetupNote, useActiveChallenges, WeekGroup } from '@/features/day/day-layout';
+import { NoSetupNote, useActiveChallenges, WeekGroup } from '@/features/day/day-layout';
 import { FeelingToday } from '@/features/day/feeling-today';
 import { HabitStrips, STRIP_LANE } from '@/features/day/habit-strips';
-import { ChallengesRow } from '@/features/day/challenges-tile';
+import { TodayTiles } from '@/features/day/challenges-tile';
 import { orderedGoals, orderedHobbies, useDay, useMonth, usePrompts, useStreaks, useToday } from '@/features/hooks';
 import { PromptCard, UpkeepRow } from '@/features/prompts/prompt-card';
 import { judgeMisogi } from '@/features/year/commit';
@@ -114,7 +114,8 @@ function DayMenu() {
 
 /**
  * Today, top to bottom: what is due (a prompt card, only when something is), how today felt,
- * the journal row and the challenges row (each opens its own screen), then this week's commitments.
+ * the journal and challenges tiles (each opens its own screen), then this week's commitments.
+ * Every section is one card with its title inside it.
  * The goals and hobbies are not in the page: they are two strips down the screen's edges from its
  * middle, where a thumb reaches them, and the page keeps a lane clear for them on each side.
  */
@@ -158,11 +159,9 @@ export default function TodayScreen() {
           <View style={styles.groups}>
             <FeelingToday date={today} />
             <AllDone date={today} done={allDone} streak={current} />
-            {/* Two rows that each open their own screen sit together, as one group. */}
+            {/* Journal and Challenges: two tiles side by side, each opening its own screen. */}
             <View>
-              {/* The row itself says "Journal": no title over it; how today felt is above. */}
-              <JournalGroup date={today} isToday titled={false} hideFeeling />
-              <ChallengesRow active={challenges} />
+              <TodayTiles date={today} active={challenges} />
               {setup && !learned ? (
                 <T variant="footnote" tone="ink2" style={styles.tip}>
                   Touch and hold a circle to tick it off. Goals on the left, hobbies on the right.
@@ -182,7 +181,7 @@ export default function TodayScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   tip: { textAlign: 'center', paddingTop: space.s },
-  groups: { gap: space.xxl },
+  groups: { gap: space.l },
   trailing: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   more: {
     width: 34,
