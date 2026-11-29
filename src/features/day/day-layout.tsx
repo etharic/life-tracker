@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { useContext, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { Settings, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -43,6 +43,7 @@ import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, elevation, radius, space, TARGET } from '@/ui/theme';
 import { GroupHeader } from '@/ui/group';
+import { RibbonReach } from '@/ui/ribbon';
 
 import { AllDone } from './all-done';
 import { MediaStrip } from './media';
@@ -358,6 +359,7 @@ export function JournalGroup({
   locked?: boolean;
 }) {
   const day = useDay(date);
+  const reach = useContext(RibbonReach);
   const f = hideFeeling ? null : feeling(day.feeling);
   const hasEntry = !!(day.title || day.writing || day.media.length);
   const write = () => router.push(`/close-day/${date}`);
@@ -365,7 +367,11 @@ export function JournalGroup({
   return (
     <View style={styles.group}>
       {titled ? <GroupHeader title="Journal" /> : null}
-      <Animated.View layout={layoutMove} style={styles.bare}>
+      <Animated.View
+        layout={layoutMove}
+        // Today: a band from one screen edge to the other, as the ribbons are; its words stay clear of the strips.
+        style={oneLine ? [styles.band, { marginHorizontal: -reach }] : styles.bare}
+      >
         <View>
           {/* How the day felt: one colour, one name. The scale opens only to choose or change it. */}
           {/* How the day felt is chosen in the journal, once; here it is only shown. */}
@@ -440,7 +446,7 @@ export function JournalGroup({
                   onPress={write}
                   accessibilityLabel={isToday ? 'Journal' : 'Write about this day'}
                 >
-                  <View style={styles.writeRow}>
+                  <View style={[styles.writeRow, oneLine && { paddingHorizontal: reach }]}>
                     <View style={styles.writeIcon}>
                       {isToday && !hasEntry ? <Ember /> : null}
                       <Icon name="square.and.pencil" size={16} color={colors.onAccent} weight="semibold" />
@@ -514,6 +520,7 @@ const styles = StyleSheet.create({
    * gutter so their text lines up with the titles and pills above.
    */
   bare: { marginHorizontal: -space.l },
+  band: { backgroundColor: colors.fill },
   feelingRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, minHeight: TARGET + 16 },
   swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.edge },
   entry: { gap: space.s, padding: space.l },
