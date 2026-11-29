@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './icon';
 import { Press } from './press';
 import { T } from './text';
-import { colors, GUTTER, space, TARGET } from './theme';
+import { colors, GUTTER, radius, space, TARGET } from './theme';
 
 // ---------- Screen ----------
 
@@ -131,7 +131,8 @@ interface SectionProps {
   style?: StyleProp<ViewStyle>;
   /** Content runs edge to edge (rows draw their own padding). */
   flush?: boolean;
-  tone?: 'surface' | 'accent';
+  /** notice: a clay box, for what is waiting for you (the one kind of box the app keeps). */
+  tone?: 'surface' | 'notice';
 }
 
 /**
@@ -141,17 +142,19 @@ interface SectionProps {
 export function Section({ title, count, action, children, style, flush, tone = 'surface' }: SectionProps) {
   // The shadow lives on an outer layer: a view that clips its corners cannot cast one.
   return (
-    <View style={[styles.sectionShadow, tone === 'accent' && styles.flat, style]}>
-      <View style={[styles.section, flush && styles.sectionFlush, tone === 'accent' && styles.sectionAccent]}>
+    <View style={[styles.sectionShadow, style]}>
+      <View style={[styles.section, tone === 'notice' ? styles.notice : flush && styles.sectionFlush]}>
         {title || count || action ? (
-          <View style={[styles.sectionHead, flush && styles.sectionHeadInFlush]}>
+          <View
+            style={[styles.sectionHead, tone === 'notice' ? styles.noticeHead : flush && styles.sectionHeadInFlush]}
+          >
             {title ? (
               <T
                 variant="subhead"
                 weight="600"
-                tone={tone === 'accent' ? 'accent' : 'ink2'}
+                tone="ink2"
                 accessibilityRole="header"
-                style={styles.flex}
+                style={[styles.flex, tone === 'notice' && styles.noticeTitle]}
               >
                 {title}
               </T>
@@ -306,8 +309,16 @@ const styles = StyleSheet.create({
   sectionShadow: {},
   flat: {},
   section: {},
-  // An accent section keeps the ember rule down its side instead of a tinted box.
-  sectionAccent: { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: space.m },
+  // What is waiting for you: the one box the app keeps, in clay, so the eye goes to it.
+  notice: {
+    backgroundColor: colors.noticeSoft,
+    borderRadius: radius.section,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+    paddingBottom: space.xs,
+  },
+  noticeHead: { borderBottomWidth: 0, paddingHorizontal: space.l, paddingTop: space.m + 2, marginBottom: 0 },
+  noticeTitle: { color: colors.notice },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',

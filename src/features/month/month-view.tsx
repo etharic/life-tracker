@@ -206,7 +206,7 @@ function Waiting({ month }: { month: MonthId }) {
   if (!waiting.length) return null;
   const rec = input.months.get(month);
   return (
-    <Section title="Waiting for you" flush tone="accent">
+    <Section title="Waiting for you" flush tone="notice">
       <Rows>
         {waiting.map((p) => (
           <Row

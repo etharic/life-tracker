@@ -106,7 +106,7 @@ export function PromptCard({ prompts: all }: { prompts: Prompt[] }) {
   return (
     <Animated.View style={styles.card} accessibilityRole="summary" exiting={exitSoft} layout={layoutMove}>
       {!single ? (
-        <T variant="subhead" weight="600" tone="accent">
+        <T variant="subhead" weight="600" style={styles.noticeText}>
           {`${prompts.length} things to close`}
         </T>
       ) : null}
@@ -168,23 +168,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m,
-    paddingVertical: space.m,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairline,
+    padding: space.m,
+    borderRadius: radius.section,
+    borderCurve: 'continuous',
+    backgroundColor: colors.noticeSoft,
   },
   upkeepIcon: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   flex: { flex: 1, gap: 2 },
-  // What is due: beside the ember rule, on the paper.
-  card: { gap: space.m, borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: space.m },
+  noticeText: { color: colors.notice },
+  // What is due: a clay box, the one kind of box the app keeps, so the eye goes to it.
+  card: {
+    backgroundColor: colors.noticeSoft,
+    borderRadius: radius.section,
+    borderCurve: 'continuous',
+    padding: space.l,
+    gap: space.m,
+  },
   list: { gap: space.s },
-  item: { paddingVertical: space.s },
+  item: { backgroundColor: colors.surface, borderRadius: radius.control, padding: space.m + 2 },
   line: { gap: space.m },
   lineRow: { flexDirection: 'row', alignItems: 'center' },
   actions: { flexDirection: 'row', gap: space.s, justifyContent: 'flex-end' },
@@ -200,9 +208,10 @@ const styles = StyleSheet.create({
   smallPlain: { backgroundColor: colors.scrim },
   note: {
     ...type.body,
+    backgroundColor: colors.surface,
+    borderRadius: radius.control,
+    paddingHorizontal: space.m,
     paddingVertical: space.m,
     color: colors.ink,
-    borderBottomWidth: StyleSheet.hairlineWidth * 2,
-    borderBottomColor: colors.boxBorder,
   },
 });

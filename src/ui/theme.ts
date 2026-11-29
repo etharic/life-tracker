@@ -29,6 +29,10 @@ const light = {
   bad: '#A8432F', // a no, a rejection: muted brick, never alarm red
   badStrong: '#A8432F',
   flame: '#C2571A', // the streak's flame
+  // Clay: what is waiting for you (a week or month to plan or close, the backup). An earthy red
+  // that pulls the eye without alarm; its text on its wash is over 4.5:1.
+  notice: '#9C3D27',
+  noticeSoft: '#F4DDD2',
   scrim: 'rgba(42,30,22,0.05)',
   edge: 'rgba(42,30,22,0.10)', // the thin edge around colour swatches
 };
@@ -57,6 +61,8 @@ const dark: typeof light = {
   bad: '#E8907F',
   badStrong: '#E8907F',
   flame: '#FF9F4A',
+  notice: '#EE9A86',
+  noticeSoft: '#3A211A',
   scrim: 'rgba(243,233,220,0.07)',
   edge: 'rgba(243,233,220,0.12)',
 };
