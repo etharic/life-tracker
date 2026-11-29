@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Settings, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { monthOf } from '@/domain/dates';
 import {
@@ -14,13 +15,53 @@ import {
 import { orderedGoals, orderedHobbies, useDay, useMonth } from '@/features/hooks';
 import { useJournal } from '@/state/journal';
 import { haptic } from '@/ui/haptics';
-import { colors, radius, space } from '@/ui/theme';
+import { colors, radius, space, usePalette } from '@/ui/theme';
 
 import { GoalInfo, HabitDot, HoursRow } from './day-layout';
 import { STRIP_DOT, STRIP_GAP, takeIntro, WaveGroup } from './today-board';
 
-/** From the screen's edge to a strip's circles. */
+/** From the screen's edge to a strip's circles, and the capsule's padding round them. */
 const EDGE = 6;
+/** The capsule's body: the column of four circles with EDGE all round it. */
+const WING_W = EDGE + STRIP_DOT + EDGE;
+const WING_H = EDGE + 4 * STRIP_DOT + 3 * STRIP_GAP + EDGE;
+/** The small inward curves where a capsule meets the screen's edge, so it grows out of it. */
+const FILLET = 12;
+
+/**
+ * The outline of a capsule folding out from the left edge (x = 0): flat on the edge, round on its
+ * inner side, flaring into the edge at its top and bottom. The right one is its mirror.
+ */
+function wingPath(): string {
+  const w = WING_W;
+  const r = w / 2;
+  const f = FILLET;
+  const h = WING_H;
+  return [
+    `M0 0`,
+    `A${f} ${f} 0 0 0 ${f} ${f}`,
+    `L${w - r} ${f}`,
+    `A${r} ${r} 0 0 1 ${w} ${f + r}`,
+    `L${w} ${f + h - r}`,
+    `A${r} ${r} 0 0 1 ${w - r} ${f + h}`,
+    `L${f} ${f + h}`,
+    `A${f} ${f} 0 0 0 0 ${h + 2 * f}`,
+    `Z`,
+  ].join(' ');
+}
+const WING = wingPath();
+
+/** The capsule behind one strip, drawn from the screen's edge. */
+function Wing({ side }: { side: 'left' | 'right' }) {
+  const p = usePalette();
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wingShadow]}>
+      <Svg width={WING_W} height={WING_H + 2 * FILLET} style={side === 'right' ? styles.mirror : undefined}>
+        <Path d={WING} fill={p.fill} />
+      </Svg>
+    </View>
+  );
+}
 /**
  * The lane a strip keeps for itself on each side of Today. The page's content starts after it,
  * so nothing ever sits under a circle.
@@ -87,7 +128,8 @@ export function HabitStrips({
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      <View style={[styles.strip, { top, left: EDGE }]}>
+      <View style={[styles.strip, { top: top - EDGE - FILLET, left: 0 }]}>
+        <Wing side="left" />
         <WaveGroup done={goalsDone} intro={intro} offset={0} vertical>
           {goals.map((c) => (
             <HabitDot
@@ -115,7 +157,8 @@ export function HabitStrips({
           ))}
         </WaveGroup>
       </View>
-      <View style={[styles.strip, { top, right: EDGE }]}>
+      <View style={[styles.strip, { top: top - EDGE - FILLET, right: 0 }]}>
+        <Wing side="right" />
         <WaveGroup done={hobbiesDone} intro={intro} offset={4} vertical>
           {hobbies.map((c) => {
             const hours = hobbyHours(day, c);
@@ -168,7 +211,15 @@ export function HabitStrips({
 }
 
 const styles = StyleSheet.create({
-  strip: { position: 'absolute' },
+  strip: { position: 'absolute', width: WING_W, paddingHorizontal: EDGE, paddingVertical: EDGE + FILLET },
+  // A soft shade on the page side, as if the capsule were folded round from the back.
+  wingShadow: {
+    shadowColor: '#000000',
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 1 },
+  },
+  mirror: { transform: [{ scaleX: -1 }] },
   // A small card beside a strip, on the page.
   bubble: {
     position: 'absolute',
