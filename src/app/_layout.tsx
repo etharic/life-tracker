@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { nextDayBoundary } from '@/domain/dates';
 import { CrashScreen } from '@/features/crash-screen';
+import { SaveErrorNotice } from '@/features/save-error';
 import { installErrorHandlers, setErrorRoute } from '@/storage/error-log';
 import { startReminders } from '@/reminders/scheduler';
 import { startSync } from '@/sync/scheduler';
@@ -148,6 +149,7 @@ export default function RootLayout() {
           }}
         />
       </Stack>
+      <SaveErrorNotice />
     </GestureHandlerRootView>
   );
 }

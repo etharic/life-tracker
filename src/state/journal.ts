@@ -53,6 +53,8 @@ export function journalStore(): FileStore {
 // ---------- Writes: one queue per file, so quick successive saves land in order ----------
 
 const queues = new Map<string, Promise<void>>();
+/** Saves that failed, by path, with the text that could not be written: Retry writes them again. */
+const failed = new Map<string, string>();
 const writeListeners = new Set<(path: string) => void>();
 
 /** Called after every local write (used to schedule Drive sync). */
@@ -66,10 +68,22 @@ function persist(path: string, text: string): Promise<void> {
   const next = prev
     .catch(() => undefined)
     .then(() => journalStore().writeText(path, text))
-    .then(() => writeListeners.forEach((cb) => cb(path)));
+    .then(() => {
+      // A later save of the same file carries everything, so an earlier failure is settled by it.
+      if (failed.delete(path) && !failed.size) useJournal.setState({ saveError: null });
+      writeListeners.forEach((cb) => cb(path));
+    });
   queues.set(path, next);
-  next.catch((e: unknown) => useJournal.setState({ saveError: `Could not save ${path}: ${String(e)}` }));
+  next.catch((e: unknown) => {
+    failed.set(path, text);
+    useJournal.setState({ saveError: `Could not save ${path}: ${String(e)}` });
+  });
   return next;
+}
+
+/** Writes every failed save again (the Retry on the save notice). */
+export async function retryFailedSaves(): Promise<void> {
+  await Promise.allSettled([...failed].map(([path, text]) => persist(path, text)));
 }
 
 export async function flushWrites(): Promise<void> {
@@ -167,6 +181,8 @@ export const useJournal = create<JournalState>()((set, get) => ({
   },
 
   async reload() {
+    // Saves still on their way land first, so reading the files never brings back an older copy.
+    await flushWrites();
     const { data, unreadable } = await loadJournal(journalStore());
     set({
       ...data,
