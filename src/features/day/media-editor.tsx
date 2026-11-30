@@ -1,11 +1,10 @@
-import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import type { MediaRef } from '@/domain/types';
-import { addAudio, addPhoto, addVideo, type MediaOwner } from '@/state/media';
+import { addPhoto, addVideo, type MediaOwner } from '@/state/media';
 import { Icon } from '@/ui/icon';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
@@ -61,18 +60,6 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
     });
   };
 
-  const pickAudio = async () => {
-    const res = await DocumentPicker.getDocumentAsync({
-      type: ['audio/*'],
-      copyToCacheDirectory: true,
-      multiple: false,
-    });
-    if (res.canceled) return;
-    await run('recording', async () => {
-      for (const a of res.assets) await addAudio(owner, { uri: a.uri, name: a.name });
-    });
-  };
-
   // The camera, inside the app: a photo, or a video (swipe to Video in the camera).
   const shoot = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -97,13 +84,12 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
   const addMedia = () =>
     ActionSheetIOS.showActionSheetWithOptions(
       {
-        options: ['Photo from library', 'Video from library', 'Audio file from Files', 'Cancel'],
-        cancelButtonIndex: 3,
+        options: ['Photo from library', 'Video from library', 'Cancel'],
+        cancelButtonIndex: 2,
       },
       (i) => {
         if (i === 0) void pickPhotos();
         if (i === 1) void pickVideos();
-        if (i === 2) void pickAudio();
       },
     );
 

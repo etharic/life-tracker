@@ -35,11 +35,6 @@ function useArchive(): { title: string; items: Item[] }[] {
     const weekList = monthList.flatMap((m) => Object.values(m.weeks));
     const thisMonth = dayList.filter((d) => monthOf(d.date) === monthOf(today) && d.feeling != null);
     const avg = thisMonth.length ? thisMonth.reduce((k, d) => k + (d.feeling ?? 0), 0) / thisMonth.length : null;
-    const used = new Set(
-      monthList.flatMap((m) =>
-        m.setup ? [...Object.values(m.setup.goals), ...Object.values(m.setup.hobbies)].map((c) => c.bankId) : [],
-      ),
-    );
     const n = (x: number) => String(x);
     return [
       {
@@ -102,7 +97,6 @@ function useArchive(): { title: string; items: Item[] }[] {
             icon: 'flag',
             value: n(monthList.filter((m) => m.setup?.extremeThing).length),
           },
-          { title: 'Goals and hobbies', href: '/past/archive', icon: 'circle.circle', value: n(used.size) },
           { title: 'Achievements', href: '/past/achievements', icon: 'star', value: n(achievements.length) },
         ],
       },

@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActionSheetIOS, StyleSheet, TextInput, View } from 'react-native';
 import { Boxed } from '@/ui/boxed';
@@ -75,14 +75,24 @@ function CategoryBlock({
       if (e) fn(e);
     });
 
-  const menu = (e: BankEntry) =>
+  // An idea that has been on a monthly list also shows the months it was there.
+  const menu = (e: BankEntry) => {
+    const used = (counts.get(e.id) ?? 0) > 0;
+    const options = [
+      'Reword',
+      e.retired ? 'Bring back' : 'Retire',
+      ...(used ? ['When it was on my list'] : []),
+      'Cancel',
+    ];
     ActionSheetIOS.showActionSheetWithOptions(
-      { title: e.text, options: ['Reword', e.retired ? 'Bring back' : 'Retire', 'Cancel'], cancelButtonIndex: 2 },
+      { title: e.text, options, cancelButtonIndex: options.length - 1 },
       (i) => {
         if (i === 0) setEditing(e.id);
         if (i === 1) update(e.id, (x) => void (x.retired = !x.retired));
+        if (used && i === 2) router.push(`/past/item/${e.id}`);
       },
     );
+  };
 
   const row = (e: BankEntry) =>
     editing === e.id ? (
@@ -101,7 +111,7 @@ function CategoryBlock({
         key={e.id}
         feedback="highlight"
         onPress={() => menu(e)}
-        accessibilityLabel={`${e.text}, ${usageLabel(counts.get(e.id) ?? 0)}. Reword or retire`}
+        accessibilityLabel={`${e.text}, ${usageLabel(counts.get(e.id) ?? 0)}. Reword, retire, or see when it was on your list`}
       >
         <View style={styles.row}>
           <View style={styles.flex}>
@@ -202,7 +212,10 @@ function BankScreenPage() {
   return (
     <Screen>
       <Stack.Screen options={{ title: k === 'goals' ? 'Goal ideas' : 'Hobby ideas', headerLargeTitleEnabled: true }} />
-      <Explainer>Tap an idea to reword or retire it. Months keep the wording they used at the time.</Explainer>
+      <Explainer>
+        Tap an idea to reword or retire it, or to see the months it was on your list. Months keep the wording they used
+        at the time.
+      </Explainer>
       {cats.map((c) => (
         <CategoryBlock key={c} kind={k} category={c} counts={counts} />
       ))}
