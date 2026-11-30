@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActionSheetIOS, StyleSheet, TextInput, View } from 'react-native';
+import { ActionSheetIOS, KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Boxed } from '@/ui/boxed';
 
 import {
@@ -14,12 +15,13 @@ import {
 import { useMonthsMap } from '@/features/hooks';
 import { usageCounts, usageLabel } from '@/features/setup/usage';
 import { useJournal } from '@/state/journal';
-import { AddButton } from '@/ui/controls';
+import { AddButton, Segmented } from '@/ui/controls';
+import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { Divider, Explainer, Screen, Section, SectionLabel } from '@/ui/layout';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
-import { colors, space, TARGET, type } from '@/ui/theme';
+import { colors, elevation, GUTTER, radius, space, TARGET, type } from '@/ui/theme';
 
 function entriesOf(bank: ReturnType<typeof useJournal.getState>['bank'], kind: BankKind, c: Category): BankEntry[] {
   return (bank[kind] as Record<string, BankEntry[]>)[c] ?? [];
@@ -66,7 +68,6 @@ function CategoryBlock({
   const active = all.filter((e) => !e.retired);
   const retired = all.filter((e) => e.retired);
   const [editing, setEditing] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
   const [showRetired, setShowRetired] = useState(false);
 
   const update = (id: string, fn: (e: BankEntry) => void) =>
@@ -134,40 +135,14 @@ function CategoryBlock({
         {active.map((e, i) => (
           <View key={e.id}>
             {i > 0 ? <Divider /> : null}
-            {/* The + sits at the end of the last idea's line, not on a line of its own. */}
-            {i === active.length - 1 && !adding ? (
-              <View style={styles.line}>
-                <View style={styles.flex}>{row(e)}</View>
-                <View style={styles.plusEnd}>
-                  <AddButton
-                    onPress={() => setAdding(true)}
-                    label={`Add a ${CATEGORY_LABEL[category].toLowerCase()} idea`}
-                  />
-                </View>
-              </View>
-            ) : (
-              row(e)
-            )}
+            {row(e)}
           </View>
         ))}
-        {active.length && adding ? <Divider /> : null}
-        {adding ? (
-          <View style={styles.row}>
-            <EditLine
-              initial=""
-              placeholder={`A new ${CATEGORY_LABEL[category].toLowerCase()} idea`}
-              onDone={(t) => {
-                setAdding(false);
-                if (t.trim()) useJournal.getState().addBankEntry(kind, category, t);
-              }}
-            />
-          </View>
-        ) : active.length ? null : (
+        {active.length ? null : (
           <View style={styles.row}>
             <T variant="body" tone="ink2" style={styles.flex}>
               No ideas yet
             </T>
-            <AddButton onPress={() => setAdding(true)} label={`Add a ${CATEGORY_LABEL[category].toLowerCase()} idea`} />
           </View>
         )}
         {retired.length ? (
@@ -203,23 +178,91 @@ function CategoryBlock({
   );
 }
 
+/**
+ * A new idea, written where you are: a panel rises over the keyboard with the line to write and
+ * the categories under it. Return saves it to the chosen category; tapping outside closes.
+ */
+function NewIdea({
+  kind,
+  categories,
+  open,
+  onClose,
+}: {
+  kind: BankKind;
+  categories: readonly Category[];
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [text, setText] = useState('');
+  const [category, setCategory] = useState<Category>(categories[0]);
+  const save = () => {
+    if (text.trim()) {
+      haptic.success();
+      useJournal.getState().addBankEntry(kind, category, text);
+    }
+    setText('');
+    onClose();
+  };
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior="padding" style={styles.sheetWrap}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <View style={styles.sheet}>
+          <TextInput
+            autoFocus
+            value={text}
+            onChangeText={setText}
+            onSubmitEditing={save}
+            returnKeyType="done"
+            placeholder={kind === 'goals' ? 'A new goal idea' : 'A new hobby idea'}
+            placeholderTextColor={colors.ink3}
+            selectionColor={colors.accent}
+            maxLength={60}
+            style={styles.input}
+          />
+          <Segmented
+            options={categories.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))}
+            value={category}
+            onChange={setCategory}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
 function BankScreenPage() {
   const { kind } = useLocalSearchParams<{ kind: string }>();
   const k: BankKind = kind === 'hobbies' ? 'hobbies' : 'goals';
   const months = useMonthsMap();
   const counts = useMemo(() => usageCounts(months), [months]);
   const cats: readonly Category[] = k === 'goals' ? GOAL_CATEGORIES : HOBBY_CATEGORIES;
+  const insets = useSafeAreaInsets();
+  const [adding, setAdding] = useState(false);
   return (
-    <Screen>
-      <Stack.Screen options={{ title: k === 'goals' ? 'Goal ideas' : 'Hobby ideas', headerLargeTitleEnabled: true }} />
-      <Explainer>
-        Tap an idea to reword or retire it, or to see the months it was on your list. Months keep the wording they used
-        at the time.
-      </Explainer>
-      {cats.map((c) => (
-        <CategoryBlock key={c} kind={k} category={c} counts={counts} />
-      ))}
-    </Screen>
+    <View style={styles.flex}>
+      <Screen contentContainerStyle={styles.roomForPlus}>
+        <Stack.Screen
+          options={{ title: k === 'goals' ? 'Goal ideas' : 'Hobby ideas', headerLargeTitleEnabled: true }}
+        />
+        <Explainer>
+          Tap an idea to reword or retire it, or to see the months it was on your list. Months keep the wording they
+          used at the time.
+        </Explainer>
+        {cats.map((c) => (
+          <CategoryBlock key={c} kind={k} category={c} counts={counts} />
+        ))}
+      </Screen>
+      {/* One + for the whole page, waiting in the bottom right corner (as in Things and Challenges). */}
+      <View style={[styles.corner, { bottom: insets.bottom + space.l }]}>
+        <AddButton
+          onPress={() => setAdding(true)}
+          label={k === 'goals' ? 'New goal idea' : 'New hobby idea'}
+          size={52}
+        />
+      </View>
+      <NewIdea kind={k} categories={cats} open={adding} onClose={() => setAdding(false)} />
+    </View>
   );
 }
 
@@ -235,8 +278,18 @@ const styles = StyleSheet.create({
     minHeight: TARGET + 8,
   },
   input: { ...type.body, flex: 1, color: colors.ink, minHeight: TARGET },
-  line: { flexDirection: 'row', alignItems: 'center' },
-  plusEnd: { paddingRight: space.l },
+  corner: { position: 'absolute', right: GUTTER },
+  roomForPlus: { paddingBottom: 52 + space.xxl },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.18)' },
+  sheet: {
+    margin: space.m,
+    padding: space.l,
+    gap: space.m,
+    backgroundColor: colors.surface,
+    borderRadius: radius.section,
+    borderCurve: 'continuous',
+    ...elevation.card,
+  },
 });
 
 /** This page keeps the boxed design it had (see ui/boxed). */
