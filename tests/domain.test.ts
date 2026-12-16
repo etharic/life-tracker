@@ -187,6 +187,14 @@ describe('prompts', () => {
       promptId('week-start', '2026-W47'),
     ]);
   });
+  it('after months away, asks only for last week and last month, not every one missed', () => {
+    const months = new Map<string, MonthRecord>();
+    for (const m of ['2026-11', '2026-12', '2027-01', '2027-02']) months.set(m, { ...emptyMonth(m), setup: setup() });
+    const ids = duePrompts({ ...base, today: '2027-04-15', months }).map((x) => x.id);
+    expect(ids.filter((id) => id.startsWith('week-close'))).toEqual([promptId('week-close', '2027-W14')]);
+    expect(ids.filter((id) => id.startsWith('month-close'))).toEqual([promptId('month-close', '2027-02')]);
+    expect(ids.filter((id) => id.startsWith('year-close'))).toEqual([promptId('year-close', '2026')]);
+  });
   it('asks to close the month on its last day', () => {
     const nov: MonthRecord = { ...emptyMonth('2026-11'), setup: setup() };
     const months = new Map([['2026-11', nov]]);

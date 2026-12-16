@@ -152,7 +152,8 @@ export function backupLine(settings: Settings, driveSync: ISODate | null, today:
 
 /**
  * Every prompt that is due and neither done nor skipped, oldest first.
- * Week and month cards that were missed stay until answered or skipped.
+ * Only the latest week, month and year to close are asked: after time away, Today shows last week
+ * and last month, never a column of every one missed. Older ones are simply not asked for.
  */
 export function duePrompts(input: PromptInput): Prompt[] {
   const { today, months, settings } = input;
@@ -163,34 +164,35 @@ export function duePrompts(input: PromptInput): Prompt[] {
     out.push(make(kind, ref, due));
   };
 
-  // Week close: every week since first use whose Sunday has come.
+  // Week close: the latest week whose Sunday has come (this week on Sunday, else last week).
   const thisWeek = weekOf(today);
-  let w = weekOf(start);
-  while (weekSunday(w) <= today) {
-    add('week-close', w, weekSunday(w));
-    w = addWeeks(w, 1);
-  }
+  const lastDone = weekSunday(thisWeek) <= today ? thisWeek : addWeeks(thisWeek, -1);
+  if (weekSunday(lastDone) >= start) add('week-close', lastDone, weekSunday(lastDone));
   // Week start: only the current week (setting last week's priorities later has no use).
   add('week-start', thisWeek, weekMonday(thisWeek));
 
   // Month setup: the current month.
   add('setup', monthOf(today), `${monthOf(today)}-01`);
 
-  // Month close and year close: every set-up month whose last day has come.
+  // Month close and year close: the latest set-up month whose last day has come.
   const yearsWithSetup = new Set<string>();
+  let lastMonth: MonthId | null = null;
   for (const [month, rec] of months) {
     if (!rec.setup) continue;
     yearsWithSetup.add(month.slice(0, 4));
-    if (lastOfMonth(month) <= today) add('month-close', month, lastOfMonth(month));
+    if (lastOfMonth(month) <= today && (!lastMonth || month > lastMonth)) lastMonth = month;
   }
+  if (lastMonth) add('month-close', lastMonth, lastOfMonth(lastMonth));
   // A year with a misogi or a sealed note from the year before has its review even if no month was set up.
   for (const [y, rec] of input.years) {
     const following = String(Number(y) + 1);
     if (rec.nextMisogi || rec.sealedNote) yearsWithSetup.add(following);
   }
-  for (const y of yearsWithSetup) {
-    if (`${y}-12-25` <= today) add('year-close', y, `${y}-12-25`);
-  }
+  const lastYear = [...yearsWithSetup]
+    .filter((y) => `${y}-12-25` <= today)
+    .sort()
+    .pop();
+  if (lastYear) add('year-close', lastYear, `${lastYear}-12-25`);
 
   const backup = backupDue(input);
   if (backup) out.push(make('backup', backup, today));
