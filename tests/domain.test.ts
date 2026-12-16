@@ -1,7 +1,7 @@
 import { hobbyTotals, hourAchievements, newAchievements } from '../src/domain/achievements';
 import { addDays, logicalDate, monthOfWeek, weekMonday, weekOf, weeksOfMonth, weekSunday } from '../src/domain/dates';
 import { currentStreak, isActive, longestStreak, ringStat, weekScore } from '../src/domain/progress';
-import { duePrompts, promptId } from '../src/domain/prompts';
+import { duePrompts, promptId, waitingPrompts } from '../src/domain/prompts';
 import {
   DEFAULT_SETTINGS,
   emptyDay,
@@ -189,11 +189,30 @@ describe('prompts', () => {
   });
   it('after months away, asks only for last week and last month, not every one missed', () => {
     const months = new Map<string, MonthRecord>();
-    for (const m of ['2026-11', '2026-12', '2027-01', '2027-02']) months.set(m, { ...emptyMonth(m), setup: setup() });
+    for (const m of ['2026-11', '2026-12', '2027-01', '2027-03']) months.set(m, { ...emptyMonth(m), setup: setup() });
     const ids = duePrompts({ ...base, today: '2027-04-15', months }).map((x) => x.id);
     expect(ids.filter((id) => id.startsWith('week-close'))).toEqual([promptId('week-close', '2027-W14')]);
-    expect(ids.filter((id) => id.startsWith('month-close'))).toEqual([promptId('month-close', '2027-02')]);
-    expect(ids.filter((id) => id.startsWith('year-close'))).toEqual([promptId('year-close', '2026')]);
+    expect(ids.filter((id) => id.startsWith('month-close'))).toEqual([promptId('month-close', '2027-03')]);
+    // The 2026 review was useful until the end of January.
+    expect(ids.filter((id) => id.startsWith('year-close'))).toEqual([]);
+  });
+  it('lets a skipped reminder go once its moment has passed', () => {
+    const nov: MonthRecord = { ...emptyMonth('2026-11'), setup: setup() };
+    nov.skipped[promptId('week-start', '2026-W46')] = '';
+    nov.skipped[promptId('week-close', '2026-W46')] = 'Travelling';
+    const months = new Map([['2026-11', nov]]);
+    const waiting = (today: string) => waitingPrompts('2026-11', { ...base, today, months }).map((x) => x.id);
+    // During week 46 both still wait; the start goes when the week ends, the close a week later.
+    expect(waiting('2026-11-15')).toEqual([promptId('week-start', '2026-W46'), promptId('week-close', '2026-W46')]);
+    expect(waiting('2026-11-18')).toEqual([promptId('week-close', '2026-W46')]);
+    expect(waiting('2026-11-23')).toEqual([]);
+  });
+  it('stops asking to close a month once the next month has ended', () => {
+    const nov: MonthRecord = { ...emptyMonth('2026-11'), setup: setup() };
+    const months = new Map([['2026-11', nov]]);
+    const ids = (today: string) => duePrompts({ ...base, today, months }).map((x) => x.id);
+    expect(ids('2026-12-31')).toContain(promptId('month-close', '2026-11'));
+    expect(ids('2027-01-01')).not.toContain(promptId('month-close', '2026-11'));
   });
   it('asks to close the month on its last day', () => {
     const nov: MonthRecord = { ...emptyMonth('2026-11'), setup: setup() };

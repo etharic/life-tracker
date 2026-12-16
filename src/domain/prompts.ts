@@ -1,5 +1,6 @@
 import {
   addDays,
+  addMonths,
   addWeeks,
   daysBetween,
   lastOfMonth,
@@ -53,6 +54,35 @@ export function promptHome(kind: PromptKind, ref: string): { month?: MonthId; ye
     case 'backup':
       return {};
   }
+}
+
+/**
+ * The last day a reminder is still worth showing; after it, it goes away by itself (skipped or
+ * not). A ritual has its moment and one period of grace: a week's start only during that week, a
+ * week's close until the next week ends, a month's setup only during that month, a month's close
+ * until the next month ends, the year's review until the end of January. Nothing in the files is
+ * removed: a skip note stays where it was written. The backup never expires.
+ */
+export function lastUseful(kind: PromptKind, ref: string): ISODate | null {
+  switch (kind) {
+    case 'week-start':
+      return weekSunday(ref);
+    case 'week-close':
+      return addDays(weekSunday(ref), 7);
+    case 'setup':
+      return lastOfMonth(ref);
+    case 'month-close':
+      return lastOfMonth(addMonths(ref, 1));
+    case 'year-close':
+      return `${Number(ref) + 1}-01-31`;
+    case 'backup':
+      return null;
+  }
+}
+
+function expired(kind: PromptKind, ref: string, today: ISODate): boolean {
+  const last = lastUseful(kind, ref);
+  return !!last && last < today;
 }
 
 export function weekLabel(week: WeekId): string {
@@ -160,7 +190,7 @@ export function duePrompts(input: PromptInput): Prompt[] {
   const start = settings.firstUse ?? today;
   const out: Prompt[] = [];
   const add = (kind: PromptKind, ref: string, due: ISODate) => {
-    if (isPromptDone(kind, ref, input) || isPromptSkipped(kind, ref, input)) return;
+    if (expired(kind, ref, today) || isPromptDone(kind, ref, input) || isPromptSkipped(kind, ref, input)) return;
     out.push(make(kind, ref, due));
   };
 
@@ -200,14 +230,14 @@ export function duePrompts(input: PromptInput): Prompt[] {
   return out.sort((a, b) => (a.due === b.due ? ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) : a.due < b.due ? -1 : 1));
 }
 
-/** Skipped, still unanswered prompts that belong to a month (shown on the Month page). */
+/** Skipped, still unanswered prompts of a month that are still worth doing (shown on the Month page). */
 export function waitingPrompts(month: MonthId, input: PromptInput): Prompt[] {
   const rec = input.months.get(month);
   if (!rec) return [];
   const out: Prompt[] = [];
   for (const id of Object.keys(rec.skipped)) {
     const p = parsePromptId(id);
-    if (!p || isPromptDone(p.kind, p.ref, input)) continue;
+    if (!p || expired(p.kind, p.ref, input.today) || isPromptDone(p.kind, p.ref, input)) continue;
     const due =
       p.kind === 'week-close'
         ? weekSunday(p.ref)
