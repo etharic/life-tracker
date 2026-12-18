@@ -4,6 +4,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import type { FileStore } from '../storage/file-store';
 import { accessToken } from './auth';
 import { planSync, type BaseEntry } from './plan';
+import { snapshotsToRemove } from './retention';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
@@ -22,6 +23,8 @@ interface Manifest {
   /** Files changed on both sides, waiting for a choice. */
   conflicts: Record<string, { remoteId: string | null; md5: string | null; found: number }>;
   lastSync: number | null;
+  /** When the last weekly snapshot went to Backups/ (ms). */
+  lastSnapshot?: number | null;
 }
 
 function emptyManifest(): Manifest {
@@ -82,7 +85,9 @@ interface DriveFile {
   mimeType: string;
   md5Checksum?: string;
   createdTime?: string;
-  appProperties?: { lt?: string; path?: string };
+  name?: string;
+  parents?: string[];
+  appProperties?: { lt?: string; path?: string; day?: string };
 }
 
 async function listAll(): Promise<DriveFile[]> {
@@ -90,9 +95,11 @@ async function listAll(): Promise<DriveFile[]> {
   let pageToken: string | undefined;
   do {
     const q = encodeURIComponent(
-      "trashed = false and (appProperties has { key='lt' and value='file' } or appProperties has { key='lt' and value='folder' } or appProperties has { key='lt' and value='root' })",
+      "trashed = false and (appProperties has { key='lt' and value='file' } or appProperties has { key='lt' and value='folder' } or appProperties has { key='lt' and value='root' } or appProperties has { key='lt' and value='app' } or appProperties has { key='lt' and value='backups' } or appProperties has { key='lt' and value='snapshot' })",
     );
-    const fields = encodeURIComponent('nextPageToken, files(id, mimeType, md5Checksum, createdTime, appProperties)');
+    const fields = encodeURIComponent(
+      'nextPageToken, files(id, name, parents, mimeType, md5Checksum, createdTime, appProperties)',
+    );
     const page = await api<{ files: DriveFile[]; nextPageToken?: string }>(
       `${API}/files?q=${q}&fields=${fields}&pageSize=1000&spaces=drive${pageToken ? `&pageToken=${pageToken}` : ''}`,
     );
@@ -123,6 +130,12 @@ function mimeOf(path: string): string {
     (
       {
         md: 'text/markdown',
+        json: 'application/json',
+        zip: 'application/zip',
+        pdf: 'application/pdf',
+        mov: 'video/quicktime',
+        mp4: 'video/mp4',
+        m4v: 'video/x-m4v',
         txt: 'text/plain',
         html: 'text/html',
         jpg: 'image/jpeg',
@@ -150,6 +163,67 @@ async function downloadTo(id: string, target: File): Promise<void> {
   await tmp.move(target, { overwrite: true });
 }
 
+// ---------- The folders ----------
+
+const oldest = (files: DriveFile[]) =>
+  files.slice().sort((a, b) => ((a.createdTime ?? '') < (b.createdTime ?? '') ? -1 : 1))[0];
+
+/**
+ * Finds or makes the app's folders, the oldest of each kind if there are several. The app sees only
+ * what it made (drive.file), so a folder you make yourself with the same name is never touched.
+ */
+async function layout(all: DriveFile[]): Promise<{ appId: string; rootId: string; backupsId: string }> {
+  const appId =
+    oldest(all.filter((f) => f.appProperties?.lt === 'app'))?.id ??
+    (await createFolder('Life-Tracker', null, { lt: 'app' }));
+  const inApp = (lt: string) => all.filter((f) => f.appProperties?.lt === lt && f.parents?.includes(appId));
+  const rootId = oldest(inApp('root'))?.id ?? (await createFolder('Journal', appId, { lt: 'root' }));
+  const backupsId = oldest(inApp('backups'))?.id ?? (await createFolder('Backups', appId, { lt: 'backups' }));
+  return { appId, rootId, backupsId };
+}
+
+// ---------- Weekly snapshots ----------
+
+export const SNAPSHOT_EVERY = 7 * 24 * 3600 * 1000;
+
+export async function snapshotDue(): Promise<boolean> {
+  const m = await readManifest();
+  return !m.lastSnapshot || Date.now() - m.lastSnapshot >= SNAPSHOT_EVERY;
+}
+
+/**
+ * Puts one snapshot ZIP in Backups/ and lets old ones go (see retention.ts). Drive keeps the live
+ * copy in Journal/; a snapshot is the journal as it was that week, so a mistake that syncs can
+ * still be undone.
+ */
+export async function uploadSnapshot(zip: File, name: string, day: string): Promise<void> {
+  const all = await listAll();
+  const { backupsId } = await layout(all);
+  const { id } = await api<{ id: string }>(`${API}/files?fields=id`, {
+    method: 'POST',
+    body: JSON.stringify({ name, parents: [backupsId], appProperties: { lt: 'snapshot', day } }),
+    headers: { 'Content-Type': 'application/json' },
+  });
+  await api(`${UPLOAD}/files/${id}?uploadType=media&fields=id`, {
+    method: 'PATCH',
+    body: zip,
+    headers: { 'Content-Type': 'application/zip' },
+  });
+  const snaps = all
+    .filter((f) => f.appProperties?.lt === 'snapshot' && f.appProperties.day)
+    .map((f) => ({ id: f.id, date: f.appProperties!.day! }));
+  for (const old of snapshotsToRemove([...snaps, { id, date: day }], day)) {
+    await api(`${API}/files/${old.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ trashed: true }),
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  const m = await readManifest();
+  m.lastSnapshot = Date.now();
+  await writeManifest(m);
+}
+
 // ---------- One sync run ----------
 
 export interface SyncResult {
@@ -162,12 +236,8 @@ export async function runSync(store: FileStore): Promise<SyncResult> {
   const m = await readManifest();
   const all = await listAll();
 
-  // The Journal folder in Drive: the oldest one this app made.
-  const roots = all
-    .filter((f) => f.appProperties?.lt === 'root')
-    .sort((a, b) => ((a.createdTime ?? '') < (b.createdTime ?? '') ? -1 : 1));
-  let rootId = roots[0]?.id ?? null;
-  if (!rootId) rootId = await createFolder('Journal', null, { lt: 'root' });
+  // In Drive: My Drive / Life-Tracker / Journal (the live copy) and Backups (weekly snapshots).
+  const { rootId } = await layout(all);
   if (m.rootId && m.rootId !== rootId) m.base = {}; // a different Drive folder: start a fresh history, never delete
   m.rootId = rootId;
 

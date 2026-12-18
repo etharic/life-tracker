@@ -2,8 +2,18 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import { flushWrites, journalStore, onLocalWrite, useJournal } from '../state/journal';
-import { AuthLostError, connectedAccount, isConnected, signIn, signOut, storedClientId } from './auth';
-import { listConflicts, readManifest, resetManifest, resolveConflict, runSync } from './drive';
+import { AuthLostError, builtInClientId, connectedAccount, isConnected, signIn, signOut, storedClientId } from './auth';
+import { buildZip } from '../export/run';
+import { scheduleBackgroundSync, stopBackgroundSync } from './background';
+import {
+  listConflicts,
+  readManifest,
+  resetManifest,
+  resolveConflict,
+  runSync,
+  snapshotDue,
+  uploadSnapshot,
+} from './drive';
 
 interface SyncState {
   connected: boolean;
@@ -13,6 +23,9 @@ interface SyncState {
   lastSync: number | null;
   error: string | null;
   conflicts: string[];
+  lastSnapshot: number | null;
+  /** This build carries the app's Google client: connecting is one sign-in. */
+  available: boolean;
 }
 
 export const useSyncState = create<SyncState>()(() => ({
@@ -23,6 +36,8 @@ export const useSyncState = create<SyncState>()(() => ({
   lastSync: null,
   error: null,
   conflicts: [],
+  lastSnapshot: null,
+  available: !!builtInClientId(),
 }));
 
 function relative(ms: number | null): string {
@@ -37,7 +52,13 @@ function relative(ms: number | null): string {
 
 export function useSync() {
   const s = useSyncState();
-  return { ...s, conflicts: s.conflicts.length, conflictPaths: s.conflicts, lastSyncLabel: relative(s.lastSync) };
+  return {
+    ...s,
+    conflicts: s.conflicts.length,
+    conflictPaths: s.conflicts,
+    lastSyncLabel: relative(s.lastSync),
+    lastSnapshotLabel: relative(s.lastSnapshot),
+  };
 }
 
 let running: Promise<void> | null = null;
@@ -60,6 +81,8 @@ export async function syncNow(): Promise<void> {
         if (r.downloaded > 0) await useJournal.getState().reload();
         useSyncState.setState({ lastSync: Date.now(), error: null, conflicts: [...new Set(r.conflicts)].sort() });
       } while (again);
+      // Once a week, a snapshot of the writing goes to Backups/ (photos and videos are already in Journal/).
+      if (await snapshotDue()) await snapshot();
     } catch (e) {
       if (e instanceof AuthLostError) {
         useSyncState.setState({ connected: false, error: e.message });
@@ -79,6 +102,18 @@ export async function syncNow(): Promise<void> {
   return running;
 }
 
+async function snapshot(): Promise<void> {
+  const day = useJournal.getState().today;
+  const name = `Life-Tracker ${day}.zip`;
+  const zip = await buildZip('text', undefined, { skipArchive: true, name });
+  try {
+    await uploadSnapshot(zip, name, day);
+    useSyncState.setState({ lastSnapshot: Date.now() });
+  } finally {
+    if (zip.exists) zip.delete();
+  }
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 function soon(ms = 4000) {
   clearTimeout(timer);
@@ -95,8 +130,18 @@ export function startSync(): () => void {
       readManifest(),
       listConflicts(),
     ]);
-    useSyncState.setState({ connected, account, clientId, lastSync: manifest.lastSync, conflicts });
-    if (connected) void syncNow();
+    useSyncState.setState({
+      connected,
+      account,
+      clientId,
+      lastSync: manifest.lastSync,
+      lastSnapshot: manifest.lastSnapshot ?? null,
+      conflicts,
+    });
+    if (connected) {
+      void scheduleBackgroundSync();
+      void syncNow();
+    }
   })();
   const stopWrites = onLocalWrite(() => soon());
   let lastActive = 0;
@@ -115,16 +160,31 @@ export function startSync(): () => void {
   };
 }
 
-export async function connectDrive(clientId: string): Promise<void> {
-  await signIn(clientId);
-  useSyncState.setState({ connected: true, clientId: clientId.trim(), account: await connectedAccount(), error: null });
+/** One sign-in: the folders are made and the first sync and snapshot run straight away. */
+export async function connectDrive(): Promise<void> {
+  await signIn();
+  useSyncState.setState({
+    connected: true,
+    clientId: await storedClientId(),
+    account: await connectedAccount(),
+    error: null,
+  });
+  void scheduleBackgroundSync();
   await syncNow();
 }
 
 export async function disconnectDrive(): Promise<void> {
+  await stopBackgroundSync();
   await signOut();
   await resetManifest();
-  useSyncState.setState({ connected: false, account: null, lastSync: null, conflicts: [], error: null });
+  useSyncState.setState({
+    connected: false,
+    account: null,
+    lastSync: null,
+    lastSnapshot: null,
+    conflicts: [],
+    error: null,
+  });
 }
 
 export async function resolve(path: string, keep: 'local' | 'remote'): Promise<void> {

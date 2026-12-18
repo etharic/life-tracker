@@ -62,6 +62,23 @@ export function confirmBackup(kind: BackupKind) {
  * memory the media would.
  */
 export async function exportZip(kind: BackupKind, onProgress?: (pct: number) => void): Promise<void> {
+  const out = await buildZip(kind, onProgress);
+  await Sharing.shareAsync(out.uri, {
+    mimeType: 'application/zip',
+    UTI: 'public.zip-archive',
+    dialogTitle: 'Save the journal',
+  });
+}
+
+/**
+ * Builds the ZIP in the cache folder and returns it (the share sheet and the Drive backups both
+ * use it). `skipArchive` leaves out Archive/, the pre-1.39 Markdown that never changes again.
+ */
+export async function buildZip(
+  kind: BackupKind,
+  onProgress?: (pct: number) => void,
+  opts: { skipArchive?: boolean; name?: string } = {},
+): Promise<File> {
   await flushWrites();
   await refreshReadmeAndViewer();
   const store = journalStore();
@@ -73,6 +90,7 @@ export async function exportZip(kind: BackupKind, onProgress?: (pct: number) => 
   for (const month of [...new Set(Object.keys(s.days).map((d) => d.slice(0, 7)))].sort())
     root.file(`${READABLE}/${month}.md`, readableMonth(month, Object.values(s.days)));
   for (const f of files) {
+    if (opts.skipArchive && f.path.startsWith('Archive/')) continue;
     if (kind === 'text' && !TEXT.test(f.path)) continue;
     if (TEXT.test(f.path)) {
       root.file(f.path, (await store.readText(f.path)) ?? '');
@@ -85,14 +103,10 @@ export async function exportZip(kind: BackupKind, onProgress?: (pct: number) => 
     { type: 'base64', compression: 'DEFLATE', compressionOptions: { level: 6 } },
     (m) => onProgress?.(m.percent),
   );
-  const out = cacheFile(`Journal-${kind === 'text' ? 'writing-' : ''}${useJournal.getState().today}.zip`);
+  const out = cacheFile(opts.name ?? `Journal-${kind === 'text' ? 'writing-' : ''}${useJournal.getState().today}.zip`);
   out.create();
   await out.write(b64, { encoding: 'base64' });
-  await Sharing.shareAsync(out.uri, {
-    mimeType: 'application/zip',
-    UTI: 'public.zip-archive',
-    dialogTitle: 'Save the journal',
-  });
+  return out;
 }
 
 /** Every photo of the year as a small inline JPEG, keyed by day and path. */

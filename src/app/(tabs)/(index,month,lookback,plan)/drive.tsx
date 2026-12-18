@@ -1,29 +1,34 @@
 import { router, Stack } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { isValidClientId } from '@/sync/auth';
 import { connectDrive, disconnectDrive, syncNow, useSync } from '@/sync/scheduler';
-import { Button, Field } from '@/ui/controls';
+import { Button } from '@/ui/controls';
+import { Icon } from '@/ui/icon';
 import { Explainer, Row, Rows, Screen, Section, SectionLabel } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
 
-const STEPS = [
-  'Open console.cloud.google.com and sign in with the Google account that should hold the journal.',
-  'Create a project named Life-Tracker.',
-  'APIs and Services, Library: turn on the Google Drive API.',
-  'Google Auth Platform, Branding: app name Life-Tracker, your email as support and contact address.',
-  'Audience: User type External, then press Publish app so it is In production (otherwise Google signs you out every 7 days).',
-  'Data access: add the scope .../auth/drive.file.',
-  'Clients, Create client: type iOS, bundle ID com.etharic.lifetracker. Copy the Client ID it shows.',
-  'Paste it below and press Connect.',
-];
+/** What connecting does, said once before the sign-in, as Google asks apps to explain access. */
+const WHAT = [
+  { icon: 'folder', text: 'A Life-Tracker folder is made in your Drive, with Journal and Backups inside.' },
+  {
+    icon: 'arrow.triangle.2.circlepath',
+    text: 'Journal is kept in step: when you open the app, after every save, and now and then in the background.',
+  },
+  {
+    icon: 'clock.arrow.circlepath',
+    text: 'Every week a snapshot of your writing goes to Backups. The last 8 are kept, and one a month for a year.',
+  },
+  { icon: 'lock', text: 'Life-Tracker can only see the files it makes. Nothing else in your Drive.' },
+] as const;
 
+/**
+ * Google Drive: one sign-in, then everything is automatic (the folders, syncing, weekly
+ * snapshots), as Day One and other journals back up. Disconnecting deletes nothing.
+ */
 export default function DriveScreen() {
   const sync = useSync();
-  const [clientId, setClientId] = useState(sync.clientId ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,9 +36,10 @@ export default function DriveScreen() {
     setBusy(true);
     setError(null);
     try {
-      await connectDrive(clientId);
+      await connectDrive();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(/cancel/i.test(msg) ? null : msg);
     } finally {
       setBusy(false);
     }
@@ -58,8 +64,8 @@ export default function DriveScreen() {
     <Screen>
       <Stack.Screen options={{ title: 'Google Drive', headerLargeTitleEnabled: true }} />
       <Explainer>
-        Your journal lives on this iPhone. Drive keeps a second copy, and your PC gets a third through Drive for
-        Desktop. The app can only see the files it created.
+        Your journal lives on this iPhone. Sign in once and Google Drive keeps a copy, with weekly snapshots, in a
+        Life-Tracker folder.
       </Explainer>
 
       {sync.connected ? (
@@ -80,7 +86,7 @@ export default function DriveScreen() {
               ) : null}
               <T variant="subhead" tone="ink2">
                 {sync.lastSync
-                  ? `Last synced ${sync.lastSyncLabel}. Syncs when you open the app and after every save.`
+                  ? `Last synced ${sync.lastSyncLabel}.${sync.lastSnapshot ? ` Last weekly snapshot ${sync.lastSnapshotLabel}.` : ''}`
                   : 'Not synced yet.'}
               </T>
               {sync.error ? (
@@ -120,50 +126,36 @@ export default function DriveScreen() {
         </>
       ) : (
         <>
-          <SectionLabel>Connect, once per device</SectionLabel>
           <Section>
             <View style={styles.gap}>
-              <Field
-                accessibilityLabel="Google client ID"
-                value={clientId}
-                onChangeText={setClientId}
-                placeholder="Google client ID"
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
-                textContentType="none"
+              {WHAT.map((w) => (
+                <View key={w.icon} style={styles.what}>
+                  <Icon name={w.icon} size={18} color={colors.accent} />
+                  <T variant="subhead" style={styles.flex}>
+                    {w.text}
+                  </T>
+                </View>
+              ))}
+            </View>
+          </Section>
+          {sync.available ? (
+            <View style={styles.gap}>
+              <Button
+                title={busy ? 'Signing in' : 'Sign in with Google'}
+                onPress={() => void connect()}
+                disabled={busy}
               />
               {sync.error || error ? (
                 <T variant="subhead" tone="ink2">
                   {error ?? sync.error}
                 </T>
               ) : null}
-              <Button
-                title={busy ? 'Connecting' : 'Connect Google Drive'}
-                onPress={() => void connect()}
-                disabled={busy || !isValidClientId(clientId)}
-              />
             </View>
-          </Section>
-          <SectionLabel>Setting up Google, once</SectionLabel>
-          <Section>
-            <View style={styles.gap}>
-              {STEPS.map((s, i) => (
-                <View key={i} style={styles.step}>
-                  <T variant="subhead" weight="600" tone="accent" style={styles.num}>{`${i + 1}`}</T>
-                  <T variant="subhead" style={styles.flex}>
-                    {s}
-                  </T>
-                </View>
-              ))}
-              <Button
-                title="Open Google Cloud console"
-                kind="secondary"
-                compact
-                onPress={() => void WebBrowser.openBrowserAsync('https://console.cloud.google.com/')}
-              />
-            </View>
-          </Section>
+          ) : (
+            <T variant="subhead" tone="ink2">
+              This build of Life-Tracker has no Google sign-in. The next update brings it.
+            </T>
+          )}
         </>
       )}
     </Screen>
@@ -175,6 +167,5 @@ const styles = StyleSheet.create({
   gap: { gap: space.m },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  step: { flexDirection: 'row', gap: space.m },
-  num: { width: 16 },
+  what: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
 });

@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import * as AuthSession from 'expo-auth-session';
 import * as SecureStore from 'expo-secure-store';
 
@@ -15,9 +16,18 @@ const discovery: AuthSession.DiscoveryDocument = {
   revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
 };
 
+/** Readable after the first unlock since restart, so a sync in the background can use it. */
+const KEYCHAIN: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
+
 const K_CLIENT = 'drive.clientId';
 const K_REFRESH = 'drive.refreshToken';
 const K_EMAIL = 'drive.account';
+
+/** The app's own Google client, built in (app.config.ts): nothing to paste. Empty in a build without one. */
+export function builtInClientId(): string {
+  const id = (Constants.expoConfig?.extra as { googleIosClientId?: string } | undefined)?.googleIosClientId ?? '';
+  return isValidClientId(id) ? id.trim() : '';
+}
 
 export function isValidClientId(id: string): boolean {
   return /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id.trim());
@@ -43,8 +53,13 @@ export async function connectedAccount(): Promise<string | null> {
   return SecureStore.getItemAsync(K_EMAIL);
 }
 
-export async function signIn(clientId: string): Promise<void> {
+/**
+ * Sign in with Google in the system sign-in sheet (OAuth 2.0 with PKCE, as Google asks of iPhone
+ * apps), asking only for the Drive files this app makes and the account's email address.
+ */
+export async function signIn(clientId: string = builtInClientId()): Promise<void> {
   const id = clientId.trim();
+  if (!id) throw new Error('This build of Life-Tracker has no Google sign-in.');
   const redirectUri = redirectFor(id);
   const request = new AuthSession.AuthRequest({
     clientId: id,
@@ -64,8 +79,8 @@ export async function signIn(clientId: string): Promise<void> {
     discovery,
   );
   if (!tokens.refreshToken) throw new Error('Google did not grant offline access. Try connecting again.');
-  await SecureStore.setItemAsync(K_CLIENT, id);
-  await SecureStore.setItemAsync(K_REFRESH, tokens.refreshToken);
+  await SecureStore.setItemAsync(K_CLIENT, id, KEYCHAIN);
+  await SecureStore.setItemAsync(K_REFRESH, tokens.refreshToken, KEYCHAIN);
   access = { token: tokens.accessToken, expires: Date.now() + (tokens.expiresIn ?? 3600) * 1000 };
   try {
     const me = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
@@ -73,7 +88,7 @@ export async function signIn(clientId: string): Promise<void> {
     });
     if (me.ok) {
       const j = (await me.json()) as { email?: string };
-      if (j.email) await SecureStore.setItemAsync(K_EMAIL, j.email);
+      if (j.email) await SecureStore.setItemAsync(K_EMAIL, j.email, KEYCHAIN);
     }
   } catch {
     // The account name is only shown for reassurance.
@@ -91,7 +106,7 @@ export async function accessToken(): Promise<string> {
   try {
     const t = await AuthSession.refreshAsync({ clientId, refreshToken }, discovery);
     access = { token: t.accessToken, expires: Date.now() + (t.expiresIn ?? 3600) * 1000 };
-    if (t.refreshToken) await SecureStore.setItemAsync(K_REFRESH, t.refreshToken);
+    if (t.refreshToken) await SecureStore.setItemAsync(K_REFRESH, t.refreshToken, KEYCHAIN);
     return t.accessToken;
   } catch (e) {
     const msg = String(e);

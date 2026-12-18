@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 75
     env:
       CM_BUILD_DIR: ${{ github.workspace }}
+      # The app's Google client ID (public identifier), kept as a repository secret here.
+      GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v4
       # Continues after Codemagic's build numbers (100 + n), so SideStore always sees a newer build.
