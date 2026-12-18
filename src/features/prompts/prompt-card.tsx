@@ -1,6 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { promptHome, type Prompt } from '@/domain/prompts';
@@ -10,7 +9,7 @@ import { exitSoft, layoutMove } from '@/ui/motion';
 import { Icon } from '@/ui/icon';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
-import { colors, radius, space, TARGET, type } from '@/ui/theme';
+import { colors, radius, space, TARGET } from '@/ui/theme';
 
 export function promptHref(p: Prompt): Href {
   switch (p.kind) {
@@ -43,72 +42,71 @@ function SmallButton({ title, onPress, filled }: { title: string; onPress: () =>
   );
 }
 
+/** Clears a reminder from Today, as a notification is cleared: it then waits in Plan while still useful. */
+function clear(prompts: Prompt[]) {
+  const { skipPrompt } = useJournal.getState();
+  for (const p of prompts) skipPrompt(promptHome(p.kind, p.ref), p.id, '');
+  haptic.commit();
+}
+
+function ClearButton({ prompt }: { prompt: Prompt }) {
+  return (
+    <Press
+      onPress={() => clear([prompt])}
+      hitSlop={10}
+      accessibilityLabel={`Clear ${prompt.title.toLowerCase()}`}
+      accessibilityHint="It waits in Plan, under Cleared from Today"
+      style={styles.clear}
+    >
+      <Icon name="xmark" size={11} color={colors.ink2} weight="bold" />
+    </Press>
+  );
+}
+
 function PromptLine({ prompt, single }: { prompt: Prompt; single: boolean }) {
-  const [skipping, setSkipping] = useState(false);
-  const [note, setNote] = useState('');
-  const skippable = prompt.kind !== 'backup';
-
-  const skip = () => {
-    useJournal.getState().skipPrompt(promptHome(prompt.kind, prompt.ref), prompt.id, note.trim());
-    haptic.commit();
-  };
-
-  if (skipping) {
-    return (
-      <View style={styles.line}>
-        <T variant="headline">{`Skip: ${prompt.title.toLowerCase()}`}</T>
-        <TextInput
-          autoFocus
-          value={note}
-          onChangeText={setNote}
-          placeholder="A note, if you like"
-          placeholderTextColor={colors.ink3}
-          selectionColor={colors.accent}
-          style={styles.note}
-          returnKeyType="done"
-          onSubmitEditing={skip}
-          maxLength={120}
-        />
-        <View style={styles.actions}>
-          <SmallButton title="Back" onPress={() => setSkipping(false)} />
-          <SmallButton title="Skip" filled onPress={skip} />
-        </View>
-      </View>
-    );
-  }
-
   return (
     <View style={[styles.line, !single && styles.lineRow]}>
-      <View style={styles.flex}>
-        <T variant="headline">{prompt.title}</T>
-        <T variant="footnote" tone="ink2">
-          {prompt.detail}
-        </T>
+      <View style={[styles.lineHead, !single && styles.flex]}>
+        <View style={styles.flex}>
+          <T variant="headline">{prompt.title}</T>
+          <T variant="footnote" tone="ink2">
+            {prompt.detail}
+          </T>
+        </View>
+        {single ? <ClearButton prompt={prompt} /> : null}
       </View>
       <View style={styles.actions}>
-        {skippable ? <SmallButton title={single ? 'Not now' : 'Skip'} onPress={() => setSkipping(true)} /> : null}
         <SmallButton title={single ? 'Open' : 'Do'} filled onPress={() => router.push(promptHref(prompt))} />
+        {!single ? <ClearButton prompt={prompt} /> : null}
       </View>
     </View>
   );
 }
 
 /**
- * The one card at the top of Today. Never a pop-up, never red. Several pending prompts
- * are listed oldest first; a skipped one waits on the Month page.
+ * The one card at the top of Today. Never a pop-up, never red. Several pending prompts are
+ * listed oldest first. Each clears like a notification (its ×, or Clear all); a cleared one
+ * waits in Plan, under Cleared from Today, while it is still worth doing.
  */
 export function PromptCard({ prompts: all }: { prompts: Prompt[] }) {
   // Upkeep (the backup) is not a ritual of the day: it waits in one quiet row at the end of Today.
   const prompts = all.filter((p) => p.kind !== 'backup');
   if (!prompts.length) return null;
   const single = prompts.length === 1;
-  // A closed prompt fades out and the card settles around what is left.
+  // A cleared prompt fades out and the card settles around what is left.
   return (
     <Animated.View style={styles.card} accessibilityRole="summary" exiting={exitSoft} layout={layoutMove}>
       {!single ? (
-        <T variant="subhead" weight="600" style={styles.noticeText}>
-          {`${prompts.length} things to close`}
-        </T>
+        <View style={styles.head}>
+          <T variant="subhead" weight="600" style={[styles.noticeText, styles.flex]}>
+            {`${prompts.length} things to close`}
+          </T>
+          <Press onPress={() => clear(prompts)} hitSlop={8} accessibilityLabel="Clear all">
+            <T variant="subhead" weight="600" chrome tone="ink2">
+              Clear all
+            </T>
+          </Press>
+        </View>
       ) : null}
       {single ? (
         <PromptLine prompt={prompts[0]} single />
@@ -121,11 +119,6 @@ export function PromptCard({ prompts: all }: { prompts: Prompt[] }) {
           ))}
         </View>
       )}
-      {!single ? (
-        <T variant="footnote" tone="ink2">
-          Skipped ones wait on the Month page.
-        </T>
-      ) : null}
     </Animated.View>
   );
 }
@@ -193,9 +186,20 @@ const styles = StyleSheet.create({
   },
   list: { gap: space.s },
   item: { backgroundColor: colors.surface, borderRadius: radius.control, padding: space.m + 2 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   line: { gap: space.m },
   lineRow: { flexDirection: 'row', alignItems: 'center' },
-  actions: { flexDirection: 'row', gap: space.s, justifyContent: 'flex-end' },
+  lineHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.s, justifyContent: 'flex-end' },
+  // The ×: small and quiet, as on a notification.
+  clear: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.scrim,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   small: {
     minHeight: 36,
     minWidth: TARGET + 8,
@@ -206,12 +210,4 @@ const styles = StyleSheet.create({
   },
   smallFilled: { backgroundColor: colors.accentStrong },
   smallPlain: { backgroundColor: colors.scrim },
-  note: {
-    ...type.body,
-    backgroundColor: colors.surface,
-    borderRadius: radius.control,
-    paddingHorizontal: space.m,
-    paddingVertical: space.m,
-    color: colors.ink,
-  },
 });

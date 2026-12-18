@@ -230,23 +230,37 @@ export function duePrompts(input: PromptInput): Prompt[] {
   return out.sort((a, b) => (a.due === b.due ? ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) : a.due < b.due ? -1 : 1));
 }
 
-/** Skipped, still unanswered prompts of a month that are still worth doing (shown on the Month page). */
-export function waitingPrompts(month: MonthId, input: PromptInput): Prompt[] {
-  const rec = input.months.get(month);
-  if (!rec) return [];
+/**
+ * Reminders cleared from Today that are still worth doing, newest first: they wait in Plan under
+ * "Cleared from Today" until done or until their moment has passed (see lastUseful).
+ */
+export function clearedPrompts(input: PromptInput): Prompt[] {
   const out: Prompt[] = [];
-  for (const id of Object.keys(rec.skipped)) {
-    const p = parsePromptId(id);
-    if (!p || expired(p.kind, p.ref, input.today) || isPromptDone(p.kind, p.ref, input)) continue;
-    const due =
-      p.kind === 'week-close'
-        ? weekSunday(p.ref)
-        : p.kind === 'week-start'
-          ? weekMonday(p.ref)
-          : p.kind === 'month-close'
-            ? lastOfMonth(p.ref)
-            : `${p.ref}-01`;
-    out.push(make(p.kind, p.ref, due));
+  const keep = (kind: PromptKind, ref: string) => !expired(kind, ref, input.today) && !isPromptDone(kind, ref, input);
+  for (const rec of input.months.values()) {
+    for (const id of Object.keys(rec.skipped)) {
+      const p = parsePromptId(id);
+      if (p && p.kind !== 'year-close' && p.kind !== 'backup' && keep(p.kind, p.ref))
+        out.push(make(p.kind, p.ref, dueOf(p.kind, p.ref)));
+    }
   }
-  return out.sort((a, b) => (a.due < b.due ? -1 : 1));
+  for (const [y, rec] of input.years) {
+    if (rec.skipped != null && keep('year-close', y)) out.push(make('year-close', y, `${y}-12-25`));
+  }
+  return out.sort((a, b) => (a.due > b.due ? -1 : a.due < b.due ? 1 : 0));
+}
+
+function dueOf(kind: PromptKind, ref: string): ISODate {
+  switch (kind) {
+    case 'week-close':
+      return weekSunday(ref);
+    case 'week-start':
+      return weekMonday(ref);
+    case 'month-close':
+      return lastOfMonth(ref);
+    case 'year-close':
+      return `${ref}-12-25`;
+    default:
+      return `${ref}-01`;
+  }
 }

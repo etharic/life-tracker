@@ -4,13 +4,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { formatFull, monthName, weekIndexInMonth, weeksOfMonth, weekOf } from '@/domain/dates';
 import { weekScore } from '@/domain/progress';
-import { waitingPrompts } from '@/domain/prompts';
 import { outlookItems, type MonthId } from '@/domain/types';
-import { useDayLookup, useMonth, useMonthRings, usePromptInput, useToday } from '@/features/hooks';
-import { promptHref } from '@/features/prompts/prompt-card';
+import { useDayLookup, useMonth, useMonthRings, useToday } from '@/features/hooks';
 import { useJournal } from '@/state/journal';
 import { AddButton, Button, CheckRow, Field, TextAction } from '@/ui/controls';
-import { Empty, Row, Rows, Section } from '@/ui/layout';
+import { Empty, Section } from '@/ui/layout';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
@@ -200,27 +198,6 @@ function WeeksGroup({ month }: { month: MonthId }) {
   );
 }
 
-function Waiting({ month }: { month: MonthId }) {
-  const input = usePromptInput();
-  const waiting = waitingPrompts(month, input);
-  if (!waiting.length) return null;
-  const rec = input.months.get(month);
-  return (
-    <Section title="Waiting for you" flush tone="notice">
-      <Rows>
-        {waiting.map((p) => (
-          <Row
-            key={p.id}
-            title={p.title}
-            detail={rec?.skipped[p.id] ? `Skipped: ${rec.skipped[p.id]}` : 'Skipped'}
-            onPress={() => router.push(promptHref(p))}
-          />
-        ))}
-      </Rows>
-    </Section>
-  );
-}
-
 export function MonthView({ month }: { month: MonthId }) {
   const rec = useMonth(month);
   const rings = useMonthRings(month);
@@ -228,7 +205,6 @@ export function MonthView({ month }: { month: MonthId }) {
   if (!rec.setup) {
     return (
       <View style={styles.groups}>
-        <Waiting month={month} />
         <Section>
           <Empty
             title={`${monthName(month)} is not set up`}
@@ -243,7 +219,6 @@ export function MonthView({ month }: { month: MonthId }) {
   }
   return (
     <View style={styles.groups}>
-      <Waiting month={month} />
       {/* Every ribbon lies on the next, a hairline of paper between them: no gaps. */}
       <View style={styles.ribbons}>
         <RingGroup label="Goals" kind="goal" setup={rec.setup} stats={rings.goals} />

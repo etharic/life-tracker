@@ -3,7 +3,7 @@ import type { SFSymbol } from 'expo-symbols';
 import { ActionSheetIOS, StyleSheet, View } from 'react-native';
 
 import { addMonths, monthName, monthOf } from '@/domain/dates';
-import { backupLine } from '@/domain/prompts';
+import { backupLine, clearedPrompts } from '@/domain/prompts';
 import { GOAL_CATEGORIES, HOBBY_CATEGORIES, type Reminder } from '@/domain/types';
 import { useMonth, usePromptInput, useToday } from '@/features/hooks';
 import { HowItsGoing } from '@/features/plan/progress-groups';
@@ -27,7 +27,7 @@ function reminderValue(rs: Reminder[]): string {
 
 /**
  * Plan: what you set up, as quiet lists. Each row says what it is once, with its state on the right.
- *   the year's misogi, Months, Ideas, Keep it safe, Settings
+ *   the year's misogi, Months (with what was cleared from Today), Ideas, Keep it safe, Settings
  */
 export default function PlanScreen() {
   const today = useToday();
@@ -38,7 +38,9 @@ export default function PlanScreen() {
   const bank = useJournal((s) => s.bank);
   const settings = useJournal((s) => s.settings);
   const sync = useSync();
-  const { driveSync } = usePromptInput();
+  const promptInput = usePromptInput();
+  const { driveSync } = promptInput;
+  const cleared = clearedPrompts(promptInput).length;
 
   const goalIdeas = GOAL_CATEGORIES.reduce((n, c) => n + bank.goals[c].filter((e) => !e.retired).length, 0);
   const hobbyIdeas = HOBBY_CATEGORIES.reduce((n, c) => n + bank.hobbies[c].filter((e) => !e.retired).length, 0);
@@ -77,6 +79,12 @@ export default function PlanScreen() {
                 title={monthName(next)}
                 value={nxt.setup ? 'Ready' : 'Prepare'}
                 onPress={() => router.push(`/setup/${next}`)}
+              />
+              <Row
+                leading={icon('tray')}
+                title="Cleared from Today"
+                value={cleared ? String(cleared) : 'None'}
+                onPress={() => router.push('/cleared')}
               />
             </Rows>
           </Ribbon>

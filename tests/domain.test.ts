@@ -1,7 +1,7 @@
 import { hobbyTotals, hourAchievements, newAchievements } from '../src/domain/achievements';
 import { addDays, logicalDate, monthOfWeek, weekMonday, weekOf, weeksOfMonth, weekSunday } from '../src/domain/dates';
 import { currentStreak, isActive, longestStreak, ringStat, weekScore } from '../src/domain/progress';
-import { duePrompts, promptId, waitingPrompts } from '../src/domain/prompts';
+import { clearedPrompts, duePrompts, promptId } from '../src/domain/prompts';
 import {
   DEFAULT_SETTINGS,
   emptyDay,
@@ -196,14 +196,14 @@ describe('prompts', () => {
     // The 2026 review was useful until the end of January.
     expect(ids.filter((id) => id.startsWith('year-close'))).toEqual([]);
   });
-  it('lets a skipped reminder go once its moment has passed', () => {
+  it('keeps a cleared reminder in Plan until its moment has passed', () => {
     const nov: MonthRecord = { ...emptyMonth('2026-11'), setup: setup() };
     nov.skipped[promptId('week-start', '2026-W46')] = '';
     nov.skipped[promptId('week-close', '2026-W46')] = 'Travelling';
     const months = new Map([['2026-11', nov]]);
-    const waiting = (today: string) => waitingPrompts('2026-11', { ...base, today, months }).map((x) => x.id);
+    const waiting = (today: string) => clearedPrompts({ ...base, today, months }).map((x) => x.id);
     // During week 46 both still wait; the start goes when the week ends, the close a week later.
-    expect(waiting('2026-11-15')).toEqual([promptId('week-start', '2026-W46'), promptId('week-close', '2026-W46')]);
+    expect(waiting('2026-11-15')).toEqual([promptId('week-close', '2026-W46'), promptId('week-start', '2026-W46')]);
     expect(waiting('2026-11-18')).toEqual([promptId('week-close', '2026-W46')]);
     expect(waiting('2026-11-23')).toEqual([]);
   });
