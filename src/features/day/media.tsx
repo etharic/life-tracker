@@ -131,10 +131,44 @@ export function VideoTile({ date, media, onRemove }: { date: ISODate; media: Med
   );
 }
 
+/** The extension in capitals, PDF or DOCX, as Files labels a document. */
+const docType = (m: MediaRef) => (/\.([a-z0-9]+)$/i.exec(m.path)?.[1] ?? 'file').toUpperCase();
+
+/** A document from Files: its type and its own name; tapping reads it in the app. */
+export function DocumentTile({ date, media, onRemove }: { date: ISODate; media: MediaRef; onRemove?: () => void }) {
+  const name = (media.name ?? media.path.replace(/^media\//, '')).replace(/\.[a-z0-9]{1,5}$/i, '');
+  return (
+    <Press
+      onPress={() => router.push({ pathname: '/document/[owner]', params: { owner: date, path: media.path } })}
+      onLongPress={onRemove}
+      accessibilityLabel={`Document, ${name}`}
+      accessibilityHint={onRemove ? 'Opens it. Long press to remove' : 'Opens it'}
+      style={styles.doc}
+    >
+      <Icon name="doc.text.fill" size={20} color={colors.accent} />
+      <View style={styles.docText}>
+        <T variant="footnote" weight="600" numberOfLines={2}>
+          {name}
+        </T>
+        <T variant="caption" tone="ink2">
+          {docType(media)}
+        </T>
+      </View>
+    </Press>
+  );
+}
+
+const KIND_WORD: Record<MediaRef['kind'], string> = {
+  photo: 'photo',
+  video: 'video',
+  audio: 'recording',
+  document: 'document',
+};
+
 export function confirmRemove(date: ISODate, media: MediaRef) {
   ActionSheetIOS.showActionSheetWithOptions(
     {
-      title: `Remove this ${media.kind === 'photo' ? 'photo' : media.kind === 'video' ? 'video' : 'recording'}?`,
+      title: `Remove this ${KIND_WORD[media.kind]}?`,
       options: ['Remove', 'Cancel'],
       destructiveButtonIndex: 0,
       cancelButtonIndex: 1,
@@ -157,6 +191,8 @@ export function MediaStrip({ date, media, editable }: { date: ISODate; media: Me
               <PhotoThumb date={date} media={m} onRemove={editable ? () => confirmRemove(date, m) : undefined} />
             ) : m.kind === 'video' ? (
               <VideoTile date={date} media={m} onRemove={editable ? () => confirmRemove(date, m) : undefined} />
+            ) : m.kind === 'document' ? (
+              <DocumentTile date={date} media={m} onRemove={editable ? () => confirmRemove(date, m) : undefined} />
             ) : (
               <AudioChip date={date} media={m} onRemove={editable ? () => confirmRemove(date, m) : undefined} />
             )}
@@ -180,6 +216,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentSoft,
   },
   tabular: { fontVariant: ['tabular-nums'] },
+  doc: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    height: 64,
+    maxWidth: 200,
+    paddingHorizontal: space.m,
+    borderRadius: radius.control,
+    backgroundColor: colors.accentSoft,
+  },
+  docText: { flexShrink: 1 },
   video: {
     width: 64,
     height: 64,

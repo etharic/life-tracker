@@ -15,12 +15,24 @@ import {
   type Settings,
   type YearRecord,
 } from '../domain/types';
-import { parseDay } from '../format/day';
-import { parseMonth } from '../format/month';
-import { classify } from '../format/paths';
-import { parseAchievements, parseBank, parseChallenges, parseSettings, parseYear } from '../format/records';
+import { parseDay, serializeDay } from '../format/day';
+import { parseMonth, serializeMonth } from '../format/month';
+import { classify, jsonPathOf } from '../format/paths';
+import {
+  parseAchievements,
+  parseBank,
+  parseChallenges,
+  parseSettings,
+  parseYear,
+  serializeAchievements,
+  serializeBank,
+  serializeChallenges,
+  serializeSettings,
+  serializeYear,
+} from '../format/records';
 import { dayWithDefaults, monthWithDefaults, settingsWithDefaults, yearWithDefaults } from './cache-shape';
 import { appBuild, cacheEntries, cacheHeader } from './cache-key';
+import { migrateToJson } from './migrate';
 import type { Store } from './store';
 
 export interface JournalData {
@@ -45,7 +57,7 @@ export function emptyJournal(): JournalData {
   };
 }
 
-type Parsed =
+export type Parsed =
   | { t: 'day'; v: DayEntry }
   | { t: 'month'; v: MonthRecord }
   | { t: 'year'; v: YearRecord }
@@ -54,7 +66,7 @@ type Parsed =
   | { t: 'settings'; v: Settings }
   | { t: 'challenges'; kind: ChallengeKind; v: ChallengeItem[] };
 
-function parseFile(path: string, text: string): Parsed | null {
+export function parseFile(path: string, text: string): Parsed | null {
   const kind = classify(path);
   switch (kind.type) {
     case 'day':
@@ -73,6 +85,26 @@ function parseFile(path: string, text: string): Parsed | null {
       return { t: 'challenges', kind: kind.kind, v: parseChallenges(text) };
     default:
       return null;
+  }
+}
+
+/** A parsed record written back as it is stored now (JSON). */
+export function serializeParsed(p: Parsed): string {
+  switch (p.t) {
+    case 'day':
+      return serializeDay(p.v);
+    case 'month':
+      return serializeMonth(p.v);
+    case 'year':
+      return serializeYear(p.v);
+    case 'bank':
+      return serializeBank(p.v);
+    case 'achievements':
+      return serializeAchievements(p.v);
+    case 'settings':
+      return serializeSettings(p.v);
+    case 'challenges':
+      return serializeChallenges(p.kind, p.v);
   }
 }
 
@@ -124,7 +156,12 @@ export interface LoadReport {
 }
 
 export async function loadJournal(store: Store): Promise<LoadReport> {
-  const files = (await store.list()).filter((f) => f.path.endsWith('.md'));
+  // Files from before 1.39 become JSON first (once; the Markdown is kept in the Archive folder).
+  await migrateToJson(store);
+  const all = (await store.list()).filter((f) => classify(f.path).type !== 'other');
+  const json = new Set(all.filter((f) => f.path.endsWith('.json')).map((f) => f.path));
+  // A Markdown file that could not be converted is still read, unless its JSON exists.
+  const files = all.filter((f) => f.path.endsWith('.json') || !json.has(jsonPathOf(f.path)));
   const cache = await readCache();
   const next: Record<string, CacheEntry> = {};
   const data = emptyJournal();

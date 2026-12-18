@@ -42,8 +42,8 @@ describe('challenge lists', () => {
   it('round-trips items: started, outcome, optional date and notes', () => {
     const text = serializeChallenges('bucket', list);
     expect(parseChallenges(text)).toEqual(list);
-    expect(text).not.toContain('date: null');
-    expect(text).toContain('started: false');
+    expect(text).not.toContain('"date": null');
+    expect(text).toContain('"started": false');
   });
 
   it('counts total, active, failed and succeeded', () => {

@@ -6,6 +6,7 @@ import JSZip from 'jszip';
 
 import type { DayEntry, MediaRef } from '../domain/types';
 import { mediaFile, README, VIEWER } from '../format/paths';
+import { READABLE, readableMonth } from '../format/readable';
 import { readmeText } from '../format/readme';
 import { flushWrites, journalStore, useJournal } from '../state/journal';
 import { bookNote } from '../domain/book-rules';
@@ -13,7 +14,9 @@ import { misogiFor } from '../domain/misogi';
 import { bookHtml } from './book';
 import { viewerHtml } from './viewer';
 
-const TEXT = /\.(md|txt|html|json|csv)$/i;
+const TEXT_EXT = /\.(md|txt|html|json|csv)$/i;
+/** The journal's own text files. Documents in a media folder are carried as they are, like photos. */
+const TEXT = { test: (path: string) => TEXT_EXT.test(path) && !/(^|\/)media\//.test(path) };
 
 function cacheFile(name: string): File {
   const f = new File(Paths.cache, name);
@@ -53,7 +56,8 @@ export function confirmBackup(kind: BackupKind) {
 }
 
 /**
- * One ZIP of the Journal folder, viewer.html and README.txt included. The text ZIP holds every
+ * One ZIP of the Journal folder, viewer.html and README.txt included, and a readable Markdown copy
+ * of every month in Readable/. The text ZIP holds every
  * written file and leaves out photos, audio and video, so it stays small and never needs the
  * memory the media would.
  */
@@ -64,6 +68,10 @@ export async function exportZip(kind: BackupKind, onProgress?: (pct: number) => 
   const zip = new JSZip();
   const root = zip.folder('Journal')!;
   const files = await store.list();
+  // A readable copy beside the JSON: one Markdown page per month, linking its photos and files.
+  const s = useJournal.getState();
+  for (const month of [...new Set(Object.keys(s.days).map((d) => d.slice(0, 7)))].sort())
+    root.file(`${READABLE}/${month}.md`, readableMonth(month, Object.values(s.days)));
   for (const f of files) {
     if (kind === 'text' && !TEXT.test(f.path)) continue;
     if (TEXT.test(f.path)) {
@@ -164,7 +172,7 @@ export async function exportBookWithSound(year: string): Promise<void> {
   for (const d of Object.values(useJournal.getState().days)) {
     if (!d.date.startsWith(year)) continue;
     for (const m of d.media) {
-      if (m.kind === 'photo') continue;
+      if (m.kind !== 'audio' && m.kind !== 'video') continue;
       const path = mediaFile(d.date, m.path);
       const size = new File(store.uri(path)).size ?? 0;
       if (!size || size > MAX_FILE || total + size > MAX_TOTAL) continue;
@@ -251,7 +259,13 @@ export async function restoreZip(uri: string): Promise<RestoreReport> {
   const prefix = entries.every((e) => e.name.startsWith('Journal/')) ? 'Journal/' : '';
   for (const e of entries) {
     const path = e.name.slice(prefix.length);
-    if (!path || path.startsWith('__MACOSX') || path.split('/').some((p) => p.startsWith('.') || p === '..')) continue;
+    if (
+      !path ||
+      path.startsWith('__MACOSX') ||
+      path.startsWith(`${READABLE}/`) ||
+      path.split('/').some((p) => p.startsWith('.') || p === '..')
+    )
+      continue;
     if (store.exists(path)) {
       skipped++;
       continue;

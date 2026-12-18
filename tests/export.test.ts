@@ -89,7 +89,7 @@ describe('yearly book', () => {
 describe('README.txt', () => {
   it('explains the format and carries the note to future readers', () => {
     const t = readmeText('Read this first.');
-    expect(t).toContain('format: journal-v1');
+    expect(t).toContain('"format": "journal-v2"');
     expect(t).toContain('Read this first.');
     expect(t).toContain('Best day ever');
   });

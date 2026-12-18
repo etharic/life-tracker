@@ -10,7 +10,17 @@ import {
 } from '../domain/types';
 import { arr, bool, extras, FORMAT, obj, parseFrontmatter, serializeFrontmatter, str } from './frontmatter';
 
-const KNOWN = ['format', 'date', 'title', 'feeling', 'goals', 'hobbies', 'hobby_hours', 'priorities_done'] as const;
+const KNOWN = [
+  'format',
+  'date',
+  'title',
+  'feeling',
+  'goals',
+  'hobbies',
+  'hobby_hours',
+  'priorities_done',
+  'attachments',
+] as const;
 
 const MEDIA_LINK = /(!?)\[([^\]]*)\]\((media\/[^)\s]+)\)/g;
 const AUDIO_EXT = /\.(m4a|mp3|aac|wav|caf|aif|aiff|ogg|opus|flac|mp4)$/i;
@@ -20,10 +30,6 @@ const VIDEO_EXT = /\.(mov|m4v)$/i;
 export function mediaKind(path: string, label = ''): MediaRef['kind'] {
   if (label.toLowerCase() === 'video' || VIDEO_EXT.test(path)) return 'video';
   return AUDIO_EXT.test(path) ? 'audio' : 'photo';
-}
-
-function mediaLine(m: MediaRef): string {
-  return m.kind === 'photo' ? `![photo](${m.path})` : `[${m.kind}](${m.path})`;
 }
 
 /**
@@ -43,11 +49,55 @@ export function splitBody(body: string): { writing: string; media: MediaRef[] } 
   return { writing: lines.join('\n').trim(), media };
 }
 
-/** The writing, then a line for each attachment not already linked from the writing. */
-export function joinBody(writing: string, media: MediaRef[]): string {
-  const inWriting = new Set([...writing.matchAll(MEDIA_LINK)].map((m) => m[3]));
-  const mediaLines = media.filter((m) => !inWriting.has(m.path)).map(mediaLine);
-  return [writing.trim(), mediaLines.join('\n')].filter(Boolean).join('\n\n');
+const KINDS = ['photo', 'video', 'audio', 'document'] as const;
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
+const time = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) ? v : undefined);
+
+/** The `attachments` list of a JSON record; unknown or broken entries are left out. */
+export function parseAttachments(v: unknown): MediaRef[] {
+  const out: MediaRef[] = [];
+  for (const raw of arr(v)) {
+    const a = obj(raw);
+    const path = str(a.file);
+    if (!/^media\/[^/]+$/.test(path)) continue;
+    const kind = KINDS.includes(a.kind as MediaRef['kind']) ? (a.kind as MediaRef['kind']) : mediaKind(path);
+    const m: MediaRef = { kind, path };
+    const takenAt = time(a.taken_at);
+    const addedAt = time(a.added_at);
+    if (takenAt) m.takenAt = takenAt;
+    if (addedAt) m.addedAt = addedAt;
+    if (str(a.name)) m.name = str(a.name);
+    for (const k of ['size', 'width', 'height', 'duration'] as const) {
+      const n = num(a[k]);
+      if (n != null) m[k] = n;
+    }
+    out.push(m);
+  }
+  return out;
+}
+
+/** Attachments as stored: snake_case fields, empty ones left out. */
+export function serializeAttachments(media: MediaRef[]): Record<string, unknown>[] {
+  return media.map((m) => {
+    const a: Record<string, unknown> = { kind: m.kind, file: m.path };
+    if (m.takenAt) a.taken_at = m.takenAt;
+    if (m.addedAt) a.added_at = m.addedAt;
+    if (m.name) a.name = m.name;
+    for (const k of ['size', 'width', 'height', 'duration'] as const) if (m[k] != null) a[k] = m[k];
+    return a;
+  });
+}
+
+/**
+ * Writing and attachments of a record. JSON keeps attachments in their own list; an old Markdown
+ * file had them as links in its body. Links typed into the writing still count, as before.
+ */
+export function readBody(data: Record<string, unknown>, body: string): { writing: string; media: MediaRef[] } {
+  const { writing, media } = splitBody(body);
+  if (!('attachments' in data)) return { writing, media };
+  const listed = parseAttachments(data.attachments);
+  const have = new Set(listed.map((m) => m.path));
+  return { writing, media: [...listed, ...media.filter((m) => !have.has(m.path))] };
 }
 
 export function parseDay(text: string, fallbackDate: ISODate): DayEntry {
@@ -69,7 +119,7 @@ export function parseDay(text: string, fallbackDate: ISODate): DayEntry {
     .map((p) => str(p))
     .filter(Boolean);
 
-  const { writing, media } = splitBody(body);
+  const { writing, media } = readBody(data, body);
   day.writing = writing;
   day.media = media;
   day.extra = extras(data, KNOWN);
@@ -87,6 +137,7 @@ export function serializeDay(day: DayEntry): string {
     ...(Object.keys(day.hobbyHours).length ? { hobby_hours: { ...day.hobbyHours } } : {}),
     priorities_done: [...day.prioritiesDone],
     ...day.extra,
+    attachments: serializeAttachments(day.media),
   };
-  return serializeFrontmatter(data, joinBody(day.writing, day.media));
+  return serializeFrontmatter(data, day.writing.trim());
 }

@@ -10,28 +10,34 @@ export function readmeText(noteToReaders: string): string {
 =======
 
 This folder is a personal journal, kept day by day with the Life-Tracker app.
-Everything is plain text. You do not need the app to read it: any text editor
-works, and viewer.html (if present) shows it in a web browser.
+Everything is plain text. You do not need the app to read it: viewer.html (if
+present) shows it in a web browser, and any text editor opens the files.
 ${note}
 HOW THE FOLDER IS ORGANISED
 
     README.txt          this file
     viewer.html         open in a browser to read the journal without the app
-    bank.md             ideas for daily goals and monthly hobbies, by category
-    achievements.md     earned achievements, with the date they were earned
+    bank.json           ideas for daily goals and monthly hobbies, by category
+    achievements.json   earned achievements, with the date they were earned
     challenges/         the Rejection list and the Bucket list: each item, its date, whether it
                         was started, how it ended, and notes
-    settings.md         app settings (when a new day starts, last backup)
+    settings.json       app settings (when a new day starts, last backup)
     2026/               one folder per year
-      year.md           the defining moment of that year, next year's misogi
+      year.json         the defining moment of that year, next year's misogi
       2026-11/          one folder per month
-        month.md        the month's plan and how it went
-        2026-11-19.md   one file per day
-        media/          photos and audio recordings, linked from the day files
+        month.json      the month's plan and how it went
+        2026-11-19.json one file per day
+        media/          the photos, videos, voice notes and documents of the
+                        month, each named by when it was taken, so the folder
+                        reads in order: 2026-11-19_14-32-05.jpg
+    Archive/            the files as they were before version 1.39 (Markdown)
+    Readable/           (in an exported ZIP) each month as one Markdown page
 
-Every .md file starts with a block between two "---" lines. That block holds
-named fields (YAML). Below it is free writing. "format: journal-v1" names the
-version of this layout. Dates are written YYYY-MM-DD.
+Every file is JSON: named fields, one per line. "format": "journal-v2" names
+the version of this layout. A day's (or year's) own writing is in "text", in
+Markdown. Its "attachments" list each file in media/: its kind, the file, when
+it was taken ("taken_at") and added ("added_at"), its original name, size,
+pixels and length. Dates are written YYYY-MM-DD, times YYYY-MM-DDTHH:MM:SS.
 
 THE METHOD
 

@@ -1,10 +1,11 @@
+import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import type { MediaRef } from '@/domain/types';
-import { addPhoto, addVideo, type MediaOwner } from '@/state/media';
+import { addDocument, addPhoto, addVideo, type MediaOwner } from '@/state/media';
 import { Icon } from '@/ui/icon';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
@@ -15,8 +16,26 @@ import { MediaStrip } from './media';
 /**
  * The photos and voice notes of a day (or of a year's defining moment), with three round
  * buttons at the end of the row: record a voice note, the camera (photo or video), and + for the
- * library or Files. Long press an item to remove it.
+ * library or a document from Files. Attachments stand in the order they were taken. Long press
+ * an item to remove it.
  */
+const photoOf = (a: ImagePicker.ImagePickerAsset) => ({
+  uri: a.uri,
+  width: a.width,
+  height: a.height,
+  exif: a.exif,
+  fileName: a.fileName,
+});
+
+const videoOf = (a: ImagePicker.ImagePickerAsset) => ({
+  uri: a.uri,
+  duration: a.duration,
+  width: a.width,
+  height: a.height,
+  fileName: a.fileName,
+  fileSize: a.fileSize,
+});
+
 export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaRef[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,10 +58,12 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
       allowsMultipleSelection: true,
       selectionLimit: 10,
       quality: 1,
+      // The EXIF carries when each photo was taken: its name and place among the day's attachments.
+      exif: true,
     });
     if (res.canceled) return;
     await run('photo', async () => {
-      for (const a of res.assets) await addPhoto(owner, { uri: a.uri, width: a.width, height: a.height });
+      for (const a of res.assets) await addPhoto(owner, photoOf(a));
     });
   };
 
@@ -56,7 +77,15 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
     });
     if (res.canceled) return;
     await run('video', async () => {
-      for (const a of res.assets) await addVideo(owner, { uri: a.uri });
+      for (const a of res.assets) await addVideo(owner, videoOf(a));
+    });
+  };
+
+  const pickDocuments = async () => {
+    const res = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true });
+    if (res.canceled) return;
+    await run('document', async () => {
+      for (const a of res.assets) await addDocument(owner, { uri: a.uri, name: a.name, size: a.size });
     });
   };
 
@@ -70,13 +99,14 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
     const res = await ImagePicker.launchCameraAsync({
       mediaTypes: ['images', 'videos'],
       quality: 1,
+      exif: true,
       videoExportPreset: ImagePicker.VideoExportPreset.Passthrough,
     });
     if (res.canceled) return;
     await run('photo or video', async () => {
       for (const a of res.assets) {
-        if (a.type === 'video') await addVideo(owner, { uri: a.uri });
-        else await addPhoto(owner, { uri: a.uri, width: a.width, height: a.height });
+        if (a.type === 'video') await addVideo(owner, { ...videoOf(a), justTaken: true });
+        else await addPhoto(owner, { ...photoOf(a), justTaken: true });
       }
     });
   };
@@ -84,12 +114,13 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
   const addMedia = () =>
     ActionSheetIOS.showActionSheetWithOptions(
       {
-        options: ['Photo from library', 'Video from library', 'Cancel'],
-        cancelButtonIndex: 2,
+        options: ['Photo from library', 'Video from library', 'Document from Files', 'Cancel'],
+        cancelButtonIndex: 3,
       },
       (i) => {
         if (i === 0) void pickPhotos();
         if (i === 1) void pickVideos();
+        if (i === 2) void pickDocuments();
       },
     );
 
@@ -117,7 +148,7 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
           onPress={addMedia}
           disabled={busy}
           style={styles.add}
-          accessibilityLabel="Add a photo, a video or an audio file"
+          accessibilityLabel="Add a photo, a video or a document"
         >
           {busy ? (
             <ActivityIndicator color={colors.accent} />
@@ -128,7 +159,7 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
       </View>
       {media.length ? (
         <T variant="footnote" tone="ink2">
-          Long press a photo, video or recording to remove it.
+          Long press an attachment to remove it.
         </T>
       ) : null}
       {error ? (

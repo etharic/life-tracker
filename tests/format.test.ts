@@ -1,3 +1,4 @@
+import { readableMonth } from '../src/format/readable';
 import { emptyMonth, emptyWeek, emptyYear, type MonthRecord } from '../src/domain/types';
 import { parseDay, serializeDay } from '../src/format/day';
 import { parseMonth, serializeMonth } from '../src/format/month';
@@ -72,7 +73,12 @@ describe('day file', () => {
     expect(d.writing).toBe('Hello');
     expect(d.media).toHaveLength(1);
     const out = serializeDay(d);
-    expect(out).toContain('mood_v2: calm');
+    expect(JSON.parse(out)).toMatchObject({
+      format: 'journal-v2',
+      mood_v2: 'calm',
+      text: 'Hello',
+      attachments: [{ kind: 'photo', file: 'media/a.jpg' }],
+    });
     expect(out.match(/media\/a\.jpg/g)).toHaveLength(1);
   });
 
@@ -196,7 +202,62 @@ describe('week commitments', () => {
       ],
     };
     const text = serializeMonth(m);
-    expect(text).toContain('priority: false');
+    expect(text).toContain('"priority": false');
     expect(parseMonth(text, '2026-11').weeks['2026-W47'].priorities).toEqual(m.weeks['2026-W47'].priorities);
+  });
+});
+
+describe('attachments (journal-v2)', () => {
+  it('keep their details and order through a save', () => {
+    const d = parseDay('{"date":"2026-11-19","text":"Hi"}', 'x');
+    d.media = [
+      {
+        kind: 'photo',
+        path: 'media/2026-11-19_09-12-00.jpg',
+        takenAt: '2026-11-19T09:12:00',
+        addedAt: '2026-11-19T21:00:00',
+        width: 2000,
+        height: 1500,
+        size: 123,
+      },
+      {
+        kind: 'document',
+        path: 'media/2026-11-19_21-01-00 Ticket.pdf',
+        addedAt: '2026-11-19T21:01:00',
+        name: 'Ticket.pdf',
+        size: 4567,
+      },
+      { kind: 'video', path: 'media/2026-11-19_21-02-00.mov', addedAt: '2026-11-19T21:02:00', duration: 12.5 },
+    ];
+    const text = serializeDay(d);
+    expect(JSON.parse(text).attachments[1]).toEqual({
+      kind: 'document',
+      file: 'media/2026-11-19_21-01-00 Ticket.pdf',
+      added_at: '2026-11-19T21:01:00',
+      name: 'Ticket.pdf',
+      size: 4567,
+    });
+    expect(parseDay(text, 'x').media).toEqual(d.media);
+  });
+
+  it('leave out a broken entry instead of failing the day', () => {
+    const d = parseDay(
+      '{"date":"2026-11-19","attachments":[{"kind":"photo"},{"kind":"photo","file":"../x.jpg"},{"file":"media/a.m4a"}]}',
+      'x',
+    );
+    expect(d.media).toEqual([{ kind: 'audio', path: 'media/a.m4a' }]);
+  });
+
+  it('read in order in the readable Markdown copy', () => {
+    const d = parseDay('{"date":"2026-11-19","title":"Lake day","feeling":8,"text":"Swam."}', 'x');
+    d.media = [
+      { kind: 'audio', path: 'media/2026-11-19_20-00-00.m4a', takenAt: '2026-11-19T20:00:00' },
+      { kind: 'photo', path: 'media/2026-11-19_09-00-00.jpg', takenAt: '2026-11-19T09:00:00' },
+    ];
+    const md = readableMonth('2026-11', [d]);
+    expect(md).toContain('# November 2026');
+    expect(md).toContain(': Lake day');
+    expect(md.indexOf('09-00-00.jpg')).toBeLessThan(md.indexOf('20-00-00.m4a'));
+    expect(md).toContain('](../2026/2026-11/media/2026-11-19_09-00-00.jpg)');
   });
 });

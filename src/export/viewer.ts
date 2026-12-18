@@ -28,7 +28,11 @@ export function viewerHtml(input: {
         t: d.title,
         f: d.feeling,
         w: d.writing,
-        m: d.media.map((m) => ({ k: m.kind, p: `${monthFolder(d.date.slice(0, 7))}/${m.path}` })),
+        m: d.media.map((m) => ({
+          k: m.kind,
+          p: `${monthFolder(d.date.slice(0, 7))}/${m.path}`,
+          n: m.name ?? m.path.replace(/^media\//, ''),
+        })),
       })),
     months: input.months
       .slice()
@@ -91,7 +95,7 @@ nav button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .grid .h{height:auto;font-size:11px;text-align:center;color:var(--ink2)}.grid .e{border:1px dashed #CBC5BA}
 .day{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
 .day h3{margin:0;font-size:17px}.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
-.w{white-space:pre-wrap;margin-top:8px}.media img{max-width:100%;border-radius:10px;margin-top:8px}.media audio{width:100%;margin-top:8px}
+.w{white-space:pre-wrap;margin-top:8px}.media img{max-width:100%;border-radius:10px;margin-top:8px}.media audio,.media video{width:100%;margin-top:8px}.media .doc{display:block;margin-top:8px}
 .month{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}ul{margin:4px 0;padding-left:20px}
 </style></head><body><main>
 <h1>Journal</h1><div class="muted" id="gen"></div><div id="note"></div>
@@ -125,7 +129,7 @@ function show(y){
       if(mo.incident)h+='<p><b>Extreme incident.</b> '+esc(mo.incident.title)+' ('+mo.incident.date+', '+mo.incident.mark+')</p>';
       if(mo.highlights.length)h+='<div><b>Weekly highlights</b><ul>'+mo.highlights.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';h+='</div>'}
     for(const d of md){const f=d.f!=null?F[d.f]:null;h+='<div class="day"><div class="muted">'+(f?'<span class="sw" style="background:'+f.c+'"></span>'+f.s+' · '+esc(f.n)+' · ':'')+d.d+'</div><h3>'+esc(d.t||'Untitled')+'</h3>';
-      if(d.w)h+='<div class="w">'+esc(d.w)+'</div>';if(d.m.length)h+='<div class="media">'+d.m.map(x=>x.k==='photo'?'<img loading="lazy" src="'+esc(x.p)+'" alt="">':'<audio controls preload="none" src="'+esc(x.p)+'"></audio>').join('')+'</div>';h+='</div>'}}
+      if(d.w)h+='<div class="w">'+esc(d.w)+'</div>';if(d.m.length)h+='<div class="media">'+d.m.map(x=>x.k==='photo'?'<img loading="lazy" src="'+esc(x.p)+'" alt="">':x.k==='video'?'<video controls playsinline preload="none" src="'+esc(x.p)+'"></video>':x.k==='document'?'<a class="doc" href="'+esc(x.p)+'">'+esc(x.n)+'</a>':'<audio controls preload="none" src="'+esc(x.p)+'"></audio>').join('')+'</div>';h+='</div>'}}
   document.getElementById('year').innerHTML=h}
 years.forEach(y=>{const b=document.createElement('button');b.textContent=y;b.onclick=()=>show(y);nav.appendChild(b)});
 if(years.length)show(years[0]);

@@ -36,10 +36,33 @@ export function kindOf(c: Category): BankKind {
   return isGoalCategory(c) ? 'goals' : 'hobbies';
 }
 
+/**
+ * One attachment of a day or a year: a photo, video, recording or document. The file sits in the
+ * month's (or year's) media folder, named by when it was taken, so the folder reads in order.
+ * The details are kept beside it in the record, as Day One keeps them: when it was taken and
+ * added, its original name, size, pixels and length. Attachments are shown oldest first.
+ */
 export interface MediaRef {
-  kind: 'photo' | 'audio' | 'video';
-  /** Relative to the month folder, e.g. media/2026-11-19-1.jpg */
+  kind: 'photo' | 'audio' | 'video' | 'document';
+  /** Relative to the month folder, e.g. media/2026-11-19_14-32-05.jpg (older: media/2026-11-19-1.jpg) */
   path: string;
+  /** Local time it was taken or recorded (from the photo's EXIF when there is one), 2026-11-19T14:32:05. */
+  takenAt?: string;
+  /** Local time it was added to the journal. */
+  addedAt?: string;
+  /** The file's name where it came from (a document's title). */
+  name?: string;
+  /** Bytes. */
+  size?: number;
+  width?: number;
+  height?: number;
+  /** Seconds, for a video or recording. */
+  duration?: number;
+}
+
+/** When an attachment happened, for ordering: taken, else added, else its file name (dated). */
+export function mediaTime(m: MediaRef): string {
+  return m.takenAt ?? m.addedAt ?? m.path.replace(/^media\//, '');
 }
 
 export interface DayEntry {

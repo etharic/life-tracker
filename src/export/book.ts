@@ -127,7 +127,8 @@ ${titles.length ? `<h4>Day titles</h4><ul class="titles">${titles.map((d) => `<l
         // Decoded before the page is drawn: a photo still decoding when the PDF is made comes out blank.
         .map((src) => `<img src="${src}" decoding="sync" loading="eager" alt="">`)
         .join('');
-      const sounds = d.media.filter((x) => x.kind !== 'photo');
+      const sounds = d.media.filter((x) => x.kind === 'audio' || x.kind === 'video');
+      const docs = d.media.filter((x) => x.kind === 'document');
       let listen = '';
       if (sounds.length && player) {
         listen = sounds
@@ -146,7 +147,7 @@ ${titles.length ? `<h4>Day titles</h4><ul class="titles">${titles.map((d) => `<l
         listen = `<div class="listen">${esc(soundWords(sounds))}: play ${sounds.length === 1 ? 'it' : 'them'} in the ${year} book with sound and video, or find ${sounds.length === 1 ? 'it' : 'them'} in the Journal folder (${sounds.map((x) => esc(x.path.replace(/^media\//, ''))).join(', ')}).</div>`;
       }
       return `<article><div class="meta">${f ? `<i style="background:${f.color}"></i>${f.score} ${esc(f.name)} &middot; ` : ''}${formatLong(d.date)}</div>
-${d.title ? `<h3>${esc(d.title)}</h3>` : ''}${d.writing ? `<p>${para(d.writing)}</p>` : ''}${photos ? `<div class="ph">${photos}</div>` : ''}${listen}</article>`;
+${d.title ? `<h3>${esc(d.title)}</h3>` : ''}${d.writing ? `<p>${para(d.writing)}</p>` : ''}${photos ? `<div class="ph">${photos}</div>` : ''}${listen}${docs.length ? `<div class="listen">${docs.length === 1 ? 'A document' : `${docs.length} documents`} kept with this day in the Journal folder: ${docs.map((x) => esc(x.name ?? x.path.replace(/^media\//, ''))).join(', ')}.</div>` : ''}</article>`;
     })
     .join('\n');
 

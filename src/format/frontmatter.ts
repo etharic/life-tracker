@@ -1,15 +1,27 @@
-import { parseDocument, stringify } from 'yaml';
+import { parseDocument } from 'yaml';
 
-export const FORMAT = 'journal-v1';
+/**
+ * Every record is one JSON file (journal-v2): named fields, and for a day or a year its writing in
+ * `text` (Markdown, as Day One keeps it) and its photos, videos, recordings and documents in
+ * `attachments`. Files written before 1.39 were Markdown with a YAML block on top (journal-v1);
+ * they are still read, and converted once on launch (storage/migrate).
+ */
+export const FORMAT = 'journal-v2';
 
 export interface Parsed {
   data: Record<string, unknown>;
   body: string;
 }
 
-/** Splits `---\nYAML\n---\nbody`. A file without frontmatter is all body. */
+/** Reads a record: JSON, or a journal-v1 Markdown file (`---\nYAML\n---\nbody`). */
 export function parseFrontmatter(text: string): Parsed {
-  const src = text.replace(/^﻿/, '').replace(/\r\n/g, '\n');
+  const src = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  if (/^\s*\{/.test(src)) {
+    const data = JSON.parse(src) as unknown;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Not a journal record');
+    const { text: body, ...rest } = data as Record<string, unknown>;
+    return { data: rest, body: typeof body === 'string' ? body : '' };
+  }
   if (!src.startsWith('---\n')) return { data: {}, body: src };
   const end = src.indexOf('\n---', 4);
   if (end < 0) return { data: {}, body: src };
@@ -25,11 +37,10 @@ export function parseFrontmatter(text: string): Parsed {
   };
 }
 
-/** Writes frontmatter in block style (one named field per line) followed by the body. */
+/** Writes a record as JSON, two-space indented, its writing (if any) in `text` after the fields. */
 export function serializeFrontmatter(data: Record<string, unknown>, body = ''): string {
-  const yaml = stringify(data, { lineWidth: 0, defaultStringType: 'PLAIN', defaultKeyType: 'PLAIN' });
   const b = body.replace(/\s+$/, '');
-  return `---\n${yaml}---\n${b ? `${b}\n` : ''}`;
+  return `${JSON.stringify(b ? { ...data, text: b } : data, null, 2)}\n`;
 }
 
 // ---------- Small readers that never throw on old or hand-edited files ----------

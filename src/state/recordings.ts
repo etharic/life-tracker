@@ -42,8 +42,8 @@ function deleteFile(uri: string): void {
 }
 
 /** Saves a finished take to its day (or year), like any attached recording, and removes the working file. */
-export async function saveRecording(owner: MediaOwner, uri: string): Promise<MediaRef> {
-  const ref = await addAudio(owner, { uri, name: 'recording.m4a' });
+export async function saveRecording(owner: MediaOwner, uri: string, duration?: number): Promise<MediaRef> {
+  const ref = await addAudio(owner, { uri, name: 'recording.m4a', recorded: true, duration });
   deleteFile(uri);
   return ref;
 }

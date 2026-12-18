@@ -6,7 +6,7 @@ import type { ChallengeItem, ISODate, ListLink, NextMisogi, SealedNote, YearReco
  * journal date (the day starts at the hour set in Settings, 04:00 by default, like everywhere).
  *
  *   year Y's review (from 25 December) commits Y+1's misogi and may seal a voice note;
- *   both are stored in Y's year.md. The misogi of year Y therefore lives in Y-1's file.
+ *   both are stored in Y's year.json. The misogi of year Y therefore lives in Y-1's file.
  */
 
 type Years = Record<string, YearRecord | undefined>;

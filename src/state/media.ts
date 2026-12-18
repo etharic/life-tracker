@@ -1,6 +1,8 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
-import type { MediaRef } from '../domain/types';
+import { File } from 'expo-file-system';
+
+import { mediaTime, type MediaRef } from '../domain/types';
 import { mediaFile } from '../format/paths';
 import { journalStore, useJournal } from './journal';
 
@@ -27,20 +29,71 @@ function setMedia(owner: MediaOwner, fn: (media: MediaRef[]) => MediaRef[]): voi
   else s.updateDay(owner, (d) => void (d.media = fn(d.media)));
 }
 
-/** media/2026-11-19-3.jpg for a day, media/misogi-1.jpg for a year: the next free number. */
-function nextName(owner: MediaOwner, ext: string): string {
+/** 2026-11-19T14:32:05, the local time on the phone. */
+export function localStamp(d: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/** The time a photo was taken, from its EXIF ("2026:11:19 14:32:05"), or undefined. */
+export function exifTime(exif: Record<string, unknown> | null | undefined): string | undefined {
+  const raw = exif?.DateTimeOriginal ?? exif?.DateTimeDigitized ?? exif?.DateTime;
+  const m = typeof raw === 'string' ? /^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(raw) : null;
+  return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}` : undefined;
+}
+
+/** A document's own name, safe as part of a file name. */
+function safeName(name: string): string {
+  return name
+    .replace(/\.[a-z0-9]{1,5}$/i, '')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+}
+
+/**
+ * media/2026-11-19_14-32-05.jpg: named by when it was taken, so the media folder reads in order
+ * in Files, as a camera roll does. A document keeps its own name after the time. Never reuses a
+ * name: a second file in the same second gets -2.
+ */
+export function mediaName(owner: MediaOwner, when: string, ext: string, label = ''): string {
   const used = new Set(mediaOf(owner).map((m) => m.path));
-  const stem = isYearOwner(owner) ? 'misogi' : owner;
+  const stem = `${when.replace('T', '_').replace(/:/g, '-')}${label ? ` ${label}` : ''}`;
   for (let n = 1; ; n++) {
-    const rel = `media/${stem}-${n}.${ext}`;
+    const rel = `media/${stem}${n > 1 ? `-${n}` : ''}.${ext}`;
     if (!used.has(rel) && !journalStore().exists(mediaFile(owner, rel))) return rel;
   }
 }
+
+/** Adds an attachment in its place in time: a day's attachments are kept oldest first. */
+function attach(owner: MediaOwner, ref: MediaRef): MediaRef {
+  setMedia(owner, (list) =>
+    [...list, ref].sort((a, b) => (mediaTime(a) < mediaTime(b) ? -1 : mediaTime(a) > mediaTime(b) ? 1 : 0)),
+  );
+  return ref;
+}
+
+function sizeOf(uri: string): number | undefined {
+  try {
+    const f = new File(uri);
+    return f.exists ? f.size : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const extOf = (name: string, fallback: string) =>
+  (/\.([a-z0-9]{1,5})(?:\?|$)/i.exec(name)?.[1] ?? fallback).toLowerCase();
 
 export interface PickedPhoto {
   uri: string;
   width: number;
   height: number;
+  exif?: Record<string, unknown> | null;
+  fileName?: string | null;
+  /** Taken just now with the camera in the app. */
+  justTaken?: boolean;
 }
 
 /** Resizes (long edge 2000 px), stores as JPEG next to its day or year file, and links it. */
@@ -53,31 +106,87 @@ export async function addPhoto(owner: MediaOwner, photo: PickedPhoto): Promise<M
   }
   const image = await ctx.renderAsync();
   const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.85 });
-  const rel = nextName(owner, 'jpg');
+  const added = localStamp();
+  const taken = exifTime(photo.exif) ?? (photo.justTaken ? added : undefined);
+  const rel = mediaName(owner, taken ?? added, 'jpg');
   await journalStore().importFile(saved.uri, mediaFile(owner, rel));
-  const ref: MediaRef = { kind: 'photo', path: rel };
-  setMedia(owner, (m) => [...m, ref]);
-  return ref;
+  return attach(owner, {
+    kind: 'photo',
+    path: rel,
+    ...(taken ? { takenAt: taken } : {}),
+    addedAt: added,
+    ...(photo.fileName ? { name: photo.fileName } : {}),
+    size: sizeOf(saved.uri),
+    width: saved.width,
+    height: saved.height,
+  });
 }
 
-/** Stores an audio file exactly as received (m4a etc.). */
-export async function addAudio(owner: MediaOwner, file: { uri: string; name: string }): Promise<MediaRef> {
-  const ext = (/\.([a-z0-9]{1,5})$/i.exec(file.name)?.[1] ?? 'm4a').toLowerCase();
-  const rel = nextName(owner, ext);
+/** Stores an audio file exactly as received (m4a etc.); a voice note recorded now is taken now. */
+export async function addAudio(
+  owner: MediaOwner,
+  file: { uri: string; name: string; duration?: number; recorded?: boolean },
+): Promise<MediaRef> {
+  const added = localStamp();
+  const rel = mediaName(owner, added, extOf(file.name, 'm4a'));
+  const size = sizeOf(file.uri);
   await journalStore().importFile(file.uri, mediaFile(owner, rel));
-  const ref: MediaRef = { kind: 'audio', path: rel };
-  setMedia(owner, (m) => [...m, ref]);
-  return ref;
+  return attach(owner, {
+    kind: 'audio',
+    path: rel,
+    ...(file.recorded ? { takenAt: added } : { name: file.name }),
+    addedAt: added,
+    ...(size != null ? { size } : {}),
+    ...(file.duration ? { duration: Math.round(file.duration * 10) / 10 } : {}),
+  });
 }
 
 /** Stores a video exactly as received (.mov or .mp4) next to its day. */
-export async function addVideo(owner: MediaOwner, file: { uri: string }): Promise<MediaRef> {
-  const ext = (/\.([a-z0-9]{1,5})(?:\?|$)/i.exec(file.uri)?.[1] ?? 'mov').toLowerCase();
-  const rel = nextName(owner, ext);
+export async function addVideo(
+  owner: MediaOwner,
+  file: {
+    uri: string;
+    /** Milliseconds, as the picker gives it. */
+    duration?: number | null;
+    width?: number;
+    height?: number;
+    fileName?: string | null;
+    fileSize?: number;
+    justTaken?: boolean;
+  },
+): Promise<MediaRef> {
+  const added = localStamp();
+  const taken = file.justTaken ? added : undefined;
+  const rel = mediaName(owner, taken ?? added, extOf(file.uri, 'mov'));
+  const size = file.fileSize ?? sizeOf(file.uri);
   await journalStore().importFile(file.uri, mediaFile(owner, rel));
-  const ref: MediaRef = { kind: 'video', path: rel };
-  setMedia(owner, (m) => [...m, ref]);
-  return ref;
+  return attach(owner, {
+    kind: 'video',
+    path: rel,
+    ...(taken ? { takenAt: taken } : {}),
+    addedAt: added,
+    ...(file.fileName ? { name: file.fileName } : {}),
+    ...(size != null ? { size } : {}),
+    ...(file.width ? { width: file.width, height: file.height } : {}),
+    ...(file.duration ? { duration: Math.round(file.duration / 100) / 10 } : {}),
+  });
+}
+
+/** Stores a document from Files (a PDF, a ticket, a letter) as it is, under its own name. */
+export async function addDocument(
+  owner: MediaOwner,
+  file: { uri: string; name: string; size?: number | null },
+): Promise<MediaRef> {
+  const added = localStamp();
+  const rel = mediaName(owner, added, extOf(file.name, 'pdf'), safeName(file.name));
+  await journalStore().importFile(file.uri, mediaFile(owner, rel));
+  return attach(owner, {
+    kind: 'document',
+    path: rel,
+    addedAt: added,
+    name: file.name,
+    ...(file.size ? { size: file.size } : {}),
+  });
 }
 
 export async function removeMedia(owner: MediaOwner, ref: MediaRef): Promise<void> {

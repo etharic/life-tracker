@@ -81,7 +81,7 @@ export async function askReminderPermission(): Promise<boolean> {
   return perm === 'granted';
 }
 
-const isDay = (path: string) => /\/\d{4}-\d{2}-\d{2}\.md$/.test(path);
+const isDay = (path: string) => /\/\d{4}-\d{2}-\d{2}\.json$/.test(path);
 
 /** A tapped reminder opens today's entry with the writing field ready. */
 function openToday() {

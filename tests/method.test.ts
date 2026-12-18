@@ -34,6 +34,7 @@ import { parseMonth, serializeMonth } from '../src/format/month';
 import { parseYear, serializeYear } from '../src/format/records';
 import { definingFrom } from '../src/features/year/defining';
 import { monthWithDefaults, yearWithDefaults } from '../src/storage/cache-shape';
+import { stringify } from 'yaml';
 import * as anchorMonth from './fixtures/anchor-1.15.1/src/format/month';
 import * as anchorRecords from './fixtures/anchor-1.15.1/src/format/records';
 
@@ -80,11 +81,10 @@ describe('year file: misogi, sealed note, defining_from', () => {
   it('round-trips every new key, top level, and keeps the note out of the attachment lines', () => {
     const y = reviewed2026({ definingFrom: '2026-07' });
     const text = serializeYear(y);
-    expect(text).toMatch(/^next_misogi:/m);
-    expect(text).toMatch(/^sealed_note:/m);
-    expect(text).toMatch(/^defining_from:/m);
-    expect(text).toMatch(/^reviewed_on: 2026-12-25/m);
-    expect(text).not.toContain('](media/sealed-2026.m4a)');
+    const json = JSON.parse(text) as Record<string, unknown>;
+    for (const k of ['next_misogi', 'sealed_note', 'defining_from']) expect(json).toHaveProperty(k);
+    expect(json.reviewed_on).toBe('2026-12-25');
+    expect(json.attachments).toEqual([]);
     const back = parseYear(text, '2000');
     expect(back.nextMisogi).toEqual(y.nextMisogi);
     expect(back.sealedNote).toEqual(y.sealedNote);
@@ -128,7 +128,7 @@ describe('month file: highlight, its sources, Kevin’s Rule link', () => {
     const m = monthWithEverything();
     const text = serializeMonth(m);
     for (const k of ['highlight', 'highlight_from_week', 'week_highlight_from', 'kevin_link'])
-      expect(text).toMatch(new RegExp(`^${k}:`, 'm'));
+      expect(JSON.parse(text)).toHaveProperty(k);
     const back = parseMonth(text, '2000-01');
     expect(back.highlight).toBe(m.highlight);
     expect(back.highlightFromWeek).toBe('2026-W46');
@@ -144,22 +144,31 @@ describe('month file: highlight, its sources, Kevin’s Rule link', () => {
   });
 });
 
-describe('going back to the anchor (1.15.1) loses nothing', () => {
-  it('a year file saved again by 1.15.1 keeps every new key', () => {
+/** The same record as the Markdown file of before 1.39 (YAML block, writing below). */
+function asMarkdown(json: string): string {
+  const { text, ...data } = JSON.parse(json) as Record<string, unknown>;
+  return `---\n${stringify({ ...data, format: 'journal-v1' }, { lineWidth: 0 })}---\n${typeof text === 'string' ? `${text}\n` : ''}`;
+}
+
+// Since 1.39 the files are JSON, which 1.15.1 cannot read (its Markdown is kept in Archive/).
+// What must hold now is the way forward: a file written by 1.15.1 converts with nothing lost.
+describe('a 1.15.1 file converts to JSON with nothing lost', () => {
+  it('a year file written by 1.15.1', () => {
     const y = reviewed2026({ definingFrom: '2026-07' });
-    const resaved = anchorRecords.serializeYear(anchorRecords.parseYear(serializeYear(y), '2026'));
-    const back = parseYear(resaved, '2000');
-    expect(back.nextMisogi).toEqual(y.nextMisogi);
-    expect(back.sealedNote).toEqual(y.sealedNote);
-    expect(back.definingFrom).toBe('2026-07');
-    expect(back.reviewedOn).toBe('2026-12-25');
+    const old = anchorRecords.serializeYear(anchorRecords.parseYear(asMarkdown(serializeYear(y)), '2026'));
+    const first = parseYear(old, '2026');
+    const back = parseYear(serializeYear(first), '2000');
+    expect(back).toEqual(first);
     expect(back.defining).toEqual(y.defining);
+    expect(back.reviewed).toBe(true);
   });
 
-  it('a month file saved again by 1.15.1 keeps every new key', () => {
+  it('a month file written by 1.15.1', () => {
     const m = monthWithEverything();
-    const resaved = anchorMonth.serializeMonth(anchorMonth.parseMonth(serializeMonth(m), '2026-11'));
-    const back = parseMonth(resaved, '2000-01');
+    const old = anchorMonth.serializeMonth(anchorMonth.parseMonth(asMarkdown(serializeMonth(m)), '2026-11'));
+    const first = parseMonth(old, '2026-11');
+    const back = parseMonth(serializeMonth(first), '2000-01');
+    expect(back).toEqual(first);
     expect(back.highlight).toBe(m.highlight);
     expect(back.highlightFromWeek).toBe(m.highlightFromWeek);
     expect(back.weekHighlightFrom).toEqual(m.weekHighlightFrom);

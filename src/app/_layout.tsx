@@ -140,6 +140,7 @@ export default function RootLayout() {
         <Stack.Screen name="streak" options={{ ...modal, presentation: 'fullScreenModal', animation: 'fade' }} />
         <Stack.Screen name="conflict/[id]" options={modal} />
         <Stack.Screen name="challenge/[kind]/[id]" options={modal} />
+        <Stack.Screen name="document/[owner]" options={modal} />
         <Stack.Screen
           name="video/[owner]"
           options={{

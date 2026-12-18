@@ -246,7 +246,7 @@ export default function RecordSheet() {
     player.pause();
     try {
       if (sealed) await saveSealedNote(sealed, take);
-      else await saveRecording(date, take);
+      else await saveRecording(date, take, elapsed / 1000);
       haptic.success();
       router.back();
     } catch (e) {

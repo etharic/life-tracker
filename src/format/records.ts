@@ -17,11 +17,11 @@ import {
   type Settings,
   type YearRecord,
 } from '../domain/types';
-import { joinBody, splitBody } from './day';
+import { readBody, serializeAttachments } from './day';
 import { parseNextMisogi, parseSealedNote, serializeNextMisogi, serializeSealedNote } from './links';
 import { arr, bool, extras, FORMAT, obj, parseFrontmatter, serializeFrontmatter, str } from './frontmatter';
 
-// ---------- year.md ----------
+// ---------- year.json ----------
 
 export function parseYear(text: string, fallback: string): YearRecord {
   const { data, body } = parseFrontmatter(text);
@@ -36,7 +36,7 @@ export function parseYear(text: string, fallback: string): YearRecord {
         date: isISODate(d.date) ? d.date : null,
       }
     : null;
-  const { writing, media } = splitBody(body);
+  const { writing, media } = readBody(data, body);
   const from = str(obj(data.defining_from).month_highlight);
   return {
     year,
@@ -53,6 +53,7 @@ export function parseYear(text: string, fallback: string): YearRecord {
     skipped: typeof data.skipped === 'string' ? data.skipped : null,
     extra: extras(data, [
       'format',
+      'attachments',
       'year',
       'defining_incident',
       'defining_from',
@@ -83,16 +84,11 @@ export function serializeYear(y: YearRecord): string {
   if (y.reviewedOn) data.reviewed_on = y.reviewedOn;
   if (y.skipped != null) data.skipped = y.skipped;
   Object.assign(data, y.extra);
-  return serializeFrontmatter(
-    data,
-    joinBody(
-      y.notes,
-      y.media.filter((m) => m.path !== y.sealedNote?.path),
-    ),
-  );
+  data.attachments = serializeAttachments(y.media.filter((m) => m.path !== y.sealedNote?.path));
+  return serializeFrontmatter(data, y.notes.trim());
 }
 
-// ---------- bank.md ----------
+// ---------- bank.json ----------
 
 function entries(v: unknown): BankEntry[] {
   return arr(v)
@@ -132,7 +128,7 @@ export function serializeBank(bank: Bank): string {
   );
 }
 
-// ---------- achievements.md ----------
+// ---------- achievements.json ----------
 
 export function parseAchievements(text: string): Achievement[] {
   const { data } = parseFrontmatter(text);
@@ -180,7 +176,7 @@ export function serializeAchievements(list: Achievement[]): string {
   );
 }
 
-// ---------- settings.md ----------
+// ---------- settings.json ----------
 
 export function parseSettings(text: string): Settings {
   const { data } = parseFrontmatter(text);
@@ -222,7 +218,7 @@ export function serializeSettings(s: Settings): string {
   });
 }
 
-// ---------- challenges/*.md ----------
+// ---------- challenges/*.json ----------
 
 const CHALLENGE_NOTE: Record<ChallengeKind, string> = {
   rejections: 'Rejection list: things done expecting to be turned down.',
