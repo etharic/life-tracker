@@ -33,7 +33,7 @@ import {
 import { dayWithDefaults, monthWithDefaults, settingsWithDefaults, yearWithDefaults } from './cache-shape';
 import { appBuild, cacheEntries, cacheHeader } from './cache-key';
 import { migrateToJson } from './migrate';
-import type { Store } from './store';
+import type { Store, StoredFile } from './store';
 
 export interface JournalData {
   days: Record<ISODate, DayEntry>;
@@ -157,8 +157,14 @@ export interface LoadReport {
 
 export async function loadJournal(store: Store): Promise<LoadReport> {
   // Files from before 1.39 become JSON first (once; the Markdown is kept in the Archive folder).
-  await migrateToJson(store);
-  const all = (await store.list()).filter((f) => classify(f.path).type !== 'other');
+  // One walk of the folder per launch: a second only after something was converted.
+  let listed = await store.list();
+  const legacy = (f: StoredFile) => f.path.endsWith('.md') && classify(f.path).type !== 'other';
+  if (listed.some(legacy)) {
+    await migrateToJson(store, listed);
+    listed = await store.list();
+  }
+  const all = listed.filter((f) => classify(f.path).type !== 'other');
   const json = new Set(all.filter((f) => f.path.endsWith('.json')).map((f) => f.path));
   // A Markdown file that could not be converted is still read, unless its JSON exists.
   const files = all.filter((f) => f.path.endsWith('.json') || !json.has(jsonPathOf(f.path)));

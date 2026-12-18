@@ -1,6 +1,6 @@
 import { ARCHIVE, classify, jsonPathOf } from '../format/paths';
 import { parseFile, serializeParsed } from './load';
-import type { Store } from './store';
+import type { Store, StoredFile } from './store';
 
 export interface MigrationReport {
   converted: string[];
@@ -14,9 +14,9 @@ export interface MigrationReport {
  * moves, and a Markdown file whose JSON already exists is only archived. A file that cannot be read
  * stays where it is, and the loader keeps reading it.
  */
-export async function migrateToJson(store: Store): Promise<MigrationReport> {
+export async function migrateToJson(store: Store, listed?: StoredFile[]): Promise<MigrationReport> {
   const report: MigrationReport = { converted: [], failed: [] };
-  const files = await store.list();
+  const files = listed ?? (await store.list());
   const have = new Set(files.map((f) => f.path));
   for (const f of files) {
     if (!f.path.endsWith('.md') || classify(f.path).type === 'other') continue;
