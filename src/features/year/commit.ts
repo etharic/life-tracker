@@ -47,7 +47,7 @@ export async function commitNextMisogi(year: string, text: string, pickedId: str
 }
 
 /**
- * Judges the misogi of year `forYear` (from the sitting, Plan's "Done it?" or Today's menu) and
+ * Judges the misogi of year `forYear` (from the sitting, holding the misogi on Look back or Today's menu) and
  * asks its one-tap list question, once per judgement.
  */
 export async function judgeMisogi(forYear: string, done: boolean, on?: string): Promise<void> {

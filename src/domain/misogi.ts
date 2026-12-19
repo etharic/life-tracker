@@ -107,7 +107,7 @@ export function misogiRibbon(
   };
 }
 
-/** This year's misogi, when it can still be marked done today (Today's ••• menu, Plan's "Done it?"). */
+/** This year's misogi, when it can still be marked done today (Today's ••• menu, holding the misogi on Look back). */
 export function unjudgedMisogi(years: Years, today: ISODate): { year: string; misogi: NextMisogi } | null {
   const Y = today.slice(0, 4);
   const m = misogiFor(years, Y);

@@ -9,6 +9,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './icon';
@@ -74,12 +75,35 @@ export function Screen({ children, topInset, footer, contentContainerStyle, scro
 // ---------- Header (tab roots and flows) ----------
 
 /** The top of a tab: one line, the title in the serif face, a quiet accessory on the right. */
-export function TopBar({ title, trailing }: { title: string; trailing?: ReactNode }) {
+export function TopBar({
+  title,
+  trailing,
+  cover,
+}: {
+  title: string;
+  trailing?: ReactNode;
+  /** Shown in the title's place while `shown` is 1 (the streak's record, while its flame is held). */
+  cover?: { shown: SharedValue<number>; content: ReactNode };
+}) {
+  const titleStyle = useAnimatedStyle(() => ({ opacity: cover ? 1 - cover.shown.get() : 1 }));
+  const coverStyle = useAnimatedStyle(() => ({
+    opacity: cover ? cover.shown.get() : 0,
+    transform: [{ translateY: cover ? (1 - cover.shown.get()) * 6 : 0 }],
+  }));
   return (
     <View style={styles.topBar}>
-      <T variant="display" accessibilityRole="header" style={styles.flex} numberOfLines={1} adjustsFontSizeToFit>
-        {title}
-      </T>
+      <View style={styles.flex}>
+        <Animated.View style={titleStyle}>
+          <T variant="display" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
+            {title}
+          </T>
+        </Animated.View>
+        {cover ? (
+          <Animated.View style={[styles.cover, coverStyle]} pointerEvents="none" importantForAccessibility="no">
+            {cover.content}
+          </Animated.View>
+        ) : null}
+      </View>
       {trailing}
     </View>
   );
@@ -331,6 +355,7 @@ const styles = StyleSheet.create({
   },
   header: { gap: 2, marginBottom: space.xs },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 44 },
+  cover: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center', gap: 2 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m },
   headerTitle: { flexShrink: 1 },
   sectionLabel: {

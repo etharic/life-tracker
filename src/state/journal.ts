@@ -118,7 +118,7 @@ export interface JournalState extends JournalData {
   checkAchievements(): Achievement[];
 
   /**
-   * The one owner of a misogi's judgement: year close, Plan's "Done it?" and Today's ••• menu
+   * The one owner of a misogi's judgement: year close, holding the misogi on Look back and Today's ••• menu
    * all call this. `forYear` is the misogi's own year (it is stored in the year before).
    * A changed judgement clears the list answer, so its one-tap question is asked again.
    */

@@ -173,7 +173,6 @@ function MonthGrid({ month, selected, today }: { month: MonthId; selected: ISODa
             const score = days[d]?.feeling ?? null;
             const cell = (
               <Pressable
-                key={d}
                 disabled={future}
                 accessibilityRole="button"
                 accessibilityLabel={`${formatShort(d)}: ${feeling(score) ? `${score}, ${feeling(score)!.name}` : 'no feeling'}`}
@@ -189,13 +188,19 @@ function MonthGrid({ month, selected, today }: { month: MonthId; selected: ISODa
                 />
               </Pressable>
             );
-            // A tap zooms the box open into its day; touch and hold peeks at it.
-            return future ? (
-              cell
-            ) : (
-              <DayLink key={d} date={d} zoom>
-                {cell}
-              </DayLink>
+            // A tap zooms the box open into its day; touch and hold peeks at it. Each box sits in a
+            // slot of fixed height, so the link around a past day cannot push the rows apart: every
+            // box lines up with its weekday label and with the boxes beside it.
+            return (
+              <View key={d} style={styles.monthSlot}>
+                {future ? (
+                  cell
+                ) : (
+                  <DayLink date={d} zoom>
+                    {cell}
+                  </DayLink>
+                )}
+              </View>
             );
           })}
         </View>
@@ -423,6 +428,7 @@ const styles = StyleSheet.create({
   monthLabelCell: { height: 50, justifyContent: 'center' },
   monthCol: { flex: 1, gap: 6 },
   colHead: { height: 18, justifyContent: 'center' },
+  monthSlot: { height: 50 },
   monthCell: { height: 50 },
   stats: { gap: space.m },
   statRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },

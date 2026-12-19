@@ -7,7 +7,6 @@ import { backupLine, clearedPrompts } from '@/domain/prompts';
 import { GOAL_CATEGORIES, HOBBY_CATEGORIES, type Reminder } from '@/domain/types';
 import { useMonth, usePromptInput, useToday } from '@/features/hooks';
 import { HowItsGoing } from '@/features/plan/progress-groups';
-import { MisogiRibbon } from '@/features/year/plan-line';
 import { useSync } from '@/sync/scheduler';
 import { useJournal } from '@/state/journal';
 import { Icon } from '@/ui/icon';
@@ -64,7 +63,6 @@ export default function PlanScreen() {
       <View style={styles.groups}>
         {/* Every group a ribbon, one on the next, each named on its side. */}
         <RibbonStack>
-          <MisogiRibbon />
           <Ribbon label="Months" tint={colors.ink2} soft={colors.band}>
             <Rows inset={INSET}>
               <Row

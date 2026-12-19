@@ -18,7 +18,6 @@ import { CHALLENGE_KINDS } from '@/domain/types';
 import { CHALLENGE_COPY, CHALLENGE_ROUTE } from '@/features/past/challenges';
 import { useToday } from '@/features/hooks';
 import { SearchResults } from '@/features/past/search-results';
-import { Insights } from '@/features/past/insights';
 import { GoodDays, OnThisDay } from '@/features/past/remember';
 import { Weekdays } from '@/features/past/stats';
 import { useJournal } from '@/state/journal';
@@ -27,6 +26,7 @@ import { useQuickSearch } from '@/state/quick-search';
 import { TextAction } from '@/ui/controls';
 import { Row, Rows, Screen } from '@/ui/layout';
 import { Ribbon, RibbonStack } from '@/ui/ribbon';
+import { MisogiRibbon } from '@/features/year/plan-line';
 import { colors, radius, space, type } from '@/ui/theme';
 import { NAMES } from '@/domain/names';
 
@@ -133,7 +133,7 @@ function useArchive(): { title: string; items: Item[] }[] {
 }
 
 /**
- * Look back: titled with the year and the run's flame, then the weekdays and the archive by how
+ * Look back: no title (the tab bar names it): the weekdays and the archive by how
  * often it grows. Search starts from "Quick search" beside the shrunk tab bar (scroll down to
  * shrink it); it opens the field here at the top, with the results under it.
  */
@@ -175,7 +175,6 @@ export default function LookBackHub() {
 
   return (
     <Screen topInset scrollRef={scroll} onScroll={onScroll} scrollEventThrottle={16}>
-      <Insights />
       {open ? (
         <View style={styles.searchLine}>
           <View style={styles.search}>
@@ -206,6 +205,7 @@ export default function LookBackHub() {
           <GoodDays />
           {/* The weekdays and the archive as ribbons, one on the next, each named on its side. */}
           <RibbonStack>
+            <MisogiRibbon />
             <Weekdays />
             {groups.map((g) => (
               <Ribbon key={g.title} label={g.title} tint={colors.ink2} soft={colors.band}>

@@ -14,14 +14,18 @@ import { Ribbon } from '@/ui/ribbon';
 import { T } from '@/ui/text';
 import { colors, space, TARGET } from '@/ui/theme';
 
+import { DoneStamp, STAMP_ROOM } from '@/features/month/done-stamp';
+
 import { judgeMisogi } from './commit';
 
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 const prev = (y: string) => String(Number(y) - 1);
 
 /**
- * The misogi on Plan, all year round: a ribbon with this year's one hard thing in the serif and
- * where it stands. It can be set, changed or marked done at any time, not only at the year review.
+ * The misogi on Look back, all year round: a ribbon with this year's one hard thing in the serif
+ * and where it stands. It can be set, changed or marked done at any time, not only at the year
+ * review. Held, it is stamped done (held again, the stamp comes off), as Kevin's Rule on Month;
+ * a tap offers to change it or open the year.
  * A misogi for year Y is kept on year Y-1's record (it is chosen at that review), so setting or
  * changing it opens that year's editor. Last year's, while still not judged, and next year's, once
  * chosen, show under it.
@@ -41,18 +45,24 @@ export function MisogiRibbon() {
           ? 'did you do it?'
           : `${days(cur.days)} left`;
 
+  const done = cur?.status === 'done';
+  const doneOn = years[prev(Y)]?.nextMisogi?.doneOn ?? null;
+  // The same mark as Today's "Misogi done today": stamped with the day it was held.
+  const toggleDone = () => {
+    if (!cur) return;
+    if (done) {
+      useJournal.getState().recordMisogi(Y, null);
+      haptic.select();
+    } else {
+      haptic.success();
+      void judgeMisogi(Y, true, today);
+    }
+  };
+
   const open = () => {
     if (!cur) return edit(Y);
     type Action = { label: string; run: () => void };
     const actions: Action[] = [];
-    if (cur.status === 'active' || cur.status === 'ask')
-      actions.push({
-        label: 'Done it',
-        run: () => {
-          haptic.success();
-          void judgeMisogi(Y, true, today);
-        },
-      });
     actions.push({ label: 'Change it', run: () => edit(Y) });
     actions.push({ label: 'Open the year', run: () => router.push(`/past/year/${prev(Y)}`) });
     ActionSheetIOS.showActionSheetWithOptions(
@@ -74,15 +84,25 @@ export function MisogiRibbon() {
         <Press
           feedback="highlight"
           onPress={open}
+          onLongPress={toggleDone}
+          delayLongPress={400}
+          containerStyle={last || upcoming ? undefined : styles.grow}
           accessibilityLabel={`${misogiOf(Y)}: ${cur.text}. ${status}`}
-          accessibilityHint="Mark it done, change it, or open the year"
-          style={styles.line}
+          accessibilityHint={
+            done
+              ? 'Hold to mark not done. Tap to change it or open the year'
+              : 'Hold to mark done. Tap to change it or open the year'
+          }
+          accessibilityActions={[{ name: 'longpress', label: done ? 'Mark not done' : 'Mark done' }]}
+          onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && toggleDone()}
+          style={[styles.line, !last && !upcoming && styles.grow]}
         >
-          <View style={styles.flex}>
+          <View style={[styles.flex, done && styles.stampRoom]}>
             <T variant="journalTitle">{cur.text}</T>
             <T variant="footnote" tone={cur.status === 'ask' ? 'accent' : 'ink2'}>
               {`${Y}, ${status}`}
             </T>
+            {done ? <DoneStamp date={doneOn} fresh={doneOn === today} /> : null}
           </View>
           <Icon name="chevron.right" size={13} color={colors.ink3} weight="semibold" />
         </Press>
@@ -134,6 +154,9 @@ export function MisogiRibbon() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
+  // Alone in its ribbon, the misogi sits in the middle of it, as Kevin's Rule does.
+  grow: { flexGrow: 1 },
+  stampRoom: { paddingRight: STAMP_ROOM },
   line: {
     flexDirection: 'row',
     alignItems: 'center',
