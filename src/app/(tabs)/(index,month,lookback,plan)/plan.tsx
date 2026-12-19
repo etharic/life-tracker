@@ -59,7 +59,7 @@ export default function PlanScreen() {
   const icon = (name: SFSymbol) => <Icon name={name} size={18} color={colors.accent} />;
 
   return (
-    <Screen topInset>
+    <Screen topInset tabRoot>
       <View style={styles.groups}>
         {/* Every group a ribbon, one on the next, each named on its side. */}
         <RibbonStack>

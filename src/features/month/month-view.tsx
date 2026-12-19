@@ -16,7 +16,7 @@ import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
 import { Ribbon, RibbonStack } from '@/ui/ribbon';
 
-import { DoneStamp, STAMP_ROOM } from './done-stamp';
+import { DoneStamp } from './done-stamp';
 import { RingGroup } from './rings';
 
 /**
@@ -128,7 +128,7 @@ function PlanGroup({ month }: { month: MonthId }) {
           }
           onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && toggleDone()}
         >
-          <View style={[styles.ribbonText, rec.extremeDone === true && styles.stampRoom]}>
+          <View style={styles.ribbonText}>
             <T variant="journalBody" weight="600">
               {setup.extremeThing || 'Not set'}
             </T>
@@ -266,7 +266,6 @@ export function MonthView({ month }: { month: MonthId }) {
 }
 
 const styles = StyleSheet.create({
-  stampRoom: { paddingRight: STAMP_ROOM },
   flex: { flex: 1 },
   centred: { flex: 1, justifyContent: 'center' },
   tabular: { fontVariant: ['tabular-nums'] },

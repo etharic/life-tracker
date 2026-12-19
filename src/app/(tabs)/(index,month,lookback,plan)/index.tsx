@@ -177,7 +177,7 @@ export default function TodayScreen() {
 
   return (
     <View style={styles.fill}>
-      <Screen topInset contentContainerStyle={{ paddingHorizontal: lane }}>
+      <Screen topInset tabRoot contentContainerStyle={{ paddingHorizontal: lane }}>
         <View style={{ marginHorizontal: GUTTER - lane }}>
           <TopBar
             title={formatTitle(today)}

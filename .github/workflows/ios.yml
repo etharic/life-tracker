@@ -49,6 +49,9 @@ jobs:
             echo "aps-environment found in the entitlements; free signing would refuse this app." >&2
             exit 1
           fi
+          # react-native-screens' scroll view marker (hands each tab page's scroll view to the tab bar,
+          # so it shrinks on scroll) is built only with this switch on.
+          export RNS_GAMMA_ENABLED=1
           cd ios && (pod install || (sleep 15 && pod install) || (sleep 45 && pod install))
 
       - name: Build app (unsigned)

@@ -174,7 +174,7 @@ export default function LookBackHub() {
   };
 
   return (
-    <Screen topInset scrollRef={scroll} onScroll={onScroll} scrollEventThrottle={16}>
+    <Screen topInset tabRoot scrollRef={scroll} onScroll={onScroll} scrollEventThrottle={16}>
       {open ? (
         <View style={styles.searchLine}>
           <View style={styles.search}>

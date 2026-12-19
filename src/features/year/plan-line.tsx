@@ -14,7 +14,7 @@ import { Ribbon } from '@/ui/ribbon';
 import { T } from '@/ui/text';
 import { colors, space, TARGET } from '@/ui/theme';
 
-import { DoneStamp, STAMP_ROOM } from '@/features/month/done-stamp';
+import { DoneStamp } from '@/features/month/done-stamp';
 
 import { judgeMisogi } from './commit';
 
@@ -24,7 +24,8 @@ const prev = (y: string) => String(Number(y) - 1);
 /**
  * The misogi on Look back, all year round: a ribbon with this year's one hard thing in the serif
  * and where it stands. It can be set, changed or marked done at any time, not only at the year
- * review. Held, it is stamped done (held again, the stamp comes off), as Kevin's Rule on Month;
+ * review. Held, it is stamped done over its text (held again, the stamp comes off), as Kevin's
+ * Rule on Month;
  * a tap offers to change it or open the year.
  * A misogi for year Y is kept on year Y-1's record (it is chosen at that review), so setting or
  * changing it opens that year's editor. Last year's, while still not judged, and next year's, once
@@ -97,11 +98,13 @@ export function MisogiRibbon() {
           onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && toggleDone()}
           style={[styles.line, !last && !upcoming && styles.grow]}
         >
-          <View style={[styles.flex, done && styles.stampRoom]}>
+          <View style={styles.flex}>
             <T variant="journalTitle">{cur.text}</T>
-            <T variant="footnote" tone={cur.status === 'ask' ? 'accent' : 'ink2'}>
-              {`${Y}, ${status}`}
-            </T>
+            {done ? null : (
+              <T variant="footnote" tone={cur.status === 'ask' ? 'accent' : 'ink2'}>
+                {`${Y}, ${status}`}
+              </T>
+            )}
             {done ? <DoneStamp date={doneOn} fresh={doneOn === today} /> : null}
           </View>
           <Icon name="chevron.right" size={13} color={colors.ink3} weight="semibold" />
@@ -156,7 +159,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   // Alone in its ribbon, the misogi sits in the middle of it, as Kevin's Rule does.
   grow: { flexGrow: 1 },
-  stampRoom: { paddingRight: STAMP_ROOM },
   line: {
     flexDirection: 'row',
     alignItems: 'center',

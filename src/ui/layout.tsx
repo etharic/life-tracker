@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollViewMarker } from 'react-native-screens/experimental';
 
 import { Icon } from './icon';
 import { Press } from './press';
@@ -28,9 +29,23 @@ interface ScreenProps extends ScrollViewProps {
   footer?: ReactNode;
   /** Set when the page needs to move its own scroll (Look back's quick search goes to the top). */
   scrollRef?: RefObject<ScrollViewInstance | null>;
+  /**
+   * A tab's own page (Today, Month, Look back, Plan): its scroll view is handed to the tab bar,
+   * which then shrinks to one circle on a scroll down (iOS 26). iOS cannot find it on its own
+   * through the stack each tab holds.
+   */
+  tabRoot?: boolean;
 }
 
-export function Screen({ children, topInset, footer, contentContainerStyle, scrollRef, ...rest }: ScreenProps) {
+export function Screen({
+  children,
+  topInset,
+  footer,
+  contentContainerStyle,
+  scrollRef,
+  tabRoot,
+  ...rest
+}: ScreenProps) {
   const insets = useSafeAreaInsets();
   const own = useRef<ScrollViewInstance>(null);
   const ref = scrollRef ?? own;
@@ -45,28 +60,31 @@ export function Screen({ children, topInset, footer, contentContainerStyle, scro
     const t = [setTimeout(go, 2000), setTimeout(go, 4500)];
     return () => t.forEach(clearTimeout);
   }, [ref]);
+  const scroll = (
+    <ScrollView
+      ref={ref}
+      contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustKeyboardInsets
+      keyboardDismissMode="interactive"
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: topInset ? space.xs : space.s,
+          // The system already insets the content for the tab bar and the home indicator
+          // (contentInsetAdjustmentBehavior), so only a little breathing room is added.
+          paddingBottom: space.xl,
+        },
+        contentContainerStyle,
+      ]}
+      {...rest}
+    >
+      {children}
+    </ScrollView>
+  );
   return (
     <Room style={styles.screen}>
-      <ScrollView
-        ref={ref}
-        contentInsetAdjustmentBehavior="automatic"
-        automaticallyAdjustKeyboardInsets
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: topInset ? space.xs : space.s,
-            // The system already insets the content for the tab bar and the home indicator
-            // (contentInsetAdjustmentBehavior), so only a little breathing room is added.
-            paddingBottom: space.xl,
-          },
-          contentContainerStyle,
-        ]}
-        {...rest}
-      >
-        {children}
-      </ScrollView>
+      {tabRoot ? <ScrollViewMarker style={styles.flex}>{scroll}</ScrollViewMarker> : scroll}
       {footer ? <View style={[styles.footer, { paddingBottom: insets.bottom + space.m }]}>{footer}</View> : null}
     </Room>
   );

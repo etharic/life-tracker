@@ -83,9 +83,6 @@ export function DoneStamp({ date, fresh }: { date: ISODate | null; fresh?: boole
   );
 }
 
-/** Room the stamp needs at the right of its row, so it never sits on the words. */
-export const STAMP_ROOM = 140;
-
 const styles = StyleSheet.create({
   stamp: {
     position: 'absolute',
