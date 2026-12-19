@@ -100,6 +100,20 @@ xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
 xcrun simctl launch "$UDID" "$BUNDLE" -LTRoute "/(tabs)/(plan)/plan" -LTScroll end >/dev/null
 sleep 8; xcrun simctl io "$UDID" screenshot "$OUT/52-plan-end.png" >/dev/null; echo "  52-plan-end"
 
+# A real finger swipe (idb, free) on Today and Look back: the iOS 26 tab bar shrinks only on a
+# user's scroll, which -LTScroll cannot show. Best effort: skipped if idb cannot be installed.
+if (command -v idb >/dev/null || (brew tap facebook/fb >/dev/null 2>&1 && brew install idb-companion >/dev/null 2>&1 && pip3 install --break-system-packages fb-idb >/dev/null 2>&1)) && command -v idb >/dev/null; then
+  for r in "(tabs)/(index)/index:54-today-swiped" "(tabs)/(lookback)/lookback:55-lookback-swiped"; do
+    xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+    xcrun simctl launch "$UDID" "$BUNDLE" -LTRoute "/${r%%:*}" >/dev/null
+    sleep 7
+    idb ui swipe --udid "$UDID" --duration 0.25 200 650 200 350 >/dev/null 2>&1 || echo "  idb swipe failed"
+    sleep 2; xcrun simctl io "$UDID" screenshot "$OUT/${r##*:}.png" >/dev/null; echo "  ${r##*:}"
+  done
+else
+  echo "  idb not available: no swipe screenshots"
+fi
+
 # The same main screens at night.
 xcrun simctl ui "$UDID" appearance dark || true
 fresh; shot 21-today-dark
