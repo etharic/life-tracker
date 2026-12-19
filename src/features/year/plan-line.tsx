@@ -69,7 +69,7 @@ export function MisogiRibbon() {
   };
 
   return (
-    <Ribbon label="Misogi" tint={colors.accent} soft={colors.fill}>
+    <Ribbon label="Misogi" tint={colors.accent} soft={colors.band}>
       {cur ? (
         <Press
           feedback="highlight"

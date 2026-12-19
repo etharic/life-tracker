@@ -10,6 +10,7 @@ import { useJournal } from '@/state/journal';
 import { Empty } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { colors, GUTTER, space } from '@/ui/theme';
+import { Backdrop } from '@/ui/backdrop';
 
 /** Every day title, newest first, grouped by month. Tap opens the day. */
 export default function DayTitles() {
@@ -31,6 +32,7 @@ export default function DayTitles() {
 
   return (
     <>
+      <Backdrop />
       {/* The list comes first so the native large title tracks its scrolling. */}
       <SectionList
         style={styles.list}
@@ -65,7 +67,7 @@ export default function DayTitles() {
 }
 
 const styles = StyleSheet.create({
-  list: { flex: 1, backgroundColor: colors.bg },
+  list: { flex: 1 },
   header: { marginTop: space.xl, marginBottom: space.s, marginLeft: space.xs },
   // A plain list on the paper: lines between the titles, no grouped box around them.
   cell: { marginHorizontal: -space.l },

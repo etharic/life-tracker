@@ -27,7 +27,7 @@ const GOOGLE_SCHEME = GOOGLE ? `com.googleusercontent.apps.${GOOGLE.replace(/\.a
 const config: ExpoConfig = {
   name: 'Life-Tracker',
   slug: 'life-tracker',
-  version: '1.40.0',
+  version: '1.42.0',
   scheme: 'lifetracker',
   orientation: 'portrait',
   icon: './assets/icon.png',

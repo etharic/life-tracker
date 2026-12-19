@@ -14,6 +14,7 @@ import { ModalHeader } from '@/ui/modal';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, radius, space, TARGET, type } from '@/ui/theme';
+import { Backdrop } from '@/ui/backdrop';
 
 /** A star that makes a commitment a priority, the same as on Today. */
 function StarToggle({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
@@ -93,6 +94,7 @@ export default function StartWeek() {
 
   return (
     <View style={styles.fill}>
+      <Backdrop />
       <ModalHeader title="" onClose={() => router.back()} />
       <Screen
         footer={

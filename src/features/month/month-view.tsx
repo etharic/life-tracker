@@ -2,12 +2,14 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { formatFull, monthName, weekIndexInMonth, weeksOfMonth, weekOf } from '@/domain/dates';
+import { formatFull, monthName, monthOf, weekIndexInMonth, weeksOfMonth, weekOf } from '@/domain/dates';
 import { weekScore } from '@/domain/progress';
+import { NAMES } from '@/domain/names';
 import { outlookItems, type MonthId } from '@/domain/types';
 import { useDayLookup, useMonth, useMonthRings, useToday } from '@/features/hooks';
 import { useJournal } from '@/state/journal';
 import { AddButton, Button, CheckRow, Field, TextAction } from '@/ui/controls';
+import { haptic } from '@/ui/haptics';
 import { Empty, Section } from '@/ui/layout';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
@@ -86,6 +88,18 @@ function PlanGroup({ month }: { month: MonthId }) {
     setDraft(setup.outlook);
     setEditing(true);
   };
+  // The same mark as Today's "Kevin's Rule done today"; not for a month still to come.
+  const canMark = !!setup.extremeThing.trim() && month <= monthOf(today);
+  const toggleDone = () => {
+    if (!canMark) return;
+    const done = rec.extremeDone === true;
+    useJournal.getState().updateMonth(month, (m) => {
+      m.extremeDone = done ? null : true;
+      m.extremeDoneOn = done ? null : today;
+    });
+    if (done) haptic.select();
+    else haptic.success();
+  };
   const save = () => {
     useJournal.getState().updateMonth(month, (m) => {
       if (m.setup) m.setup.outlook = draft.trim();
@@ -95,20 +109,41 @@ function PlanGroup({ month }: { month: MonthId }) {
 
   return (
     <View style={styles.planRibbons}>
-      <Ribbon label="Kevin’s Rule" tint={colors.accent} soft={colors.fill}>
-        <View style={[styles.ribbonText, rec.extremeDone === true && styles.stampRoom]}>
-          <T variant="journalBody" weight="600">
-            {setup.extremeThing || 'Not set'}
-          </T>
-          {status ? (
-            <T variant="footnote" tone="ink2">
-              {status}
+      <Ribbon label="Kevin’s Rule" tint={colors.accent} soft={colors.band}>
+        {/* Held, it is marked done (or, when done, undone): the stamp comes down where it sits. */}
+        <Press
+          feedback="highlight"
+          delayLongPress={400}
+          onLongPress={canMark ? toggleDone : undefined}
+          containerStyle={styles.flex}
+          style={styles.centred}
+          accessibilityLabel={`${NAMES.kevin}: ${setup.extremeThing}${rec.extremeDone === true ? ', done' : ''}`}
+          accessibilityHint={
+            canMark ? (rec.extremeDone === true ? 'Hold to mark not done' : 'Hold to mark done') : undefined
+          }
+          accessibilityActions={
+            canMark
+              ? [{ name: 'longpress', label: rec.extremeDone === true ? 'Mark not done' : 'Mark done' }]
+              : undefined
+          }
+          onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && toggleDone()}
+        >
+          <View style={[styles.ribbonText, rec.extremeDone === true && styles.stampRoom]}>
+            <T variant="journalBody" weight="600">
+              {setup.extremeThing || 'Not set'}
             </T>
-          ) : null}
-          {rec.extremeDone === true ? <DoneStamp date={rec.extremeDoneOn} fresh={rec.extremeDoneOn === today} /> : null}
-        </View>
+            {status ? (
+              <T variant="footnote" tone="ink2">
+                {status}
+              </T>
+            ) : null}
+            {rec.extremeDone === true ? (
+              <DoneStamp date={rec.extremeDoneOn} fresh={rec.extremeDoneOn === today} />
+            ) : null}
+          </View>
+        </Press>
       </Ribbon>
-      <Ribbon label="Outlook" tint={colors.ink2} soft={colors.fill}>
+      <Ribbon label="Outlook" tint={colors.ink2} soft={colors.band}>
         {editing ? (
           <View style={styles.ribbonText}>
             <Field value={draft} onChangeText={setDraft} multiline autoFocus minHeight={110} />
@@ -144,7 +179,7 @@ function PlanGroup({ month }: { month: MonthId }) {
         )}
       </Ribbon>
       {inc ? (
-        <Ribbon label="Highlight" tint={colors.ink2} soft={colors.fill}>
+        <Ribbon label="Highlight" tint={colors.ink2} soft={colors.band}>
           <PlanRow
             label={`The day that stood out, ${inc.mark}`}
             text={inc.title || formatFull(inc.date)}
@@ -171,7 +206,7 @@ function WeeksGroup({ month }: { month: MonthId }) {
   const current = weekOf(today);
 
   return (
-    <Ribbon label="Weeks" tint={colors.ink2} soft={colors.fill}>
+    <Ribbon label="Weeks" tint={colors.ink2} soft={colors.band}>
       <View style={styles.weekPills}>
         {weeks.map((wk) => {
           const score = weekScore(wk, today, lookup, rec.weeks[wk], skill);
@@ -233,6 +268,7 @@ export function MonthView({ month }: { month: MonthId }) {
 const styles = StyleSheet.create({
   stampRoom: { paddingRight: STAMP_ROOM },
   flex: { flex: 1 },
+  centred: { flex: 1, justifyContent: 'center' },
   tabular: { fontVariant: ['tabular-nums'] },
   groups: { gap: space.xxl },
   ribbons: { gap: 2 },

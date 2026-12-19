@@ -11,7 +11,7 @@ import { MisogiRibbon } from '@/features/year/plan-line';
 import { useSync } from '@/sync/scheduler';
 import { useJournal } from '@/state/journal';
 import { Icon } from '@/ui/icon';
-import { Row, Rows, Screen, TopBar } from '@/ui/layout';
+import { Row, Rows, Screen } from '@/ui/layout';
 import { Ribbon } from '@/ui/ribbon';
 import { colors, space } from '@/ui/theme';
 
@@ -60,13 +60,12 @@ export default function PlanScreen() {
   const icon = (name: SFSymbol) => <Icon name={name} size={18} color={colors.accent} />;
 
   return (
-    <Screen topInset>
-      <TopBar title="Plan" />
+    <Screen topInset lifted>
       <View style={styles.groups}>
         {/* Every group a ribbon, one on the next, each named on its side. */}
         <View style={styles.ribbons}>
           <MisogiRibbon />
-          <Ribbon label="Months" tint={colors.ink2} soft={colors.fill}>
+          <Ribbon label="Months" tint={colors.ink2} soft={colors.band}>
             <Rows inset={INSET}>
               <Row
                 leading={icon('calendar')}
@@ -91,7 +90,7 @@ export default function PlanScreen() {
 
           <HowItsGoing />
 
-          <Ribbon label="Ideas" tint={colors.ink2} soft={colors.fill}>
+          <Ribbon label="Ideas" tint={colors.ink2} soft={colors.band}>
             <Rows inset={INSET}>
               <Row
                 leading={icon('lightbulb')}
@@ -108,7 +107,7 @@ export default function PlanScreen() {
             </Rows>
           </Ribbon>
 
-          <Ribbon label="Keep it safe" tint={colors.ink2} soft={colors.fill}>
+          <Ribbon label="Keep it safe" tint={colors.ink2} soft={colors.band}>
             <Rows inset={INSET}>
               <Row
                 leading={icon('arrow.triangle.2.circlepath')}
@@ -133,7 +132,7 @@ export default function PlanScreen() {
             </Rows>
           </Ribbon>
 
-          <Ribbon label="Settings" tint={colors.ink2} soft={colors.fill}>
+          <Ribbon label="Settings" tint={colors.ink2} soft={colors.band}>
             <Rows inset={INSET}>
               <Row
                 leading={icon('moon.stars')}

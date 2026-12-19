@@ -17,6 +17,7 @@ import { Divider, Screen } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { ModalHeader } from '@/ui/modal';
 import { colors, space } from '@/ui/theme';
+import { Backdrop } from '@/ui/backdrop';
 
 const TITLE_LIMIT = 80;
 
@@ -79,6 +80,7 @@ export default function CloseDaySheet() {
 
   return (
     <View style={styles.fill}>
+      <Backdrop />
       <ModalHeader
         title={date === today ? 'Journal' : 'This day'}
         subtitle={formatLong(date)}

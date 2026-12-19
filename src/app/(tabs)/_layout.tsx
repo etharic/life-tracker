@@ -1,11 +1,25 @@
+import { usePathname } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 
+import { QuickSearchPill } from '@/features/past/quick-search-pill';
+import { useQuickSearch } from '@/state/quick-search';
 import { colors } from '@/ui/theme';
 
-/** Four places: Today (do), Month (see), Look back (remember), Plan (set up). */
+/**
+ * Four places: Today (do), Month (see), Look back (remember), Plan (set up).
+ * Scrolling down shrinks the bar to one circle holding the current tab (iOS 26), everywhere;
+ * scrolling back up brings it back. On Look back, once it has shrunk, "Quick search" sits beside it.
+ */
 export default function TabsLayout() {
+  const onLookBack = usePathname() === '/lookback';
+  const pill = useQuickSearch((s) => s.minimized && !s.open);
   return (
-    <NativeTabs tintColor={colors.accent}>
+    <NativeTabs tintColor={colors.accent} minimizeBehavior="onScrollDown">
+      {onLookBack && pill ? (
+        <NativeTabs.BottomAccessory>
+          <QuickSearchPill />
+        </NativeTabs.BottomAccessory>
+      ) : null}
       <NativeTabs.Trigger name="(index)">
         <NativeTabs.Trigger.Icon sf={{ default: 'sun.max', selected: 'sun.max.fill' }} />
         <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>

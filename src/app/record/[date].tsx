@@ -41,6 +41,7 @@ import { T } from '@/ui/text';
 import { colors, GUTTER, radius, space } from '@/ui/theme';
 import { levelFromDb, Waveform } from '@/ui/waveform';
 import { NAMES } from '@/domain/names';
+import { Backdrop } from '@/ui/backdrop';
 
 type Phase = 'idle' | 'recording' | 'paused' | 'preview' | 'saving';
 
@@ -297,6 +298,7 @@ export default function RecordSheet() {
 
   return (
     <View style={styles.fill}>
+      <Backdrop />
       {/* No swipe-to-dismiss with a take in progress: closing asks first. */}
       <Stack.Screen options={{ gestureEnabled: phase === 'idle' }} />
       <ModalHeader

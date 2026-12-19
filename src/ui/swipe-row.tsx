@@ -105,6 +105,8 @@ export function SwipeRow({
   const rightStyle = useAnimatedStyle(() => {
     const v = x.get();
     return {
+      // Only the strip the row has uncovered: the row itself is see-through, on the room behind it.
+      width: Math.max(0, v),
       opacity: interpolate(v, [0, THRESHOLD * 0.4, THRESHOLD], [0, 0.55, 1], Extrapolation.CLAMP),
       transform: [{ scale: interpolate(v, [THRESHOLD * 0.6, THRESHOLD], [0.85, 1], Extrapolation.CLAMP) }],
     };
@@ -112,6 +114,7 @@ export function SwipeRow({
   const leftStyle = useAnimatedStyle(() => {
     const v = -x.get();
     return {
+      width: Math.max(0, v),
       opacity: interpolate(v, [0, THRESHOLD * 0.4, THRESHOLD], [0, 0.55, 1], Extrapolation.CLAMP),
       transform: [{ scale: interpolate(v, [THRESHOLD * 0.6, THRESHOLD], [0.85, 1], Extrapolation.CLAMP) }],
     };
@@ -142,23 +145,22 @@ export function SwipeRow({
 
 const styles = StyleSheet.create({
   wrap: { overflow: 'hidden' },
-  // The paper itself, so the actions under a row stay hidden until it is swiped.
-  row: { backgroundColor: colors.bg },
-  rowPaper: { backgroundColor: colors.bg },
+  // See-through, on the room behind; the actions show only in the strip a swipe uncovers.
+  row: {},
+  rowPaper: {},
   // Inside a boxed page's card, the card's own white.
   rowCard: { backgroundColor: colors.surface },
   under: {
     position: 'absolute',
     top: 0,
     bottom: 0,
-    left: 0,
-    right: 0,
     flexDirection: 'row',
+    overflow: 'hidden',
     alignItems: 'center',
     gap: space.s,
     paddingHorizontal: space.xl,
   },
-  underRight: { justifyContent: 'flex-start' },
-  underLeft: { justifyContent: 'flex-end' },
+  underRight: { left: 0, justifyContent: 'flex-start' },
+  underLeft: { right: 0, justifyContent: 'flex-end' },
   underText: { color: colors.onAccent },
 });

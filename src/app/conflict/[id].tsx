@@ -11,6 +11,7 @@ import { Explainer, Screen, Section } from '@/ui/layout';
 import { ModalHeader } from '@/ui/modal';
 import { T } from '@/ui/text';
 import { colors, radius, space } from '@/ui/theme';
+import { Backdrop } from '@/ui/backdrop';
 
 const TEXT = /\.(md|txt|html)$/i;
 
@@ -79,6 +80,7 @@ export default function ConflictScreen() {
 
   return (
     <View style={styles.fill}>
+      <Backdrop />
       <ModalHeader title="Choose a version" subtitle={path} onClose={() => router.back()} />
       <Screen
         footer={

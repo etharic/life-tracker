@@ -26,6 +26,7 @@ import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, space, TARGET } from '@/ui/theme';
 import { launchStep } from '@/ui/launch';
+import { Backdrop } from '@/ui/backdrop';
 
 function KeepCard({
   label,
@@ -124,6 +125,7 @@ export default function CloseMonth() {
   if (!month || !rec.setup) {
     return (
       <View style={styles.fill}>
+        <Backdrop />
         <ModalHeader title="" onClose={() => router.back()} fullScreen />
         <Empty title="This month has no setup to close" />
       </View>
@@ -406,6 +408,7 @@ export default function CloseMonth() {
 
   return (
     <View style={styles.fill}>
+      <Backdrop />
       <ModalHeader
         title=""
         onClose={() => (step > 1 ? setStep(step - 1) : router.back())}

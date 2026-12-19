@@ -2,14 +2,16 @@ import { DynamicColorIOS, Platform, useColorScheme, type ColorValue, type TextSt
 
 /**
  * A night by the fire, just before sleep: hearth-brown paper, cream ink, and one ember amber for
- * everything that can be acted on. Hobbies take a quiet sage beside the amber goals. No gradients,
- * no cool blues: warmth comes from the colours themselves. Daytime is the same room with the lamp
+ * everything that can be acted on. Hobbies take a quiet sage beside the amber goals. No cool
+ * blues. Behind every page the room warms toward an ember glow (ui/backdrop.tsx); the ribbons
+ * are see-through tints, so the glow shows through them. Daytime is the same room with the lamp
  * on: warm paper, brown ink, a deeper ember. Every text pairing is at least 4.5:1.
  */
 const light = {
   bg: '#FBF5EC', // lamplit paper
   surface: '#FFFDF9',
   fill: '#F1E8DB', // inputs, pills, segmented track
+  band: 'rgba(255,253,249,0.75)', // ribbons: lighter than their faded room (Backdrop lifted), see-through
   ink: '#2A1E16',
   ink2: '#5E4D40', // secondary text
   ink3: '#776555', // placeholders and quiet hints
@@ -42,6 +44,7 @@ const dark: typeof light = {
   bg: '#16110D',
   surface: '#201914',
   fill: '#2A211B',
+  band: 'rgba(14,9,6,0.55)', // ribbons: deeper than their faded room
   ink: '#F3E9DC',
   ink2: '#CDBCA9',
   ink3: '#A08E7C',

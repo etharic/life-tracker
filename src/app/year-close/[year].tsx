@@ -18,6 +18,7 @@ import { ModalHeader } from '@/ui/modal';
 import { SuggestPicker } from '@/ui/suggest-picker';
 import { T } from '@/ui/text';
 import { colors, palette, space, TARGET } from '@/ui/theme';
+import { Backdrop } from '@/ui/backdrop';
 
 const toDate = (iso: ISODate) =>
   new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
@@ -65,6 +66,7 @@ export default function DefiningMoment() {
 
   return (
     <View style={styles.fill}>
+      <Backdrop />
       <ModalHeader title="" onClose={() => router.back()} />
       <Screen footer={<Button title="Save" onPress={save} disabled={!text.trim()} />}>
         <ScreenHeader overline={y} title={NAMES.defining} />

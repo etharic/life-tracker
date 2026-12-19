@@ -1,7 +1,16 @@
 import { router, type Href } from 'expo-router';
 import type { SFSymbol } from 'expo-symbols';
-import { useMemo, useState } from 'react';
-import { Settings, StyleSheet, TextInput, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Settings,
+  StyleSheet,
+  TextInput,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+} from 'react-native';
 
 import { monthOf } from '@/domain/dates';
 import { monthHighlightRows } from '@/domain/lists';
@@ -14,7 +23,9 @@ import { GoodDays, OnThisDay } from '@/features/past/remember';
 import { Weekdays } from '@/features/past/stats';
 import { useJournal } from '@/state/journal';
 import { Icon } from '@/ui/icon';
-import { Row, Rows, Screen, TopBar } from '@/ui/layout';
+import { useQuickSearch } from '@/state/quick-search';
+import { TextAction } from '@/ui/controls';
+import { Row, Rows, Screen } from '@/ui/layout';
 import { Ribbon } from '@/ui/ribbon';
 import { colors, radius, space, type } from '@/ui/theme';
 import { NAMES } from '@/domain/names';
@@ -121,7 +132,11 @@ function useArchive(): { title: string; items: Item[] }[] {
   }, [days, months, years, achievements, challenges, today]);
 }
 
-/** Look back: one search over everything written, the run, the weekdays, and the archive by how often it grows. */
+/**
+ * Look back: titled with the year and the run's flame, then the weekdays and the archive by how
+ * often it grows. Search starts from "Quick search" beside the shrunk tab bar (scroll down to
+ * shrink it); it opens the field here at the top, with the results under it.
+ */
 export default function LookBackHub() {
   // Simulator screenshots fill the field with the launch argument `-LTSearch <words>`. Unused on a phone.
   const [query, setQuery] = useState(() => {
@@ -129,38 +144,71 @@ export default function LookBackHub() {
     return typeof v === 'string' ? v : '';
   });
   const groups = useArchive();
-  const searching = query.trim().length >= 2;
+  const scroll = useRef<ScrollViewInstance>(null);
+  const opened = useQuickSearch((s) => s.open);
+  const open = opened || query.length > 0;
+  const searching = open && query.trim().length >= 2;
+  const lastY = useRef(0);
+
+  // Opened from the pill: back to the top, where the field is.
+  useEffect(() => {
+    if (opened) scroll.current?.scrollTo({ y: 0, animated: true });
+  }, [opened]);
+  // Leaving the page: the pill goes with it, and comes back with the next scroll down.
+  useFocusEffect(useCallback(() => () => useQuickSearch.getState().setMinimized(false), []));
+
+  // The bar shrinks on a scroll down and grows back on a scroll up or at the top (iOS's own rule);
+  // the pill follows the same, since iOS does not say when the bar has shrunk.
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y + e.nativeEvent.contentInset.top;
+    const dy = y - lastY.current;
+    lastY.current = y;
+    const q = useQuickSearch.getState();
+    if (y <= 8) q.setMinimized(false);
+    else if (dy > 2) q.setMinimized(true);
+    else if (dy < -6) q.setMinimized(false);
+  };
+  const close = () => {
+    setQuery('');
+    useQuickSearch.getState().setOpen(false);
+  };
+
   return (
-    <Screen topInset>
-      <TopBar title="Look back" />
-      <View style={styles.search}>
-        <Icon name="magnifyingglass" size={16} color={colors.ink3} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search everything you wrote"
-          placeholderTextColor={colors.ink3}
-          selectionColor={colors.accent}
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-          autoCorrect={false}
-          autoCapitalize="none"
-          style={styles.searchInput}
-          accessibilityLabel="Search everything you wrote"
-        />
-      </View>
+    <Screen topInset lifted scrollRef={scroll} onScroll={onScroll} scrollEventThrottle={16}>
+      <Insights />
+      {open ? (
+        <View style={styles.searchLine}>
+          <View style={styles.search}>
+            <Icon name="magnifyingglass" size={16} color={colors.ink3} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Quick search"
+              placeholderTextColor={colors.ink3}
+              selectionColor={colors.accent}
+              returnKeyType="search"
+              clearButtonMode="while-editing"
+              autoCorrect={false}
+              autoCapitalize="none"
+              autoFocus={opened}
+              style={styles.searchInput}
+              accessibilityLabel="Quick search"
+            />
+          </View>
+          <TextAction title="Cancel" onPress={close} />
+        </View>
+      ) : null}
       {searching ? (
         <SearchResults query={query} />
       ) : (
         <View style={styles.groups}>
-          <Insights />
           <OnThisDay />
           <GoodDays />
           {/* The weekdays and the archive as ribbons, one on the next, each named on its side. */}
           <View style={styles.ribbons}>
             <Weekdays />
             {groups.map((g) => (
-              <Ribbon key={g.title} label={g.title} tint={colors.ink2} soft={colors.fill}>
+              <Ribbon key={g.title} label={g.title} tint={colors.ink2} soft={colors.band}>
                 <Rows inset={space.l + 18 + space.m}>
                   {g.items.map((it) => (
                     <Row
@@ -184,7 +232,9 @@ export default function LookBackHub() {
 const styles = StyleSheet.create({
   groups: { gap: space.xxl },
   ribbons: { gap: 2 },
+  searchLine: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   search: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s,

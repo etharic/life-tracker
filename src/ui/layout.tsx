@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import {
   ScrollView,
   Settings,
@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './icon';
 import { Press } from './press';
+import { Backdrop } from './backdrop';
 import { T } from './text';
 import { useBoxed } from './boxed';
 import { colors, elevation, GUTTER, radius, space, TARGET } from './theme';
@@ -24,11 +25,16 @@ interface ScreenProps extends ScrollViewProps {
   /** Tab roots draw their own header below the status bar; pushed screens sit under a native header. */
   topInset?: boolean;
   footer?: ReactNode;
+  /** Set when the page needs to move its own scroll (Look back's quick search goes to the top). */
+  scrollRef?: RefObject<ScrollViewInstance | null>;
+  /** The ribbon pages: a faded room under deep ribbons (see Backdrop). */
+  lifted?: boolean;
 }
 
-export function Screen({ children, topInset, footer, contentContainerStyle, ...rest }: ScreenProps) {
+export function Screen({ children, topInset, footer, contentContainerStyle, scrollRef, lifted, ...rest }: ScreenProps) {
   const insets = useSafeAreaInsets();
-  const ref = useRef<ScrollViewInstance>(null);
+  const own = useRef<ScrollViewInstance>(null);
+  const ref = scrollRef ?? own;
   // Simulator check only: `-LTScroll 700` scrolls down that far, so screenshots reach lower parts.
   useEffect(() => {
     const v: unknown = Settings.get('LTScroll');
@@ -39,9 +45,10 @@ export function Screen({ children, topInset, footer, contentContainerStyle, ...r
     // Twice: a page whose lower parts appear a moment later is still scrolled to its real end.
     const t = [setTimeout(go, 2000), setTimeout(go, 4500)];
     return () => t.forEach(clearTimeout);
-  }, []);
+  }, [ref]);
   return (
     <View style={styles.screen}>
+      <Backdrop lifted={lifted} />
       <ScrollView
         ref={ref}
         contentInsetAdjustmentBehavior="automatic"
@@ -322,7 +329,6 @@ const styles = StyleSheet.create({
   footer: {
     paddingHorizontal: GUTTER,
     paddingTop: space.m,
-    backgroundColor: colors.bg,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.hairline,
   },
