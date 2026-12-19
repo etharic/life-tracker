@@ -14,7 +14,7 @@ import { Empty, Section } from '@/ui/layout';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
-import { Ribbon } from '@/ui/ribbon';
+import { Ribbon, RibbonStack } from '@/ui/ribbon';
 
 import { DoneStamp, STAMP_ROOM } from './done-stamp';
 import { RingGroup } from './rings';
@@ -255,12 +255,12 @@ export function MonthView({ month }: { month: MonthId }) {
   return (
     <View style={styles.groups}>
       {/* Every ribbon lies on the next, a hairline of paper between them: no gaps. */}
-      <View style={styles.ribbons}>
+      <RibbonStack>
         <RingGroup label="Goals" kind="goal" setup={rec.setup} stats={rings.goals} />
         <RingGroup label="Hobbies" kind="hobby" setup={rec.setup} stats={rings.hobbies} />
         <PlanGroup month={month} />
         <WeeksGroup month={month} />
-      </View>
+      </RibbonStack>
     </View>
   );
 }

@@ -31,7 +31,7 @@ import { SuggestPicker } from '@/ui/suggest-picker';
 import { T } from '@/ui/text';
 import { colors, space, TARGET, type } from '@/ui/theme';
 import { launchStep } from '@/ui/launch';
-import { Backdrop } from '@/ui/backdrop';
+import { Room } from '@/ui/backdrop';
 
 type Draft = {
   goals: Partial<Record<GoalCategory, Choice>>;
@@ -493,8 +493,7 @@ export default function SetupFlow() {
   if (!month) return null;
 
   return (
-    <View style={styles.fill}>
-      <Backdrop />
+    <Room style={styles.fill}>
       <ModalHeader
         title={editing ? `Edit ${name}` : `Set up ${name}`}
         onClose={() => router.back()}
@@ -535,7 +534,7 @@ export default function SetupFlow() {
           </T>
         ) : null}
       </Screen>
-    </View>
+    </Room>
   );
 }
 

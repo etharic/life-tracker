@@ -16,7 +16,7 @@ import { enterSoft, exitSoft, layoutMove } from '@/ui/motion';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, GUTTER, space, TARGET } from '@/ui/theme';
-import { Backdrop } from '@/ui/backdrop';
+import { Room } from '@/ui/backdrop';
 
 /** Where the rows' text starts: past the status box. */
 const INSET = space.l + 30 + space.m;
@@ -53,8 +53,7 @@ export default function ChallengesScreen() {
   };
 
   return (
-    <View style={styles.fill}>
-      <Backdrop />
+    <Room style={styles.fill}>
       <ModalHeader
         title="Challenges"
         subtitle={active.length ? `${active.length} under way` : 'Nothing under way'}
@@ -107,7 +106,7 @@ export default function ChallengesScreen() {
       <View style={[styles.corner, { bottom: insets.bottom + space.l }]}>
         <AddButton onPress={add} label="Start a challenge" size={52} />
       </View>
-    </View>
+    </Room>
   );
 }
 

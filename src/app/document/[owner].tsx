@@ -11,7 +11,7 @@ import { Icon } from '@/ui/icon';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
-import { Backdrop } from '@/ui/backdrop';
+import { Room } from '@/ui/backdrop';
 
 /**
  * A document kept with a day (or a year): read in the app, as Quick Look shows one: PDFs, Office
@@ -30,8 +30,7 @@ export default function DocumentScreen() {
   const title = ref?.name ?? path.replace(/^media\//, '');
 
   return (
-    <View style={styles.fill}>
-      <Backdrop />
+    <Room style={styles.fill}>
       <View style={[styles.bar, { paddingTop: insets.top + space.s }]}>
         <Press onPress={() => router.back()} accessibilityLabel="Close" hitSlop={12} style={styles.button}>
           <Icon name="xmark" size={16} color={colors.ink} weight="semibold" />
@@ -65,7 +64,7 @@ export default function DocumentScreen() {
         />
       )}
       {loading && !failed ? <ActivityIndicator style={StyleSheet.absoluteFill} color={colors.accent} /> : null}
-    </View>
+    </Room>
   );
 }
 

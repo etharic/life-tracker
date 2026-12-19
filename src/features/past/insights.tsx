@@ -6,20 +6,21 @@ import { isActive } from '@/domain/progress';
 import { useStreaks, useToday } from '@/features/hooks';
 import { useJournal } from '@/state/journal';
 import { haptic } from '@/ui/haptics';
-import { Icon } from '@/ui/icon';
+import { Flame } from '@/ui/flame';
 import { appleSpring, EASE_OUT, RM } from '@/ui/motion';
+import { RollingText } from '@/ui/rolling-text';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
 import { useBump } from '@/ui/use-pop';
 
 const days_ = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
-const FLAME = 52;
+const FLAME = 34;
 const SHOW = { duration: 180, easing: EASE_OUT, reduceMotion: RM };
 const HIDE = { duration: 140, easing: EASE_OUT, reduceMotion: RM };
 
 /**
  * The top of Look back: the year as the page's title, and on its right the current run as a
- * flame with its number inside (after Duolingo). Held, the longest run and the days written this
+ * flame with its number beside it (after Duolingo). Held, the longest run and the days written this
  * year take the title's place, for as long as the finger stays down.
  */
 export function Insights() {
@@ -91,24 +92,15 @@ export function Insights() {
         accessibilityLabel={lit ? `${days_(current)} in a row` : 'No run today yet'}
         accessibilityHint={`Hold to see your record. ${record} ${written}`}
       >
-        <Animated.View style={[styles.flame, flameStyle, bump]}>
-          <Icon name="flame.fill" size={FLAME} color={lit ? colors.flame : colors.ink3} />
-          {/* The number sits in the round lower part of the flame. */}
-          <View style={styles.numberBox} pointerEvents="none">
-            {/* The symbol's inner flame is a cut-out: a disc of the same colour gives the number clean ground. */}
-            <View style={[styles.disc, { backgroundColor: lit ? colors.flame : colors.ink3 }]} />
-            <T
-              variant="display"
-              weight="700"
-              chrome
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.6}
-              style={[styles.number, { color: lit ? colors.onAccent : colors.bg }]}
-            >
-              {String(current)}
-            </T>
-          </View>
+        <Animated.View style={[styles.streak, flameStyle, bump]}>
+          <Flame size={FLAME} lit={lit} />
+          <RollingText
+            variant="display"
+            weight="700"
+            chrome
+            style={[styles.number, { color: lit ? colors.flame : colors.ink3 }]}
+            text={String(current)}
+          />
         </Animated.View>
       </Pressable>
     </View>
@@ -118,24 +110,7 @@ export function Insights() {
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 44 },
   titleBox: { flex: 1, justifyContent: 'center' },
-  flame: { width: FLAME, height: FLAME, alignItems: 'center', justifyContent: 'center' },
-  numberBox: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: FLAME * 0.36,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disc: { position: 'absolute', width: FLAME * 0.6, height: FLAME * 0.6, borderRadius: FLAME * 0.3 },
-  number: {
-    maxWidth: FLAME * 0.62,
-    textAlign: 'center',
-    letterSpacing: 0,
-    fontSize: 18,
-    lineHeight: 22,
-    fontVariant: ['tabular-nums'],
-  },
+  streak: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  number: { fontSize: 28, lineHeight: 34, fontVariant: ['tabular-nums'] },
   detail: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center', gap: 2 },
 });

@@ -1,51 +1,31 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { useColorScheme, View, type StyleProp, type ViewStyle } from 'react-native';
 
 /**
  * The room behind every page: a seat by the fire just before bed. The top is the plain paper
  * (so native headers and bars run into it with no seam); lower down the room warms, and an ember
- * glow rises from the lower left, where the hearth is. Fixed to the screen, it never scrolls.
- * Every text colour still reads at 4.5:1 even in the warmest corner, on a ribbon too (checked
- * against ink3 and the ember); lamplit daytime is kept the faintest for that reason.
+ * glow rises from the lower left, where the hearth is. Every text colour still reads at 4.5:1
+ * even in the warmest corner, on a ribbon too; lamplit daytime is kept the faintest for that reason.
+ *
+ * Painted as the page's own background (CSS gradients), never as a view of its own: iOS finds a
+ * page's scroll view by following first children, and the tab bar only shrinks on scroll when it
+ * finds it.
  */
 const ROOM = {
-  dark: {
-    base: ['#16110D', '#18110C', '#1A110B', '#1C110B'],
-    glow: ['rgba(226,110,40,0.07)', 'rgba(226,110,40,0.025)', 'rgba(226,110,40,0)'],
-  },
-  light: {
-    base: ['#FBF5EC', '#FBF4EA', '#FBF4E9', '#FBF3E8'],
-    glow: ['rgba(232,140,70,0.035)', 'rgba(232,140,70,0.012)', 'rgba(232,140,70,0)'],
-  },
+  dark:
+    'linear-gradient(to top right, rgba(226,110,40,0.07) 0%, rgba(226,110,40,0.025) 40%, rgba(226,110,40,0) 75%), ' +
+    'linear-gradient(to bottom, #16110D 0%, #18110C 40%, #1A110B 75%, #1C110B 100%)',
+  light:
+    'linear-gradient(to top right, rgba(232,140,70,0.035) 0%, rgba(232,140,70,0.012) 40%, rgba(232,140,70,0) 75%), ' +
+    'linear-gradient(to bottom, #FBF5EC 0%, #FBF4EA 40%, #FBF4E9 75%, #FBF3E8 100%)',
 } as const;
 
-/**
- * The ribbon pages (Month, Look back, Plan) the other way round: the room in the faded colour and
- * the ribbons the deep one (`band`). Still at least 4.5:1 for every text colour, top to bottom.
- */
-const LIFTED = {
-  dark: {
-    base: ['#2A211B', '#2B201A', '#2C1E16', '#2C1D14'],
-    glow: ['rgba(226,110,40,0.07)', 'rgba(226,110,40,0.025)', 'rgba(226,110,40,0)'],
-  },
-  light: {
-    base: ['#F3EADE', '#F2E9DC', '#F1E8DB', '#F1E7DA'],
-    glow: ['rgba(232,140,70,0)', 'rgba(232,140,70,0)', 'rgba(232,140,70,0)'],
-  },
-} as const;
+export function useRoom(): ViewStyle {
+  return { backgroundImage: ROOM[useColorScheme() === 'dark' ? 'dark' : 'light'] };
+}
 
-export function Backdrop({ lifted }: { lifted?: boolean }) {
-  const room = (lifted ? LIFTED : ROOM)[useColorScheme() === 'dark' ? 'dark' : 'light'];
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <LinearGradient colors={room.base} locations={[0, 0.4, 0.75, 1]} style={StyleSheet.absoluteFill} />
-      <LinearGradient
-        colors={room.glow}
-        locations={[0, 0.4, 0.75]}
-        start={{ x: 0, y: 1 }}
-        end={{ x: 0.85, y: 0.25 }}
-        style={StyleSheet.absoluteFill}
-      />
-    </View>
-  );
+/** A page's outer view, with the room as its background. */
+export function Room({ style, children }: { style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  const room = useRoom();
+  return <View style={[style, room]}>{children}</View>;
 }

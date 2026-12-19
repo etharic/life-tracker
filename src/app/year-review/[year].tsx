@@ -25,7 +25,7 @@ import { SuggestPicker } from '@/ui/suggest-picker';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
 import { launchStep } from '@/ui/launch';
-import { Backdrop } from '@/ui/backdrop';
+import { Room } from '@/ui/backdrop';
 
 type Step = SittingStep | 'end';
 
@@ -270,8 +270,7 @@ export default function YearReview() {
   }
 
   return (
-    <View style={styles.fill}>
-      <Backdrop />
+    <Room style={styles.fill}>
       <ModalHeader
         title=""
         onClose={() => (index > 0 ? setIndex(index - 1) : router.back())}
@@ -279,7 +278,7 @@ export default function YearReview() {
         fullScreen
       />
       <Screen footer={footer}>{body}</Screen>
-    </View>
+    </Room>
   );
 }
 

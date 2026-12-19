@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { StyleSheet, View, type ColorValue } from 'react-native';
 
 import { T } from './text';
-import { GUTTER, space } from './theme';
+import { colors, GUTTER, space } from './theme';
 
 /**
  * How far the page's content sits from the screen's edges: a ribbon reaches back by this much so
@@ -60,7 +60,17 @@ export function Ribbon({
   );
 }
 
+/**
+ * Ribbons laid one on the next: the hairline between two of them is the faded paper colour, run
+ * from one screen edge to the other like the ribbons themselves. The page around stays the room.
+ */
+export function RibbonStack({ children }: { children: ReactNode }) {
+  const reach = useContext(RibbonReach);
+  return <View style={[styles.stack, { marginHorizontal: -reach, paddingHorizontal: reach }]}>{children}</View>;
+}
+
 const styles = StyleSheet.create({
+  stack: { gap: 2, backgroundColor: colors.fill },
   ribbon: {
     flexDirection: 'row',
     alignItems: 'stretch',

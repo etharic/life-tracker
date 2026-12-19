@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './icon';
 import { Press } from './press';
-import { Backdrop } from './backdrop';
+import { Room } from './backdrop';
 import { T } from './text';
 import { useBoxed } from './boxed';
 import { colors, elevation, GUTTER, radius, space, TARGET } from './theme';
@@ -27,11 +27,9 @@ interface ScreenProps extends ScrollViewProps {
   footer?: ReactNode;
   /** Set when the page needs to move its own scroll (Look back's quick search goes to the top). */
   scrollRef?: RefObject<ScrollViewInstance | null>;
-  /** The ribbon pages: a faded room under deep ribbons (see Backdrop). */
-  lifted?: boolean;
 }
 
-export function Screen({ children, topInset, footer, contentContainerStyle, scrollRef, lifted, ...rest }: ScreenProps) {
+export function Screen({ children, topInset, footer, contentContainerStyle, scrollRef, ...rest }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const own = useRef<ScrollViewInstance>(null);
   const ref = scrollRef ?? own;
@@ -47,8 +45,7 @@ export function Screen({ children, topInset, footer, contentContainerStyle, scro
     return () => t.forEach(clearTimeout);
   }, [ref]);
   return (
-    <View style={styles.screen}>
-      <Backdrop lifted={lifted} />
+    <Room style={styles.screen}>
       <ScrollView
         ref={ref}
         contentInsetAdjustmentBehavior="automatic"
@@ -70,7 +67,7 @@ export function Screen({ children, topInset, footer, contentContainerStyle, scro
         {children}
       </ScrollView>
       {footer ? <View style={[styles.footer, { paddingBottom: insets.bottom + space.m }]}>{footer}</View> : null}
-    </View>
+    </Room>
   );
 }
 

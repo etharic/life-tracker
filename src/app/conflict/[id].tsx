@@ -11,7 +11,7 @@ import { Explainer, Screen, Section } from '@/ui/layout';
 import { ModalHeader } from '@/ui/modal';
 import { T } from '@/ui/text';
 import { colors, radius, space } from '@/ui/theme';
-import { Backdrop } from '@/ui/backdrop';
+import { Room } from '@/ui/backdrop';
 
 const TEXT = /\.(md|txt|html)$/i;
 
@@ -79,8 +79,7 @@ export default function ConflictScreen() {
   };
 
   return (
-    <View style={styles.fill}>
-      <Backdrop />
+    <Room style={styles.fill}>
       <ModalHeader title="Choose a version" subtitle={path} onClose={() => router.back()} />
       <Screen
         footer={
@@ -97,7 +96,7 @@ export default function ConflictScreen() {
         {local ? <Version title="On this iPhone" {...local} /> : null}
         {remote ? <Version title="On Google Drive" {...remote} /> : null}
       </Screen>
-    </View>
+    </Room>
   );
 }
 

@@ -14,7 +14,7 @@ import { ModalHeader } from '@/ui/modal';
 import { SuggestPicker } from '@/ui/suggest-picker';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
-import { Backdrop } from '@/ui/backdrop';
+import { Room } from '@/ui/backdrop';
 
 /** Sunday: tick the weekly checks and name the week's highlight. */
 export default function CloseWeek() {
@@ -45,8 +45,7 @@ export default function CloseWeek() {
   };
 
   return (
-    <View style={styles.fill}>
-      <Backdrop />
+    <Room style={styles.fill}>
       <ModalHeader title="" onClose={() => router.back()} />
       <Screen
         footer={
@@ -75,7 +74,7 @@ export default function CloseWeek() {
           heading="Or use one of this week’s days"
         />
       </Screen>
-    </View>
+    </Room>
   );
 }
 

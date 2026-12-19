@@ -22,6 +22,7 @@ import { RibbonReach } from '@/ui/ribbon';
 import { T } from '@/ui/text';
 import { colors, GUTTER, space } from '@/ui/theme';
 import { useBump } from '@/ui/use-pop';
+import { Flame } from '@/ui/flame';
 import { RollingText } from '@/ui/rolling-text';
 
 /** The streak in the navigation bar: a flame and a number, bumping when it grows. */
@@ -37,7 +38,7 @@ function Streak({ days }: { days: number }) {
       accessibilityHint="Shows this week and your record"
     >
       <Animated.View style={[styles.streak, bump]}>
-        <Icon name="flame.fill" size={14} color={colors.flame} />
+        <Flame size={17} />
         <RollingText
           variant="subhead"
           weight="700"

@@ -12,7 +12,7 @@ import { useSync } from '@/sync/scheduler';
 import { useJournal } from '@/state/journal';
 import { Icon } from '@/ui/icon';
 import { Row, Rows, Screen } from '@/ui/layout';
-import { Ribbon } from '@/ui/ribbon';
+import { Ribbon, RibbonStack } from '@/ui/ribbon';
 import { colors, space } from '@/ui/theme';
 
 const HOURS = [2, 3, 4, 5, 6];
@@ -60,10 +60,10 @@ export default function PlanScreen() {
   const icon = (name: SFSymbol) => <Icon name={name} size={18} color={colors.accent} />;
 
   return (
-    <Screen topInset lifted>
+    <Screen topInset>
       <View style={styles.groups}>
         {/* Every group a ribbon, one on the next, each named on its side. */}
-        <View style={styles.ribbons}>
+        <RibbonStack>
           <MisogiRibbon />
           <Ribbon label="Months" tint={colors.ink2} soft={colors.band}>
             <Rows inset={INSET}>
@@ -157,7 +157,7 @@ export default function PlanScreen() {
               <Row leading={icon('folder')} title="Your files" onPress={() => router.push('/files')} />
             </Rows>
           </Ribbon>
-        </View>
+        </RibbonStack>
       </View>
     </Screen>
   );

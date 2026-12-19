@@ -14,7 +14,7 @@ import { Row, Screen, ScreenHeader, Section } from '@/ui/layout';
 import { ModalHeader } from '@/ui/modal';
 import { T } from '@/ui/text';
 import { colors, palette, space, TARGET } from '@/ui/theme';
-import { Backdrop } from '@/ui/backdrop';
+import { Room } from '@/ui/backdrop';
 
 type Status = 'todo' | 'active' | 'failed' | 'succeeded';
 
@@ -82,8 +82,7 @@ export default function ChallengeEditor() {
     );
 
   return (
-    <View style={styles.fill}>
-      <Backdrop />
+    <Room style={styles.fill}>
       <ModalHeader title="" onClose={() => router.back()} />
       <Screen footer={<Button title="Save" onPress={save} disabled={!title.trim()} />}>
         <ScreenHeader overline={copy.title} title={existing ? `Edit ${copy.noun}` : `New ${copy.noun}`} />
@@ -162,7 +161,7 @@ export default function ChallengeEditor() {
           </Section>
         ) : null}
       </Screen>
-    </View>
+    </Room>
   );
 }
 

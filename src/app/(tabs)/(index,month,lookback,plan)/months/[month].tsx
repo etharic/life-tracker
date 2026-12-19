@@ -9,7 +9,7 @@ export default function AnyMonthScreen() {
   const { month } = useLocalSearchParams<{ month: string }>();
   const valid = typeof month === 'string' && /^\d{4}-\d{2}$/.test(month);
   return (
-    <Screen lifted>
+    <Screen>
       <Stack.Screen options={{ title: valid ? formatMonth(month) : '', headerLargeTitleEnabled: true }} />
       {valid ? <MonthView month={month} /> : <Empty title="This month could not be found" />}
     </Screen>

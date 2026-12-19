@@ -11,7 +11,7 @@ export default function MonthScreen() {
   const today = useToday();
   const month = monthOf(today);
   return (
-    <Screen topInset lifted>
+    <Screen topInset>
       <TopBar
         title={monthName(month)}
         trailing={

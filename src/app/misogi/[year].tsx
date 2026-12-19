@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { misogiCandidates } from '@/domain/misogi';
 import { misogiOf } from '@/domain/names';
@@ -13,7 +13,7 @@ import { ModalHeader } from '@/ui/modal';
 import { SuggestPicker } from '@/ui/suggest-picker';
 import { T } from '@/ui/text';
 import { colors } from '@/ui/theme';
-import { Backdrop } from '@/ui/backdrop';
+import { Room } from '@/ui/backdrop';
 
 /**
  * The misogi for the year after `year` (kept on `year`'s record, as it is chosen at that review):
@@ -45,8 +45,7 @@ export default function SetMisogi() {
   };
 
   return (
-    <View style={styles.fill}>
-      <Backdrop />
+    <Room style={styles.fill}>
       <ModalHeader title="" onClose={() => router.back()} />
       <Screen footer={<Button title="Save" disabled={!text.trim()} onPress={() => void save()} />}>
         <ScreenHeader overline="One hard thing for the year" title={misogiOf(next)} />
@@ -70,7 +69,7 @@ export default function SetMisogi() {
           }
         />
       </Screen>
-    </View>
+    </Room>
   );
 }
 

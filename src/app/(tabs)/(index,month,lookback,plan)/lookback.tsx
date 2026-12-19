@@ -26,7 +26,7 @@ import { Icon } from '@/ui/icon';
 import { useQuickSearch } from '@/state/quick-search';
 import { TextAction } from '@/ui/controls';
 import { Row, Rows, Screen } from '@/ui/layout';
-import { Ribbon } from '@/ui/ribbon';
+import { Ribbon, RibbonStack } from '@/ui/ribbon';
 import { colors, radius, space, type } from '@/ui/theme';
 import { NAMES } from '@/domain/names';
 
@@ -174,7 +174,7 @@ export default function LookBackHub() {
   };
 
   return (
-    <Screen topInset lifted scrollRef={scroll} onScroll={onScroll} scrollEventThrottle={16}>
+    <Screen topInset scrollRef={scroll} onScroll={onScroll} scrollEventThrottle={16}>
       <Insights />
       {open ? (
         <View style={styles.searchLine}>
@@ -205,7 +205,7 @@ export default function LookBackHub() {
           <OnThisDay />
           <GoodDays />
           {/* The weekdays and the archive as ribbons, one on the next, each named on its side. */}
-          <View style={styles.ribbons}>
+          <RibbonStack>
             <Weekdays />
             {groups.map((g) => (
               <Ribbon key={g.title} label={g.title} tint={colors.ink2} soft={colors.band}>
@@ -222,7 +222,7 @@ export default function LookBackHub() {
                 </Rows>
               </Ribbon>
             ))}
-          </View>
+          </RibbonStack>
         </View>
       )}
     </Screen>

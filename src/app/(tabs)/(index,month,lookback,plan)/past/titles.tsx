@@ -10,7 +10,7 @@ import { useJournal } from '@/state/journal';
 import { Empty } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { colors, GUTTER, space } from '@/ui/theme';
-import { Backdrop } from '@/ui/backdrop';
+import { Room } from '@/ui/backdrop';
 
 /** Every day title, newest first, grouped by month. Tap opens the day. */
 export default function DayTitles() {
@@ -31,8 +31,7 @@ export default function DayTitles() {
   }, [days]);
 
   return (
-    <>
-      <Backdrop />
+    <Room style={styles.list}>
       {/* The list comes first so the native large title tracks its scrolling. */}
       <SectionList
         style={styles.list}
@@ -62,7 +61,7 @@ export default function DayTitles() {
         }}
       />
       <Stack.Screen options={{ title: 'Day titles', headerLargeTitleEnabled: false }} />
-    </>
+    </Room>
   );
 }
 

@@ -17,7 +17,7 @@ import { Divider, Screen } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { ModalHeader } from '@/ui/modal';
 import { colors, space } from '@/ui/theme';
-import { Backdrop } from '@/ui/backdrop';
+import { Room } from '@/ui/backdrop';
 
 const TITLE_LIMIT = 80;
 
@@ -79,8 +79,7 @@ export default function CloseDaySheet() {
   };
 
   return (
-    <View style={styles.fill}>
-      <Backdrop />
+    <Room style={styles.fill}>
       <ModalHeader
         title={date === today ? 'Journal' : 'This day'}
         subtitle={formatLong(date)}
@@ -137,7 +136,7 @@ export default function CloseDaySheet() {
           <MediaEditor owner={date} media={day.media} />
         </View>
       </Screen>
-    </View>
+    </Room>
   );
 }
 
