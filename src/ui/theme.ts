@@ -3,15 +3,14 @@ import { DynamicColorIOS, Platform, useColorScheme, type ColorValue, type TextSt
 /**
  * A night by the fire, just before sleep: hearth-brown paper, cream ink, and one ember amber for
  * everything that can be acted on. Hobbies take a quiet sage beside the amber goals. No cool
- * blues. Behind every page the room warms toward an ember glow (ui/backdrop.tsx); ribbons
- * (`band`) lie on it with hairlines of faded paper (`fill`) between them. Daytime is the same room with the lamp
+ * blues. Behind every page the room warms toward an ember glow (ui/backdrop.tsx); the
+ * ribbons on Month, Look back and Plan are clear over it, with hairlines of faded paper (`fill`) between them. Daytime is the same room with the lamp
  * on: warm paper, brown ink, a deeper ember. Every text pairing is at least 4.5:1.
  */
 const light = {
   bg: '#FBF5EC', // lamplit paper
   surface: '#FFFDF9',
   fill: '#F1E8DB', // inputs, pills, segmented track
-  band: '#FCF8F1', // ribbons on Month, Look back and Plan; the hairlines between them are `fill`
   ink: '#2A1E16',
   ink2: '#5E4D40', // secondary text
   ink3: '#776555', // placeholders and quiet hints
@@ -44,7 +43,6 @@ const dark: typeof light = {
   bg: '#16110D',
   surface: '#201914',
   fill: '#2A211B',
-  band: '#1C1511',
   ink: '#F3E9DC',
   ink2: '#CDBCA9',
   ink3: '#A08E7C',

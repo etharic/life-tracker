@@ -208,7 +208,7 @@ export default function LookBackHub() {
             <MisogiRibbon />
             <Weekdays />
             {groups.map((g) => (
-              <Ribbon key={g.title} label={g.title} tint={colors.ink2} soft={colors.band}>
+              <Ribbon key={g.title} label={g.title} tint={colors.ink2}>
                 <Rows inset={space.l + 18 + space.m}>
                   {g.items.map((it) => (
                     <Row

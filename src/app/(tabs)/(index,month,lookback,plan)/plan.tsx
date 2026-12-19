@@ -63,7 +63,7 @@ export default function PlanScreen() {
       <View style={styles.groups}>
         {/* Every group a ribbon, one on the next, each named on its side. */}
         <RibbonStack>
-          <Ribbon label="Months" tint={colors.ink2} soft={colors.band}>
+          <Ribbon label="Months" tint={colors.ink2}>
             <Rows inset={INSET}>
               <Row
                 leading={icon('calendar')}
@@ -88,7 +88,7 @@ export default function PlanScreen() {
 
           <HowItsGoing />
 
-          <Ribbon label="Ideas" tint={colors.ink2} soft={colors.band}>
+          <Ribbon label="Ideas" tint={colors.ink2}>
             <Rows inset={INSET}>
               <Row
                 leading={icon('lightbulb')}
@@ -105,7 +105,7 @@ export default function PlanScreen() {
             </Rows>
           </Ribbon>
 
-          <Ribbon label="Keep it safe" tint={colors.ink2} soft={colors.band}>
+          <Ribbon label="Keep it safe" tint={colors.ink2}>
             <Rows inset={INSET}>
               <Row
                 leading={icon('arrow.triangle.2.circlepath')}
@@ -130,7 +130,7 @@ export default function PlanScreen() {
             </Rows>
           </Ribbon>
 
-          <Ribbon label="Settings" tint={colors.ink2} soft={colors.band}>
+          <Ribbon label="Settings" tint={colors.ink2}>
             <Rows inset={INSET}>
               <Row
                 leading={icon('moon.stars')}

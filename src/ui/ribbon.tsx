@@ -25,17 +25,22 @@ export function Ribbon({
   label: string;
   /** The colour of the side word. */
   tint: ColorValue;
-  /** The ribbon's colour. */
-  soft: ColorValue;
+  /**
+   * The ribbon's colour. Left out, the ribbon is clear: the room's gradient runs on through it and
+   * only the faded hairlines around it mark it out (Month, Look back and Plan).
+   */
+  soft?: ColorValue;
   children: ReactNode;
 }) {
   const reach = useContext(RibbonReach);
+  const stacked = useContext(Stacked);
   return (
     <View
       style={[
         styles.ribbon,
+        stacked && styles.ruled,
         {
-          backgroundColor: soft,
+          backgroundColor: soft ?? 'transparent',
           marginHorizontal: -reach,
           // The colour runs to both screen edges; what is inside keeps the page's own margins.
           paddingLeft: reach - GUTTER + space.s,
@@ -60,17 +65,32 @@ export function Ribbon({
   );
 }
 
+const Stacked = createContext(false);
+
 /**
  * Ribbons laid one on the next: the hairline between two of them is the faded paper colour, run
- * from one screen edge to the other like the ribbons themselves. The page around stays the room.
+ * from one screen edge to the other like the ribbons themselves. Each ribbon draws the line along
+ * its own top, and the stack hides the first one, so a ribbon that shows nothing leaves no double
+ * line, and a clear ribbon shows the room behind it, not the line colour.
  */
 export function RibbonStack({ children }: { children: ReactNode }) {
   const reach = useContext(RibbonReach);
-  return <View style={[styles.stack, { marginHorizontal: -reach, paddingHorizontal: reach }]}>{children}</View>;
+  return (
+    <View style={[styles.stack, { marginHorizontal: -reach }]}>
+      <View style={[styles.stackInner, { paddingHorizontal: reach }]}>
+        <Stacked.Provider value>{children}</Stacked.Provider>
+      </View>
+    </View>
+  );
 }
 
+/** The faded line between two ribbons. */
+const HAIRLINE = 2;
+
 const styles = StyleSheet.create({
-  stack: { gap: 2, backgroundColor: colors.fill },
+  stack: { overflow: 'hidden' },
+  stackInner: { marginTop: -HAIRLINE },
+  ruled: { borderTopWidth: HAIRLINE, borderTopColor: colors.fill },
   ribbon: {
     flexDirection: 'row',
     alignItems: 'stretch',

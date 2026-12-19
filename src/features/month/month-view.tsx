@@ -109,7 +109,7 @@ function PlanGroup({ month }: { month: MonthId }) {
 
   return (
     <View style={styles.planRibbons}>
-      <Ribbon label="Kevin’s Rule" tint={colors.accent} soft={colors.band}>
+      <Ribbon label="Kevin’s Rule" tint={colors.accent}>
         {/* Held, it is marked done (or, when done, undone): the stamp comes down where it sits. */}
         <Press
           feedback="highlight"
@@ -143,7 +143,7 @@ function PlanGroup({ month }: { month: MonthId }) {
           </View>
         </Press>
       </Ribbon>
-      <Ribbon label="Outlook" tint={colors.ink2} soft={colors.band}>
+      <Ribbon label="Outlook" tint={colors.ink2}>
         {editing ? (
           <View style={styles.ribbonText}>
             <Field value={draft} onChangeText={setDraft} multiline autoFocus minHeight={110} />
@@ -179,7 +179,7 @@ function PlanGroup({ month }: { month: MonthId }) {
         )}
       </Ribbon>
       {inc ? (
-        <Ribbon label="Highlight" tint={colors.ink2} soft={colors.band}>
+        <Ribbon label="Highlight" tint={colors.ink2}>
           <PlanRow
             label={`The day that stood out, ${inc.mark}`}
             text={inc.title || formatFull(inc.date)}
@@ -206,7 +206,7 @@ function WeeksGroup({ month }: { month: MonthId }) {
   const current = weekOf(today);
 
   return (
-    <Ribbon label="Weeks" tint={colors.ink2} soft={colors.band}>
+    <Ribbon label="Weeks" tint={colors.ink2}>
       <View style={styles.weekPills}>
         {weeks.map((wk) => {
           const score = weekScore(wk, today, lookup, rec.weeks[wk], skill);

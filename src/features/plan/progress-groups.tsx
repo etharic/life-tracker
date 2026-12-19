@@ -53,7 +53,7 @@ export function HowItsGoing() {
   const showHobbies = tickedDays >= HOBBY_MIN_DAYS && max > 0;
   if (!rates.length && !showHobbies) return null;
   return (
-    <Ribbon label="How it’s going" tint={colors.ink2} soft={colors.band}>
+    <Ribbon label="How it’s going" tint={colors.ink2}>
       {rates.length ? (
         <View style={styles.part}>
           <T variant="subhead" weight="600" tone="ink2" style={styles.label}>

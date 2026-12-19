@@ -21,7 +21,7 @@ export function Weekdays() {
   if (shown.length < 2) return null;
   const sentence = bestWeekdaySentence(rows);
   return (
-    <Ribbon label="Weekdays" tint={colors.ink2} soft={colors.band}>
+    <Ribbon label="Weekdays" tint={colors.ink2}>
       {sentence ? (
         <T variant="journalBody" style={styles.sentence}>
           {sentence}
