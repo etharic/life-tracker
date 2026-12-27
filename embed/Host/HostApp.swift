@@ -62,7 +62,6 @@ enum Proof {
     static func run() async {
         note("before opening: \(reactImages()) Life-Tracker images loaded")
         guard UserDefaults.standard.bool(forKey: "OpenLT") else { return }
-        try? await Task.sleep(for: .seconds(2))
         let t = Date()
         let problem = LifeTrackerWindow.open()
         note("open: \(problem ?? "ok") in \(Int(Date().timeIntervalSince(t) * 1000)) ms; \(reactImages()) images loaded")

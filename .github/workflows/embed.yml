@@ -1,17 +1,19 @@
 name: Embed build
-# Life-Tracker as a framework another app can load. Runs only on its own branch.
+# Life-Tracker as a framework another app can load, compared with the app by itself. Runs only on its own branch.
 on:
   push:
     branches: [inside-clearline]
 permissions:
   contents: read
+  actions: read
+env:
+  GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
+  CM_BUILD_DIR: ${{ github.workspace }}
 jobs:
-  kit:
+  inside:
     runs-on: macos-26
-    timeout-minutes: 90
-    env:
-      GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
-    steps:
+    timeout-minutes: 120
+    steps: &steps
       - uses: actions/checkout@v4
       # The version both published apps were built with; a newer one could change how system controls look.
       - name: Xcode 26.6
@@ -21,16 +23,38 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: bash embed/build.sh
-      - run: bash embed/proof.sh
+      - name: Framework, or the finished one if nothing in it changed
+        if: github.job == 'inside'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          read -r RUN HASH < embed/KIT_RUN || true
+          if [ "$HASH" = "$(bash embed/source-hash.sh)" ]; then gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n kit -D artifacts; else bash embed/kit.sh; fi
+      - if: github.job == 'inside'
+        run: |
+          bash embed/host.sh
+          bash embed/screens.sh derived/Build/Products/Release-iphonesimulator screens inside
+      - name: The app by itself
+        if: github.job == 'original'
+        run: |
+          CI=1 npx expo prebuild --platform ios --clean --no-install
+          (cd ios && export RNS_GAMMA_ENABLED=1 && (pod install || (sleep 15 && pod install)))
+          mkdir -p splash && cp -R ios/LifeTracker/SplashScreen.storyboard ios/LifeTracker/Images.xcassets splash/
+          bash scripts/xcodebuild.sh simulator
+          bash embed/screens.sh derived/Build/Products/Release-iphonesimulator screens original
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: proof
+          name: screens-${{ github.job }}
           path: |
             screens
+            splash
             kit.log
             host.log
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
-        with: { name: kit, path: artifacts, retention-days: 14 }
+        if: github.job == 'inside'
+        with: { name: kit, path: artifacts, retention-days: 30 }
+  original:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps: *steps

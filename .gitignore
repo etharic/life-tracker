@@ -58,3 +58,7 @@ embed/project.gen.yml
 embed/*.xcodeproj
 kit.log
 host.log
+splash/
+scripts/.screens-*.sh
+metro.config.js
+!embed/metro.config.js
