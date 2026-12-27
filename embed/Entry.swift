@@ -10,7 +10,24 @@ public final class LifeTrackerEntry: NSObject {
     ReactNativeHostManager.shared.initialize()
     let vc = ReactNativeViewController(moduleName: "main", initialProps: [:], launchOptions: [:])
     StartScreen.cover(vc.view)
+    screen = vc
+    lendWindow()
     return vc
+  }
+
+  fileprivate static weak var screen: UIViewController?
+
+  /**
+   React Native and Reanimated ask the app delegate for its `window` while no window is active (leaving the app with the
+   keyboard up). A SwiftUI app's delegate has no such method, and the call would close the whole app. It gets one here
+   that answers with Life-Tracker's own window, never the carrying app's.
+   */
+  private static func lendWindow() {
+    guard let delegate = UIApplication.shared.delegate else { return }
+    let window = NSSelectorFromString("window")
+    guard !delegate.responds(to: window), let type = object_getClass(delegate) else { return }
+    let answer: @convention(block) (AnyObject) -> UIWindow? = { _ in screen?.viewIfLoaded?.window }
+    class_addMethod(type, window, imp_implementationWithBlock(answer), "@@:")
   }
 }
 
