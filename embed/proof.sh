@@ -11,12 +11,13 @@ print(d[-1]["udid"])')
 xcrun simctl boot "$U" || true; xcrun simctl bootstatus "$U" -b
 xcrun simctl install "$U" "$APP"
 DATA=$(xcrun simctl get_app_container "$U" $ID data)
-node scripts/demo-journal.mjs "$DATA/Documents/Journal" "$(date +%F)"
+node scripts/demo-journal.mjs "$DATA/Library/Application Support/LifeTracker/Journal" "$(date +%F)"
 xcrun simctl launch "$U" $ID; sleep 5; xcrun simctl io "$U" screenshot $OUT/1-host.png
 xcrun simctl terminate "$U" $ID
 xcrun simctl launch "$U" $ID -OpenLT 1 -CloseLT 1; sleep 11; xcrun simctl io "$U" screenshot $OUT/2-life-tracker.png
 sleep 9; xcrun simctl io "$U" screenshot $OUT/3-back-in-host.png
 xcrun simctl spawn "$U" launchctl list | grep -q "UIKitApplication:$ID" && echo "still running" >> "$DATA/Documents/proof.txt" || echo "NOT RUNNING" >> "$DATA/Documents/proof.txt"
+{ echo "Documents holds: $(ls "$DATA/Documents" | tr "\n" " ")"; echo "LifeTracker holds: $(ls -A "$DATA/Library/Application Support/LifeTracker" | tr "\n" " ")"; } >> "$DATA/Documents/proof.txt"
 cat "$DATA/Documents/proof.txt" | tee $OUT/proof.txt
 xcrun simctl spawn "$U" log show --last 3m --predicate 'process == "EmbedHost"' --style compact > $OUT/app.log 2>/dev/null || true
 cp ~/Library/Logs/DiagnosticReports/EmbedHost* $OUT/ 2>/dev/null || true
