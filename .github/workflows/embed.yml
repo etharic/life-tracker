@@ -1,0 +1,36 @@
+name: Embed build
+# Life-Tracker as a framework another app can load. Runs only on its own branch.
+on:
+  push:
+    branches: [inside-clearline]
+permissions:
+  contents: read
+jobs:
+  kit:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      # The version both published apps were built with; a newer one could change how system controls look.
+      - name: Xcode 26.6
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26.6*.app | sort -V | tail -1)"
+          xcodebuild -version | tee /dev/stderr | grep -q 'Xcode 26.6'
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: bash embed/build.sh
+      - run: bash embed/proof.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proof
+          path: |
+            screens
+            kit.log
+            host.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with: { name: kit, path: artifacts, retention-days: 14 }

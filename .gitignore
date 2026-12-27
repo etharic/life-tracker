@@ -48,3 +48,13 @@ coverage/
 .env
 build-output/
 build-output-*.log
+
+# embed build
+artifacts/
+derived/
+screens/
+embed/build/
+embed/project.gen.yml
+embed/*.xcodeproj
+kit.log
+host.log
