@@ -10,6 +10,7 @@ const SWAP = {
   'expo-background-task': 'background-task.ts',
   'expo-task-manager': 'task-manager.ts',
   'expo-file-system': 'file-system.ts',
+  'expo-splash-screen': 'splash-screen.ts',
 };
 const src = path.join(__dirname, 'src') + path.sep;
 config.resolver.resolveRequest = (context, name, platform) =>

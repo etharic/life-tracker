@@ -42,6 +42,11 @@ public final class LifeTrackerHostModule: Module {
       NotificationCenter.default.post(name: Self.changed, object: nil)
     }
 
+    /// The journal is loaded: the start screen goes (embed/Entry.swift).
+    Function("ready") {
+      DispatchQueue.main.async { NotificationCenter.default.post(name: Notification.Name("LifeTrackerReady"), object: nil) }
+    }
+
     Function("hasTap") { () -> Bool in store?.bool(forKey: "tapped") ?? false }
     Function("clearTap") { store?.removeObject(forKey: "tapped") }
   }
