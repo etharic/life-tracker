@@ -45,6 +45,15 @@ export function forwardWindowOpen(rec: YearRecord | undefined, y: string, today:
   return today <= forwardDeadline(rec);
 }
 
+/**
+ * Was year `y`'s review really held? Only a sitting from 25 December counts. The first versions
+ * marked a year as reviewed as soon as its defining moment was saved, months early and with no
+ * date, and the review of 25 December was then never asked for, not even under Cleared from Today.
+ */
+export function reviewHeld(rec: YearRecord | undefined, y: string): boolean {
+  return !!rec?.reviewed && !!rec.reviewedOn && rec.reviewedOn >= `${y}-12-25`;
+}
+
 export type SittingStep = 'note' | 'judge' | 'defining' | 'next' | 'seal';
 
 /**
@@ -78,12 +87,19 @@ export interface MisogiRow {
 
 /**
  * The Misogi ribbon on Plan, shown all year: this year's misogi (or none yet), last year's while
- * it is still not judged, and next year's once it is chosen.
+ * it is still not judged, and next year's once it is chosen (or, from 25 December, a line to set it).
  */
 export function misogiRibbon(
   years: Years,
   today: ISODate,
-): { year: string; current: MisogiRow | null; last: MisogiRow | null; upcoming: MisogiRow | null } {
+): {
+  year: string;
+  current: MisogiRow | null;
+  last: MisogiRow | null;
+  upcoming: MisogiRow | null;
+  /** From 25 December, next year while it has no misogi: the ribbon offers to set it. */
+  toSet: string | null;
+} {
   const Y = today.slice(0, 4);
   const cur = misogiFor(years, Y);
   const old = misogiFor(years, prev(Y));
@@ -104,6 +120,7 @@ export function misogiRibbon(
     upcoming: nxt
       ? { year: next(Y), text: nxt.text, status: 'upcoming', days: daysBetween(today, `${next(Y)}-01-01`) }
       : null,
+    toSet: !nxt && today >= `${Y}-12-25` ? next(Y) : null,
   };
 }
 

@@ -328,7 +328,7 @@ function BankScreenPage() {
       <Screen
         contentContainerStyle={styles.roomForPlus}
         scrollRef={drag.scrollRef}
-        scrollEnabled={!drag.dragged}
+        // Never scrollEnabled={false} while dragging: iOS then drops the room for the title and the page jumps.
         onContentSizeChange={drag.onContentSizeChange}
       >
         <Stack.Screen

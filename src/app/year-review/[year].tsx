@@ -5,7 +5,7 @@ import Animated from 'react-native-reanimated';
 
 import { yearSuggestions } from '@/domain/chain';
 import { formatFull } from '@/domain/dates';
-import { misogiCandidates, misogiFor, sittingSteps, unsealDate, type SittingStep } from '@/domain/misogi';
+import { misogiCandidates, misogiFor, reviewHeld, sittingSteps, unsealDate, type SittingStep } from '@/domain/misogi';
 import { misogiOf, NAMES } from '@/domain/names';
 import { emptyYear } from '@/domain/types';
 import { useToday } from '@/features/hooks';
@@ -106,7 +106,7 @@ export default function YearReview() {
   const finish = () => {
     useJournal.getState().updateYear(y, (r) => {
       r.reviewed = true;
-      r.reviewedOn = r.reviewedOn ?? today;
+      if (!reviewHeld(r, y)) r.reviewedOn = today;
       r.skipped = null;
     });
     haptic.success();

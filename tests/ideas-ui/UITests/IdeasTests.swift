@@ -28,8 +28,10 @@ final class IdeasTests: XCTestCase {
 
     func test1DragToAnotherSection() {
         open("goals"); shot("before")
+        let still = row("Dinner before 5 pm").frame.minY
         order(["Dinner before 5 pm", "In bed by 11 pm", "10,000 steps", "No sugar after lunch", "Log every expense", "No food delivery"])
         drag("10,000 steps", CGVector(dx: 0.4, dy: 0.2), on: row("No food delivery")); shot("moved to Wealthy")
+        XCTAssertEqual(row("Dinner before 5 pm").frame.minY, still, accuracy: 2, "the page must not move while an idea is dragged")
         order(["No sugar after lunch", "Log every expense", "10,000 steps", "No food delivery"])
         // Back within one section: only the order changes.
         drag("In bed by 11 pm", CGVector(dx: 0.4, dy: 0.1), on: row("Dinner before 5 pm")); shot("reordered")
@@ -38,7 +40,9 @@ final class IdeasTests: XCTestCase {
 
     func test2HoldAndLetGoChangesNothing() {
         open("goals")
+        let still = row("Log every expense").frame.minY
         row("Log every expense").press(forDuration: 1.2); sleep(2)
+        XCTAssertEqual(row("Log every expense").frame.minY, still, accuracy: 2, "the page must not jump when an idea lifts")
         XCTAssertFalse(app.buttons["Reword"].exists, "holding must not open the menu"); shot("held and let go")
         order(["In bed by 11 pm", "Dinner before 5 pm", "No sugar after lunch", "Log every expense", "10,000 steps", "No food delivery"])
         row("Log every expense").tap()
@@ -83,10 +87,10 @@ final class IdeasTests: XCTestCase {
         drag("Podcasts on history", CGVector(dx: 0.4, dy: 0.9), on: row("Swimming")); shot("hobby moved to Physical")
         order(["Chess puzzles", "Run 5 km", "Swimming", "Podcasts on history"])
         row("Climbing").tap(); app.buttons["Retire"].firstMatch.tap(); sleep(2)
-        app.staticTexts["Retired (1)"].firstMatch.tap(); sleep(1); shot("retired list")
+        app.buttons["Retired (1)"].firstMatch.tap(); sleep(1); shot("retired list")
         drag("Climbing", CGVector(dx: 0.4, dy: 0.4), on: row("Chess puzzles")); shot("retired moved to Intellectual")
         order(["Chess puzzles", "Climbing", "Run 5 km"])
-        XCTAssertTrue(app.staticTexts["Retired (1)"].exists, "it stays retired")
+        XCTAssertTrue(app.buttons["Retired (1)"].exists, "it stays retired")
     }
 
     func test7StillThereAfterRestart() {
@@ -95,5 +99,6 @@ final class IdeasTests: XCTestCase {
         // This month still has its goals, the deleted one too.
         app.launchArguments = []; app.launch(); sleep(6); shot("today")
         XCTAssertEqual(app.state, .runningForeground)
+        app.launchArguments = ["-LTRoute", "/(tabs)/(lookback)/lookback"]; app.launch(); sleep(6); shot("look back")
     }
 }

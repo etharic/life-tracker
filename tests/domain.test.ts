@@ -223,21 +223,48 @@ describe('prompts', () => {
   it('reviews the Misogi Ritual on 25 December, even when one was recorded during the year', () => {
     const dec: MonthRecord = { ...emptyMonth('2026-12'), setup: setup() };
     const months = new Map([['2026-12', dec]]);
-    const year = (reviewed: boolean) =>
+    const year = (reviewedOn: string | null, skipped: string | null = null) =>
       new Map([
         [
           '2026',
           {
             ...emptyYear('2026'),
-            reviewed,
+            // As the first versions left it: marked reviewed when the defining moment was saved.
+            reviewed: true,
+            reviewedOn,
+            skipped,
             defining: { text: 'Ran 10 km', source: 'custom' as const, month: null, date: null },
           },
         ],
       ]);
     const id = promptId('year-close', '2026');
     expect(duePrompts({ ...base, today: '2026-12-24', months }).map((x) => x.id)).not.toContain(id);
-    expect(duePrompts({ ...base, today: '2026-12-25', months, years: year(false) }).map((x) => x.id)).toContain(id);
-    expect(duePrompts({ ...base, today: '2026-12-25', months, years: year(true) }).map((x) => x.id)).not.toContain(id);
+    expect(duePrompts({ ...base, today: '2026-12-25', months, years: year(null) }).map((x) => x.id)).toContain(id);
+    expect(
+      duePrompts({ ...base, today: '2026-12-25', months, years: year('2026-12-25') }).map((x) => x.id),
+    ).not.toContain(id);
+    expect(duePrompts({ ...base, today: '2026-12-29', months, years: year('2026-11-30') }).map((x) => x.id)).toContain(
+      id,
+    );
+    // Cleared from Today, it waits in Plan until the end of January.
+    const cleared = (today: string) =>
+      clearedPrompts({ ...base, today, months, years: year(null, '') }).map((x) => x.id);
+    expect(duePrompts({ ...base, today: '2026-12-29', months, years: year(null, '') }).map((x) => x.id)).not.toContain(
+      id,
+    );
+    expect(cleared('2026-12-29')).toContain(id);
+    expect(cleared('2027-02-01')).not.toContain(id);
+  });
+  it('reviews a year the journal was used in even when no month was set up', () => {
+    const ids = (firstUse: string, today: string) =>
+      duePrompts({ ...base, today, months: new Map(), settings: { ...base.settings, firstUse } }).map((x) => x.id);
+    const id = promptId('year-close', '2026');
+    expect(ids('2026-11-20', '2026-12-24')).not.toContain(id);
+    expect(ids('2026-11-20', '2026-12-29')).toContain(id);
+    expect(ids('2026-11-20', '2027-01-10')).toContain(id);
+    // Also when it was begun in the last days of the year.
+    expect(ids('2026-12-28', '2026-12-29')).toContain(id);
+    expect(ids('2027-01-05', '2027-01-10')).not.toContain(id);
   });
 });
 
