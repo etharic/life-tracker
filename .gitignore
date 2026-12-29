@@ -48,3 +48,5 @@ coverage/
 .env
 build-output/
 build-output-*.log
+tests/ideas-ui/*.xcodeproj
+tests/ideas-ui/derived
