@@ -87,10 +87,10 @@ final class IdeasTests: XCTestCase {
         drag("Podcasts on history", CGVector(dx: 0.4, dy: 0.9), on: row("Swimming")); shot("hobby moved to Physical")
         order(["Chess puzzles", "Run 5 km", "Swimming", "Podcasts on history"])
         row("Climbing").tap(); app.buttons["Retire"].firstMatch.tap(); sleep(2)
-        app.buttons["Retired (1)"].firstMatch.tap(); sleep(1); shot("retired list")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Retired (1)'")).firstMatch.tap(); sleep(1); shot("retired list")
         drag("Climbing", CGVector(dx: 0.4, dy: 0.4), on: row("Chess puzzles")); shot("retired moved to Intellectual")
         order(["Chess puzzles", "Climbing", "Run 5 km"])
-        XCTAssertTrue(app.buttons["Retired (1)"].exists, "it stays retired")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Retired (1)'")).firstMatch.exists, "it stays retired")
     }
 
     func test7StillThereAfterRestart() {
