@@ -277,7 +277,17 @@ describe('the Misogi ribbon on Plan', () => {
   });
 
   it('has nothing to show without a misogi (the ribbon then offers its +)', () => {
-    expect(misogiRibbon({}, '2027-03-01')).toEqual({ year: '2027', current: null, last: null, upcoming: null });
+    expect(misogiRibbon({}, '2027-03-01')).toEqual({
+      year: '2027',
+      current: null,
+      last: null,
+      upcoming: null,
+      toSet: null,
+    });
+    // From 25 December it offers next year's, until one is chosen.
+    expect(misogiRibbon({}, '2026-12-24').toSet).toBeNull();
+    expect(misogiRibbon({}, '2026-12-29').toSet).toBe('2027');
+    expect(misogiRibbon(years, '2026-12-29').toSet).toBeNull();
   });
 });
 

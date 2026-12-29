@@ -12,6 +12,7 @@ import {
   weekOf,
   weekSunday,
 } from './dates';
+import { reviewHeld } from './misogi';
 import type { ISODate, MonthId, MonthRecord, Settings, WeekId, YearRecord } from './types';
 
 export type PromptKind = 'week-close' | 'month-close' | 'year-close' | 'setup' | 'week-start' | 'backup';
@@ -111,7 +112,7 @@ export function isPromptDone(kind: PromptKind, ref: string, input: PromptInput):
     case 'month-close':
       return !!months.get(ref)?.close;
     case 'year-close':
-      return !!years.get(ref)?.reviewed;
+      return reviewHeld(years.get(ref), ref);
     case 'backup':
       return false;
   }
@@ -218,6 +219,9 @@ export function duePrompts(input: PromptInput): Prompt[] {
     const following = String(Number(y) + 1);
     if (rec.nextMisogi || rec.sealedNote) yearsWithSetup.add(following);
   }
+  // So does a year the journal was used in, set-up months or not.
+  const closing = today.slice(5) >= '12-25' ? today.slice(0, 4) : String(Number(today.slice(0, 4)) - 1);
+  if (settings.firstUse && settings.firstUse.slice(0, 4) <= closing) yearsWithSetup.add(closing);
   const lastYear = [...yearsWithSetup]
     .filter((y) => `${y}-12-25` <= today)
     .sort()

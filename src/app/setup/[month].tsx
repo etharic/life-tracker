@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { bankList, stillOffered } from '@/domain/bank';
 import { addMonths, monthName } from '@/domain/dates';
 import { activateQuestion } from '@/domain/misogi';
 import { NAMES } from '@/domain/names';
@@ -11,6 +12,7 @@ import {
   GOAL_CATEGORIES,
   HOBBY_CATEGORIES,
   kindOf,
+  type Bank,
   type Category,
   type Choice,
   type GoalCategory,
@@ -70,6 +72,7 @@ function initialDraft(
   setup: MonthSetup | null,
   prev: MonthSetup | null,
   keep: { lineup: boolean; priority: boolean; skill: boolean },
+  bank: Bank,
 ): Draft {
   if (setup) return { ...setup };
   const base: Draft = {
@@ -98,6 +101,11 @@ function initialDraft(
     base.hobbies[prev.skill] = prev.hobbies[prev.skill];
     base.skill = prev.skill;
   }
+  // An idea deleted or moved to another section since then is not carried over: that section asks again.
+  for (const c of GOAL_CATEGORIES) if (!stillOffered(bank, 'goals', c, base.goals[c])) delete base.goals[c];
+  for (const c of HOBBY_CATEGORIES) if (!stillOffered(bank, 'hobbies', c, base.hobbies[c])) delete base.hobbies[c];
+  if (base.priority && !base.goals[base.priority]) base.priority = null;
+  if (base.skill && !base.hobbies[base.skill]) base.skill = null;
   return base;
 }
 
@@ -125,9 +133,14 @@ function ChoiceList({
   const bank = useJournal((s) => s.bank);
   const months = useMonthsMap();
   const counts = useMemo(() => usageCounts(months), [months]);
-  const entries = (bank[kind] as Record<string, { id: string; text: string; retired: boolean }[]>)[category].filter(
+  const offered: { id: string; text: string }[] = bankList(bank, kind, category).filter(
     (e) => !e.retired || e.id === value?.bankId,
   );
+  // This month's choice stays on its list even if the idea was deleted or moved since.
+  const entries =
+    value && !offered.some((e) => e.id === value.bankId)
+      ? [{ id: value.bankId, text: value.text }, ...offered]
+      : offered;
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
 
@@ -262,11 +275,16 @@ export default function SetupFlow() {
   const rec = months.get(month);
   const prevRec = months.get(addMonths(month, -1));
   const [draft, setDraft] = useState<Draft>(() =>
-    initialDraft(rec?.setup ?? null, prevRec?.setup ?? null, {
-      lineup: prevRec?.close ? prevRec.close.keepLineup : true,
-      priority: prevRec?.close ? prevRec.close.keepPriority : false,
-      skill: prevRec?.close ? prevRec.close.keepSkill : true,
-    }),
+    initialDraft(
+      rec?.setup ?? null,
+      prevRec?.setup ?? null,
+      {
+        lineup: prevRec?.close ? prevRec.close.keepLineup : true,
+        priority: prevRec?.close ? prevRec.close.keepPriority : false,
+        skill: prevRec?.close ? prevRec.close.keepSkill : true,
+      },
+      useJournal.getState().bank,
+    ),
   );
   const challenges = useJournal((st) => st.challenges);
   const existingLink = useJournal((st) => st.months[month]?.kevinLink ?? null);

@@ -44,6 +44,8 @@ jest.mock('expo-file-system', () => ({
 let mockUuid = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `${(mockUuid++).toString(16).padStart(8, '0')}-0000` }));
 
+import { stillOffered } from '../src/domain/bank';
+import { isSamePlace, landingTop, slotAt, type Block, type Lifted } from '../src/features/plan/idea-slots';
 import { dayPath } from '../src/format/paths';
 import { flushWrites, retryFailedSaves, useJournal } from '../src/state/journal';
 
@@ -99,5 +101,73 @@ describe('new ideas', () => {
     const back = useJournal.getState().addBankEntry('goals', 'wise', 'Read 20 pages');
     expect(back.id).toBe(a.id);
     expect(useJournal.getState().bank.goals.wise.find((e) => e.id === a.id)?.retired).toBe(false);
+  });
+});
+
+describe('moving and deleting ideas', () => {
+  const ids = (c: 'health' | 'wealth') => useJournal.getState().bank.goals[c].map((e) => e.id);
+
+  it('moves an idea to the chosen place of another section, unchanged, and saves it', async () => {
+    const s = useJournal.getState();
+    const a = s.addBankEntry('goals', 'health', 'Save 10 euros');
+    const b = s.addBankEntry('goals', 'wealth', 'Read the markets');
+    const before = ids('wealth').length;
+    s.moveBankEntry('goals', a.id, 'wealth', b.id);
+    expect(ids('health')).not.toContain(a.id);
+    expect(ids('wealth')).toHaveLength(before + 1);
+    expect(ids('wealth').indexOf(a.id)).toBe(ids('wealth').indexOf(b.id) - 1);
+    expect(useJournal.getState().bank.goals.wealth.find((e) => e.id === a.id)).toEqual(a);
+    await flushWrites();
+    const saved = JSON.parse(mockDisk.get('bank.json')!.text);
+    expect(saved.goals.wealth.map((e: { id: string }) => e.id)).toEqual(ids('wealth'));
+    s.moveBankEntry('goals', a.id, 'wealth', null);
+    expect(ids('wealth').at(-1)).toBe(a.id);
+    // Dropped on itself, or an idea that is gone: nothing changes.
+    const same = ids('wealth');
+    s.moveBankEntry('goals', a.id, 'wealth', a.id);
+    s.moveBankEntry('goals', 'gone', 'wealth', null);
+    expect(ids('wealth')).toEqual(same);
+  });
+
+  it('deletes only that idea, and a carried-over choice of it is not offered again', () => {
+    const s = useJournal.getState();
+    const a = s.addBankEntry('goals', 'health', 'Cold shower');
+    const others = ids('health').filter((id) => id !== a.id);
+    const choice = { text: a.text, bankId: a.id };
+    expect(stillOffered(useJournal.getState().bank, 'goals', 'health', choice)).toBe(true);
+    s.removeBankEntry('goals', a.id);
+    expect(ids('health')).toEqual(others);
+    expect(stillOffered(useJournal.getState().bank, 'goals', 'health', choice)).toBe(false);
+  });
+});
+
+describe('where a dragged idea lands', () => {
+  const row = (id: string, top: number) => ({ id, top, bottom: top + 50 });
+  const blocks: Block[] = [
+    { category: 'health', top: 100, bottom: 200, rows: [row('a', 100), row('b', 150)] },
+    { category: 'wealth', top: 250, bottom: 300, rows: [] },
+    { category: 'wise', top: 350, bottom: 450, rows: [row('c', 350)] },
+  ];
+  const a: Lifted = { id: 'a', retired: false, from: 'health', top: 100, height: 50 };
+
+  it('finds the section and the place in it, also between and beyond sections', () => {
+    expect(slotAt(blocks, 0)).toEqual({ category: 'health', before: 'a' });
+    expect(slotAt(blocks, 190)).toEqual({ category: 'health', before: null });
+    expect(slotAt(blocks, 240)).toEqual({ category: 'wealth', before: null });
+    expect(slotAt(blocks, 360)).toEqual({ category: 'wise', before: 'c' });
+    expect(slotAt(blocks, 999)).toEqual({ category: 'wise', before: null });
+    expect(slotAt([], 10)).toBeNull();
+  });
+
+  it('knows its own place, and where the row settles', () => {
+    expect(isSamePlace(blocks, a, { category: 'health', before: 'a' })).toBe(true);
+    expect(isSamePlace(blocks, a, { category: 'health', before: 'b' })).toBe(true);
+    expect(isSamePlace(blocks, a, { category: 'health', before: null })).toBe(false);
+    expect(isSamePlace(blocks, { ...a, retired: true }, { category: 'health', before: null })).toBe(true);
+    expect(isSamePlace(blocks, a, { category: 'wealth', before: null })).toBe(false);
+    expect(landingTop(blocks, a, { category: 'wealth', before: null })).toBe(200);
+    expect(landingTop(blocks, { ...a, id: 'c', from: 'wise', top: 350 }, { category: 'health', before: 'b' })).toBe(
+      150,
+    );
   });
 });

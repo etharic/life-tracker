@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { create } from 'zustand';
 
 import { newAchievements } from '../domain/achievements';
+import { deleteEntry, moveEntry } from '../domain/bank';
 import type { ListAnswer } from '../domain/misogi';
 import { logicalDate, monthOf, monthOfWeek, weekDates } from '../domain/dates';
 import {
@@ -114,6 +115,10 @@ export interface JournalState extends JournalData {
 
   togglePriority(week: WeekId, text: string, onDate: ISODate): void;
   addBankEntry(kind: BankKind, category: Category, text: string): BankEntry;
+  /** Moves an idea into a section, above the idea `before` (null: at the end). */
+  moveBankEntry(kind: BankKind, id: string, to: Category, before: string | null): void;
+  /** Deletes an idea; the months and achievements that used it keep it. */
+  removeBankEntry(kind: BankKind, id: string): void;
   skipPrompt(home: { month?: MonthId; year?: string }, id: string, note: string): void;
   checkAchievements(): Achievement[];
 
@@ -333,6 +338,14 @@ export const useJournal = create<JournalState>()((set, get) => ({
     };
     get().updateBank((b) => void (b[kind] as Record<string, BankEntry[]>)[category].push(entry));
     return entry;
+  },
+
+  moveBankEntry(kind, id, to, before) {
+    get().updateBank((b) => moveEntry(b, kind, id, to, before));
+  },
+
+  removeBankEntry(kind, id) {
+    get().updateBank((b) => deleteEntry(b, kind, id));
   },
 
   skipPrompt(home, id, note) {

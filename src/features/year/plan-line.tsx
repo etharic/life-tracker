@@ -34,7 +34,7 @@ const prev = (y: string) => String(Number(y) - 1);
 export function MisogiRibbon() {
   const today = useToday();
   const years = useJournal((s) => s.years);
-  const { year: Y, current: cur, last, upcoming } = misogiRibbon(years, today);
+  const { year: Y, current: cur, last, upcoming, toSet } = misogiRibbon(years, today);
   const edit = (forYear: string) => router.push(`/misogi/${prev(forYear)}`);
   const status = !cur
     ? ''
@@ -87,7 +87,7 @@ export function MisogiRibbon() {
           onPress={open}
           onLongPress={toggleDone}
           delayLongPress={400}
-          containerStyle={last || upcoming ? undefined : styles.grow}
+          containerStyle={last || upcoming || toSet ? undefined : styles.grow}
           accessibilityLabel={`${misogiOf(Y)}: ${cur.text}. ${status}`}
           accessibilityHint={
             done
@@ -96,7 +96,7 @@ export function MisogiRibbon() {
           }
           accessibilityActions={[{ name: 'longpress', label: done ? 'Mark not done' : 'Mark done' }]}
           onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && toggleDone()}
-          style={[styles.line, !last && !upcoming && styles.grow]}
+          style={[styles.line, !last && !upcoming && !toSet && styles.grow]}
         >
           <View style={styles.flex}>
             <T variant="journalTitle">{cur.text}</T>
@@ -149,6 +149,17 @@ export function MisogiRibbon() {
             </View>
             <Icon name="chevron.right" size={13} color={colors.ink3} weight="semibold" />
           </Press>
+        </>
+      ) : null}
+      {toSet ? (
+        <>
+          <Divider inset={space.s} />
+          <View style={styles.line}>
+            <T variant="body" tone="ink2" style={styles.flex}>
+              {`No misogi for ${toSet} yet: one hard thing to do next year.`}
+            </T>
+            <AddButton onPress={() => edit(toSet)} label={`Set the misogi for ${toSet}`} />
+          </View>
         </>
       ) : null}
     </Ribbon>

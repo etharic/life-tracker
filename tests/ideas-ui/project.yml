@@ -1,0 +1,18 @@
+# Moves and deletes ideas with a finger, from outside the app: nothing here is part of the app.
+name: IdeasUITests
+options:
+  deploymentTarget: { iOS: "17.0" }
+targets:
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.etharic.ideas.uitests
+        SWIFT_VERSION: 5.10
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  UITests:
+    build: { targets: { UITests: [test] } }
+    test: { targets: [UITests] }

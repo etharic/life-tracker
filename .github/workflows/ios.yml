@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       kind:
-        description: ios (unsigned IPA for SideStore) or screens (simulator screenshots)
+        description: ios (unsigned IPA for SideStore), screens (simulator screenshots) or ideas (moving and deleting ideas by finger)
         required: true
         default: ios
 
@@ -27,11 +27,11 @@ jobs:
       # Continues after Codemagic's build numbers (100 + n), so SideStore always sees a newer build.
       - name: Build number
         run: echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 20))" >> "$GITHUB_ENV"
-      - name: Newest Xcode
+      # The version the published apps were built with; a newer one could change how system controls look.
+      - name: Xcode 26.6
         run: |
-          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
-          sudo xcode-select -s "$X"
-          xcodebuild -version
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26.6*.app | sort -V | tail -1)"
+          xcodebuild -version | tee /dev/stderr | grep -q 'Xcode 26.6'
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - name: Install
@@ -67,11 +67,15 @@ jobs:
           (cd out && zip -qry LifeTracker.ipa Payload && rm -rf Payload)
 
       - name: Build for the simulator
-        if: inputs.kind == 'screens'
+        if: inputs.kind != 'ios'
         run: bash scripts/xcodebuild.sh simulator
       - name: Screenshots
         if: inputs.kind == 'screens'
         run: bash scripts/screenshots.sh "$CM_BUILD_DIR/derived/Build/Products/Release-iphonesimulator" "$CM_BUILD_DIR/screens"
+
+      - name: Ideas by finger
+        if: inputs.kind == 'ideas'
+        run: bash tests/ideas-ui/run.sh "$CM_BUILD_DIR/derived/Build/Products/Release-iphonesimulator" "$CM_BUILD_DIR/ideas"
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -82,5 +86,6 @@ jobs:
             screens/*.png
             screens/*.log
             screens/*.pdf
+            ideas
             xcodebuild.log
           if-no-files-found: ignore
