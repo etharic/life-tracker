@@ -31,7 +31,7 @@ export default function TabStack({ segment }: { segment: string }) {
         headerTintColor: p.accent,
         // Every page title rounded, like the tab pages' own titles (SF Pro Rounded).
         headerTitleStyle: { color: p.ink, fontFamily: ROUNDED, fontWeight: '700' },
-        headerLargeTitleStyle: { color: p.ink, fontFamily: ROUNDED, fontWeight: '700' },
+        headerLargeTitleStyle: { color: p.ink, fontFamily: ROUNDED, fontWeight: '700', fontSize: 30 },
         headerBackButtonDisplayMode: 'minimal',
       }}
     >

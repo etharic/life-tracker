@@ -22,7 +22,7 @@ import { Icon } from '@/ui/icon';
 import { CELEBRATE, RM } from '@/ui/motion';
 import { RollingText } from '@/ui/rolling-text';
 import { T } from '@/ui/text';
-import { colors, space, usePalette } from '@/ui/theme';
+import { BIG, colors, space, usePalette } from '@/ui/theme';
 
 /** When the new number rolls in and today's circle fills, after the flame has landed. */
 const BEAT = 650;
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl, paddingHorizontal: space.xl },
   flameWrap: { width: 220, height: 170, alignItems: 'center', justifyContent: 'center' },
   count: { alignItems: 'center', gap: space.xs },
-  number: { fontSize: 88, lineHeight: 96, color: colors.flame, fontVariant: ['tabular-nums'] },
+  number: { ...BIG, color: colors.flame, fontVariant: ['tabular-nums'] },
   week: { flexDirection: 'row', gap: space.s },
   dayCol: { alignItems: 'center', gap: space.xs },
   dot: {

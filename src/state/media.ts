@@ -6,6 +6,7 @@ import { mediaFile } from '../format/paths';
 import { hasThumb, PREFIX, stemOf, thumbFile } from '../photos/names';
 import { makeThumbnail, mediaAdded, mediaRemoved } from '../photos/service';
 import { journalStore, useJournal } from './journal';
+import { offerUndo } from './undo';
 
 /**
  * What a photo or recording belongs to: a day (its date, 2026-11-19) or a year's defining moment
@@ -76,9 +77,7 @@ export function mediaName(owner: MediaOwner, when: string, ext: string, label?: 
 /** Adds an attachment in its place in time: a day's attachments are kept oldest first. */
 async function attach(owner: MediaOwner, ref: MediaRef): Promise<MediaRef> {
   await makeThumbnail(owner, ref);
-  setMedia(owner, (list) =>
-    [...list, ref].sort((a, b) => (mediaTime(a) < mediaTime(b) ? -1 : mediaTime(a) > mediaTime(b) ? 1 : 0)),
-  );
+  setMedia(owner, (list) => [...list, ref].sort(byTime));
   mediaAdded(owner, ref);
   return ref;
 }
@@ -196,11 +195,92 @@ export async function addDocument(
   });
 }
 
+const byTime = (a: MediaRef, b: MediaRef) => (mediaTime(a) < mediaTime(b) ? -1 : mediaTime(a) > mediaTime(b) ? 1 : 0);
+const WORD: Record<MediaRef['kind'], string> = {
+  photo: 'Photo',
+  video: 'Video',
+  audio: 'Recording',
+  document: 'Document',
+};
+
+/** Taken off its day at once; its files only go when it can no longer be taken back. */
 export async function removeMedia(owner: MediaOwner, ref: MediaRef): Promise<void> {
   setMedia(owner, (m) => m.filter((x) => x.path !== ref.path));
-  mediaRemoved(owner, ref.path);
-  await journalStore().remove(mediaFile(owner, ref.path));
-  if (hasThumb(ref)) await journalStore().remove(thumbFile(owner, ref));
+  const files = [mediaFile(owner, ref.path), ...(hasThumb(ref) ? [thumbFile(owner, ref)] : [])];
+  await noteGoing(owner, ref.path, files);
+  offerUndo(
+    `${WORD[ref.kind]} removed`,
+    () => {
+      setMedia(owner, (m) => (m.some((x) => x.path === ref.path) ? m : [...m, ref].sort(byTime)));
+      void forgetGoing(files);
+    },
+    () => {
+      mediaRemoved(owner, ref.path);
+      void letGo(files);
+    },
+  );
+}
+
+/**
+ * Files on their way out, noted on the phone: with the app gone before the few seconds are over,
+ * the next start finishes the removal.
+ */
+const GOING = '.removed.json';
+type Going = Record<string, { owner: MediaOwner; path: string }>;
+let going: Going = {};
+let noting: Promise<void> = Promise.resolve();
+const saveGoing = () =>
+  (noting = noting.then(() => journalStore().writeText(GOING, JSON.stringify(going))).catch(() => undefined));
+
+function noteGoing(owner: MediaOwner, path: string, files: string[]): Promise<void> {
+  going = { ...going, ...Object.fromEntries(files.map((f) => [f, { owner, path }])) };
+  return saveGoing();
+}
+function forgetGoing(files: string[]): Promise<void> {
+  going = Object.fromEntries(Object.entries(going).filter(([f]) => !files.includes(f)));
+  return saveGoing();
+}
+async function letGo(files: string[]): Promise<void> {
+  for (const f of files) await journalStore().remove(f);
+  await forgetGoing(files);
+}
+
+/** At the start: what was removed just before the app was closed. A file its day still names stays. */
+export async function finishRemovals(): Promise<void> {
+  let left: Going = {};
+  try {
+    left = JSON.parse((await journalStore().readText(GOING)) ?? '{}') as Going;
+  } catch {
+    return;
+  }
+  for (const [file, { owner, path }] of Object.entries(left)) {
+    if (!isYearOwner(owner)) await useJournal.getState().need(owner);
+    const named = mediaOf(owner).some((m) => m.path === path) || sealedPath(owner) === path;
+    if (!named) {
+      mediaRemoved(owner, path);
+      await journalStore().remove(file);
+    }
+  }
+  if (Object.keys(left).length) await saveGoing();
+}
+const sealedPath = (owner: MediaOwner) => useJournal.getState().years[owner]?.sealedNote?.path;
+
+/** The same for the sealed voice note of a year. */
+export async function removeSealedNote(year: string): Promise<void> {
+  const note = useJournal.getState().years[year]?.sealedNote;
+  if (!note) return;
+  useJournal.getState().updateYear(year, (y) => void (y.sealedNote = null));
+  const files = [mediaFile(year, note.path)];
+  await noteGoing(year, note.path, files);
+  offerUndo(
+    'Sealed note removed',
+    () => {
+      useJournal.getState().updateYear(year, (y) => void (y.sealedNote ??= note));
+      void forgetGoing(files);
+    },
+    // A new one recorded meanwhile has the same file name: that one stays.
+    () => (sealedPath(year) === note.path ? void forgetGoing(files) : void letGo(files)),
+  );
 }
 
 export function mediaUri(owner: MediaOwner, ref: Pick<MediaRef, 'path'>): string {

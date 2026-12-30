@@ -160,25 +160,32 @@ type Variant =
   | 'journalTitle'
   | 'journalBody';
 
-/** iOS text styles, system font (SF Pro). */
+/**
+ * System font (SF Pro), in five sizes: 30 page titles, 20 day titles and headings, 17 writing and
+ * main text, 15 supporting text, 13 notes and labels. All follow the iPhone's text size.
+ */
 export const type: Record<Variant, TextStyle> = {
-  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: 0.37 },
-  title: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: 0.36 },
+  largeTitle: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: 0.2 },
+  title: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: 0.2 },
   title3: { fontSize: 20, lineHeight: 25, fontWeight: '600', letterSpacing: 0.38 },
   headline: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.41 },
   body: { fontSize: 17, lineHeight: 22, fontWeight: '400', letterSpacing: -0.41 },
-  callout: { fontSize: 16, lineHeight: 21, fontWeight: '400', letterSpacing: -0.32 },
+  callout: { fontSize: 17, lineHeight: 22, fontWeight: '400', letterSpacing: -0.41 },
   subhead: { fontSize: 15, lineHeight: 20, fontWeight: '400', letterSpacing: -0.24 },
   footnote: { fontSize: 13, lineHeight: 18, fontWeight: '400', letterSpacing: -0.08 },
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' },
+  caption: { fontSize: 13, lineHeight: 17, fontWeight: '400', letterSpacing: -0.08 },
   /** A small group label inside a list, in sentence case like the rest of the interface. */
   overline: { fontSize: 13, lineHeight: 18, fontWeight: '600', letterSpacing: -0.08 },
   number: { fontSize: 17, lineHeight: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },
   display: { fontFamily: ROUNDED, fontSize: 30, lineHeight: 36, fontWeight: '600', letterSpacing: -0.2 },
   /** The title of a pushed screen or a flow: large-title size, rounded like the tabs. */
-  pageTitle: { fontFamily: ROUNDED, fontSize: 34, lineHeight: 41, fontWeight: '700' },
-  journalTitle: { fontFamily: SERIF, fontSize: 21, lineHeight: 27, fontWeight: '600' },
-  journalBody: { fontFamily: SERIF, fontSize: 18, lineHeight: 27, fontWeight: '400' },
+  pageTitle: { fontFamily: ROUNDED, fontSize: 30, lineHeight: 36, fontWeight: '700' },
+  journalTitle: { fontFamily: SERIF, fontSize: 20, lineHeight: 26, fontWeight: '600' },
+  journalBody: { fontFamily: SERIF, fontSize: 17, lineHeight: 26, fontWeight: '400' },
 };
+
+/** The only sizes outside the text styles: numbers that are the point of their page. */
+export const BIG = { fontSize: 64, lineHeight: 72 } as const;
+export const MIDDLE = { fontSize: 40, lineHeight: 46 } as const;
 
 export type TypeVariant = Variant;

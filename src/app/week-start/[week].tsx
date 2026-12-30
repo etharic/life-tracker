@@ -1,20 +1,26 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { addWeeks, formatLong, monthName, monthOfWeek, weekDates, weekIndexInMonth, weekMonday } from '@/domain/dates';
 import type { Priority } from '@/domain/types';
 import { useMonth, useWeek } from '@/features/hooks';
 import { dropDraft, useKept } from '@/state/drafts';
 import { newId, useJournal } from '@/state/journal';
+import { offerUndo } from '@/state/undo';
 import { Button, Field, TextAction } from '@/ui/controls';
+import { Fold } from '@/ui/fold';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { Divider, Screen, ScreenHeader } from '@/ui/layout';
+import { MissingPart, useMissing } from '@/ui/missing';
 import { ModalHeader } from '@/ui/modal';
+import { enterPop, enterRow, exitSoft, layoutMove } from '@/ui/motion';
 import { Press } from '@/ui/press';
+import { removeAction, SwipeRow } from '@/ui/swipe-row';
 import { T } from '@/ui/text';
-import { colors, radius, space, TARGET, type } from '@/ui/theme';
+import { colors, space, TARGET, type } from '@/ui/theme';
 import { Room } from '@/ui/backdrop';
 import { whole } from '@/features/whole';
 
@@ -67,10 +73,30 @@ function StartWeek() {
   const [draftStar, setDraftStar] = useKept(form, 'draftStar', false);
   const [editingOutlook, setEditingOutlook] = useState(false);
   const [outlook, setOutlook] = useKept(form, 'outlook', month.setup?.outlook ?? '');
+  const missing = useMissing(
+    leftover.some((p) => !decisions[p.id]) ? 'Keep or drop what is left from last week first' : null,
+  );
 
   if (!valid) return null;
 
-  const undecided = leftover.some((p) => !decisions[p.id]);
+  const takeOff = (p: Priority) => {
+    haptic.commit();
+    const at = list.findIndex((x) => x.id === p.id);
+    setList((l) => l.filter((x) => x.id !== p.id));
+    offerUndo(`“${p.text}” removed`, () =>
+      setOwn((o) =>
+        o.items.some((x) => x.id === p.id) ? o : { ...o, items: [...o.items.slice(0, at), p, ...o.items.slice(at)] },
+      ),
+    );
+  };
+  const decide = (p: Priority, d: 'keep' | 'drop') => {
+    const was = decisions[p.id];
+    haptic.commit();
+    setDecisions((x) => ({ ...x, [p.id]: d }));
+    offerUndo(`“${p.text}” ${d === 'keep' ? 'kept' : 'dropped'}`, () =>
+      setDecisions(({ [p.id]: _, ...rest }) => (was ? { ...rest, [p.id]: was } : rest)),
+    );
+  };
   const kept = leftover.filter((p) => decisions[p.id] === 'keep');
   const make = (text: string, star: boolean, id = newId('p')): Priority => ({
     id,
@@ -109,18 +135,7 @@ function StartWeek() {
   return (
     <Room style={styles.fill}>
       <ModalHeader title="" onClose={() => router.back()} />
-      <Screen
-        footer={
-          <View style={styles.gapS}>
-            {undecided ? (
-              <T variant="footnote" tone="ink2" center>
-                Keep or drop what is left over from last week first.
-              </T>
-            ) : null}
-            <Button title="Start the week" onPress={start} disabled={undecided} />
-          </View>
-        }
-      >
+      <Screen footer={<Button title="Start the week" onPress={start} missing={missing} />}>
         <ScreenHeader overline={formatLong(weekMonday(w))} title={`Start week ${weekIndexInMonth(w)}`} />
 
         {month.setup ? (
@@ -131,18 +146,17 @@ function StartWeek() {
               </T>
               <TextAction title={editingOutlook ? 'Done' : 'Edit'} onPress={() => setEditingOutlook((e) => !e)} />
             </View>
-            {editingOutlook ? (
+            <Fold open={!editingOutlook}>
+              <T variant="body" tone={outlook ? 'ink' : 'ink2'}>
+                {outlook || 'No outlook written yet.'}
+              </T>
+              <T variant="footnote" tone="ink2">
+                Update it if the month has changed.
+              </T>
+            </Fold>
+            <Fold open={editingOutlook}>
               <Field value={outlook} onChangeText={setOutlook} multiline autoFocus minHeight={110} />
-            ) : (
-              <>
-                <T variant="body" tone={outlook ? 'ink' : 'ink2'}>
-                  {outlook || 'No outlook written yet.'}
-                </T>
-                <T variant="footnote" tone="ink2">
-                  Update it if the month has changed.
-                </T>
-              </>
-            )}
+            </Fold>
           </View>
         ) : null}
 
@@ -153,50 +167,58 @@ function StartWeek() {
               <T variant="subhead" weight="600" tone="ink2" accessibilityRole="header">
                 {`Left over from last week: ${leftover.length}`}
               </T>
-              <View style={styles.bare}>
+              <T variant="footnote" tone="ink2">
+                Swipe right to keep one, left to drop it.
+              </T>
+              <MissingPart of={missing} style={styles.bare}>
                 {leftover.map((p, i) => {
                   const d = decisions[p.id];
                   return (
-                    <View key={p.text}>
+                    <View key={p.id}>
                       {i > 0 ? <Divider /> : null}
-                      <View style={styles.row}>
-                        {p.plain ? null : <Icon name="star.fill" size={13} color={colors.accent} />}
-                        <T variant="body" style={styles.flex} tone={d === 'drop' ? 'ink3' : 'ink'}>
-                          {p.text}
-                        </T>
-                        <Press
-                          onPress={() => {
-                            haptic.select();
-                            setDecisions((x) => ({ ...x, [p.id]: 'drop' }));
-                          }}
-                          style={[styles.choice, d === 'drop' && styles.choiceDrop]}
-                          accessibilityRole="radio"
-                          accessibilityState={{ selected: d === 'drop' }}
-                          accessibilityLabel={`Drop ${p.text}`}
+                      <SwipeRow
+                        right={{ label: 'Keep', icon: 'checkmark', color: colors.goodStrong }}
+                        left={{ label: 'Drop', icon: 'xmark', color: colors.badStrong }}
+                        onSwipe={(way) => decide(p, way === 'right' ? 'keep' : 'drop')}
+                      >
+                        <View
+                          style={styles.row}
+                          accessible
+                          accessibilityLabel={`${p.text}${p.plain ? '' : ', priority'}, ${d === 'keep' ? 'kept' : d === 'drop' ? 'dropped' : 'not decided'}`}
+                          accessibilityHint="Swipe up or down for Keep and Drop"
+                          accessibilityActions={[
+                            { name: 'keep', label: 'Keep' },
+                            { name: 'drop', label: 'Drop' },
+                          ]}
+                          onAccessibilityAction={(e) => decide(p, e.nativeEvent.actionName as 'keep' | 'drop')}
                         >
-                          <T variant="subhead" weight="600" tone={d === 'drop' ? 'ink' : 'ink2'} chrome>
-                            Drop
+                          {p.plain ? null : <Icon name="star.fill" size={13} color={colors.accent} />}
+                          <T
+                            variant="body"
+                            style={[styles.flex, d === 'drop' && styles.dropped]}
+                            tone={d === 'drop' ? 'ink3' : 'ink'}
+                          >
+                            {p.text}
                           </T>
-                        </Press>
-                        <Press
-                          onPress={() => {
-                            haptic.select();
-                            setDecisions((x) => ({ ...x, [p.id]: 'keep' }));
-                          }}
-                          style={[styles.choice, d === 'keep' && styles.choiceKeep]}
-                          accessibilityRole="radio"
-                          accessibilityState={{ selected: d === 'keep' }}
-                          accessibilityLabel={`Keep ${p.text}`}
-                        >
-                          <T variant="subhead" weight="600" tone={d === 'keep' ? 'onAccent' : 'accent'} chrome>
-                            Keep
-                          </T>
-                        </Press>
-                      </View>
+                          {d ? (
+                            <Animated.View key={d} entering={enterPop} style={styles.verdict}>
+                              <Icon
+                                name={d === 'keep' ? 'checkmark' : 'xmark'}
+                                size={13}
+                                weight="bold"
+                                color={d === 'keep' ? colors.good : colors.ink3}
+                              />
+                              <T variant="footnote" weight="600" tone="ink2" chrome>
+                                {d === 'keep' ? 'Kept' : 'Dropped'}
+                              </T>
+                            </Animated.View>
+                          ) : null}
+                        </View>
+                      </SwipeRow>
                     </View>
                   );
                 })}
-              </View>
+              </MissingPart>
             </View>
           </>
         ) : null}
@@ -228,24 +250,31 @@ function StartWeek() {
                 <Divider />
               </View>
             ))}
-            {list.map((p) => (
-              <View key={p.text}>
-                <View style={styles.row}>
-                  <StarToggle on={!p.plain} onToggle={() => toggleStar(p.text)} label={p.text} />
-                  <T variant="body" style={styles.flex}>
-                    {p.text}
-                  </T>
-                  <Press
-                    onPress={() => setList((l) => l.filter((x) => x.text !== p.text))}
-                    hitSlop={12}
-                    accessibilityLabel={`Remove ${p.text}`}
-                  >
-                    <Icon name="xmark.circle.fill" size={18} color={colors.ink3} />
-                  </Press>
-                </View>
-                <Divider />
-              </View>
-            ))}
+            <LayoutAnimationConfig skipEntering>
+              {list.map((p) => (
+                <Animated.View key={p.id} entering={enterRow} exiting={exitSoft} layout={layoutMove}>
+                  <SwipeRow left={removeAction('Remove')} onSwipe={() => takeOff(p)}>
+                    <View
+                      style={styles.row}
+                      accessibilityActions={[{ name: 'remove', label: 'Remove' }]}
+                      onAccessibilityAction={() => takeOff(p)}
+                    >
+                      <StarToggle on={!p.plain} onToggle={() => toggleStar(p.text)} label={p.text} />
+                      <View
+                        style={styles.flex}
+                        accessible
+                        accessibilityLabel={p.text}
+                        accessibilityActions={[{ name: 'remove', label: 'Remove' }]}
+                        onAccessibilityAction={() => takeOff(p)}
+                      >
+                        <T variant="body">{p.text}</T>
+                      </View>
+                    </View>
+                  </SwipeRow>
+                  <Divider />
+                </Animated.View>
+              ))}
+            </LayoutAnimationConfig>
             <View style={styles.row}>
               <StarToggle on={draftStar} onToggle={() => setDraftStar((v) => !v)} label="New commitment" />
               <TextInput
@@ -271,7 +300,8 @@ function StartWeek() {
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  gapS: { gap: space.s },
+  dropped: { textDecorationLine: 'line-through' },
+  verdict: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   part: { gap: space.s },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   // Rows reach out to the gutter so their text lines up with the labels above.
@@ -285,15 +315,6 @@ const styles = StyleSheet.create({
     minHeight: TARGET + 8,
   },
   starSpace: { width: 17 },
-  choice: {
-    minHeight: 34,
-    paddingHorizontal: space.m,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  choiceDrop: { backgroundColor: colors.fill },
-  choiceKeep: { backgroundColor: colors.accentStrong },
   addInput: { ...type.body, flex: 1, color: colors.ink, minHeight: TARGET },
 });
 

@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   boxEmpty: { borderStyle: 'dashed', borderColor: colors.boxBorder, backgroundColor: 'transparent' },
   boxDim: { opacity: 0.3 },
   boxSelected: { borderWidth: 2.5, borderColor: colors.ink },
-  boxCorner: { position: 'absolute', top: 3, left: 5, fontSize: 11, lineHeight: 13 },
+  boxCorner: { position: 'absolute', top: 3, left: 5, lineHeight: 15 },
   scale: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 6, columnGap: space.m },
   scaleItem: { flexDirection: 'row', alignItems: 'center', gap: space.s, width: '47%' },
   scaleName: { flexShrink: 1 },

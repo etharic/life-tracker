@@ -440,6 +440,6 @@ const styles = StyleSheet.create({
   statSwatch: { width: 22, height: 22, borderRadius: 5 },
   yearRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   // iOS's smallest text style (caption 2, 11 pt); every fifth day only, so it has room.
-  yearLabel: { fontSize: 11, lineHeight: 13, textAlign: 'right', paddingRight: 3 },
+  yearLabel: { textAlign: 'right', paddingRight: 3 },
   scale: { gap: space.s, marginTop: space.s },
 });

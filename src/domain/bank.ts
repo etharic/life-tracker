@@ -53,3 +53,10 @@ export function bankNames(bank: Bank): Map<string, string> {
 export function stillOffered(bank: Bank, kind: BankKind, category: Category, choice: Choice | undefined): boolean {
   return !!choice && bankList(bank, kind, category).some((e) => e.id === choice.bankId);
 }
+
+/** Takes a deletion back: the idea returns to its section and place, exactly as it was. */
+export function undeleteEntry(bank: Bank, kind: BankKind, category: Category, at: number, entry: BankEntry): void {
+  bank.deleted = bank.deleted.filter((e) => e.id !== entry.id);
+  const list = bankList(bank, kind, category);
+  if (!list.some((e) => e.id === entry.id)) list.splice(Math.min(at, list.length), 0, { ...entry });
+}

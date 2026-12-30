@@ -18,12 +18,13 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { feeling, FEELINGS } from '../domain/feelings';
 import { TextAction } from './controls';
+import { landing } from './gesture-math';
 import { haptic } from './haptics';
 import { Icon } from './icon';
 import { Press } from './press';
 import { appleSpring, RM } from './motion';
 import { T } from './text';
-import { colors, space, usePalette } from './theme';
+import { BIG, colors, MIDDLE, space, usePalette } from './theme';
 
 const ORB = 132;
 const COMPACT_ORB = 96;
@@ -33,6 +34,8 @@ const HUES = FEELINGS.map((f) => f.color);
 const SNAP = appleSpring(0.3);
 /** The orb's contents trade places softly: no bounce, a little slower than the orb itself. */
 const SWAP = appleSpring(0.36);
+/** How many steps a flick can add. */
+const CARRY = 2;
 /** A ring of the feeling's colour leaving the orb, as a ripple leaves where a stone fell. */
 const RIPPLE_MS = 760;
 const RIPPLE_EASE = Easing.bezier(0.23, 1, 0.32, 1);
@@ -122,10 +125,15 @@ export function FeelingDial({
       pos.set(v);
       if (Math.round(v) !== before) scheduleOnRN(step, Math.round(v));
     },
-    onDeactivate: () => {
+    onDeactivate: (e) => {
       'worklet';
-      const s = Math.round(pos.get());
-      pos.set(withSpring(s, SNAP));
+      // A flick carries on a little, never more than two steps from the finger.
+      const here = Math.round(pos.get());
+      const v = (e.velocityX / track) * 10;
+      const aim = Math.round(landing(pos.get(), v, 0.985));
+      const s = Math.min(10, Math.max(0, here - CARRY, Math.min(here + CARRY, aim)));
+      pos.set(withSpring(s, { ...SNAP, velocity: v }));
+      if (s !== here) scheduleOnRN(step, s);
       scheduleOnRN(commit, s);
     },
   });
@@ -308,8 +316,8 @@ const styles = StyleSheet.create({
   },
   // The question and the number lie one on the other in the orb, and trade places.
   fill: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  score: { fontSize: 64, lineHeight: 72, fontVariant: ['tabular-nums'] },
-  scoreSmall: { fontSize: 40, lineHeight: 44, fontVariant: ['tabular-nums'] },
+  score: { ...BIG, fontVariant: ['tabular-nums'] },
+  scoreSmall: { ...MIDDLE, fontVariant: ['tabular-nums'] },
   center: { textAlign: 'center' },
   nameRow: { alignItems: 'center', minHeight: 30 },
   hit: { height: 48, justifyContent: 'center' },

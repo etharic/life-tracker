@@ -7,6 +7,7 @@ import {
   type ScrollViewInstance,
   type ScrollViewProps,
   type StyleProp,
+  type ViewInstance,
   type ViewStyle,
 } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
@@ -14,10 +15,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollViewMarker } from 'react-native-screens/experimental';
 
 import { Icon } from './icon';
+import { reveal, useFieldInSight, useKeyboardRoom } from './keyboard';
+import { Reveal } from './missing';
 import { Press } from './press';
 import { Room } from './backdrop';
 import { T } from './text';
 import { useBoxed } from './boxed';
+import { UndoBar } from './undo-bar';
 import { colors, elevation, GUTTER, radius, space, TARGET } from './theme';
 
 // ---------- Screen ----------
@@ -26,6 +30,7 @@ interface ScreenProps extends ScrollViewProps {
   children: ReactNode;
   /** Tab roots draw their own header below the status bar; pushed screens sit under a native header. */
   topInset?: boolean;
+  /** The page's buttons, always in sight: they rise with the keyboard. */
   footer?: ReactNode;
   /** Set when the page needs to move its own scroll (Look back's quick search goes to the top). */
   scrollRef?: RefObject<ScrollViewInstance | null>;
@@ -35,6 +40,10 @@ interface ScreenProps extends ScrollViewProps {
    * through the stack each tab holds.
    */
   tabRoot?: boolean;
+  /** A round + waits in the bottom right corner: Undo shows above it. */
+  plus?: boolean;
+  /** One of several pages side by side, with the buttons under all of them (ui/flow). */
+  inFlow?: boolean;
 }
 
 export function Screen({
@@ -44,11 +53,14 @@ export function Screen({
   contentContainerStyle,
   scrollRef,
   tabRoot,
+  plus,
+  inFlow,
   ...rest
 }: ScreenProps) {
-  const insets = useSafeAreaInsets();
   const own = useRef<ScrollViewInstance>(null);
   const ref = scrollRef ?? own;
+  useFieldInSight(!!footer || !!inFlow, ref);
+  const bring = (v: ViewInstance | null) => reveal(ref.current, v);
   // Simulator check only: `-LTScroll 700` scrolls down that far, so screenshots reach lower parts.
   useEffect(() => {
     const v: unknown = Settings.get('LTScroll');
@@ -64,7 +76,8 @@ export function Screen({
     <ScrollView
       ref={ref}
       contentInsetAdjustmentBehavior="automatic"
-      automaticallyAdjustKeyboardInsets
+      // A page with a button bar gets shorter instead, since the bar rises above the keyboard.
+      automaticallyAdjustKeyboardInsets={!footer && !inFlow}
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[
@@ -82,11 +95,26 @@ export function Screen({
       {children}
     </ScrollView>
   );
-  return (
-    <Room style={styles.screen}>
+  const page = (
+    <Reveal.Provider value={bring}>
       {tabRoot ? <ScrollViewMarker style={styles.flex}>{scroll}</ScrollViewMarker> : scroll}
-      {footer ? <View style={[styles.footer, { paddingBottom: insets.bottom + space.m }]}>{footer}</View> : null}
-    </Room>
+      {footer ? <FooterBar>{footer}</FooterBar> : inFlow ? null : <UndoBar lift={plus ? 52 + space.m : 0} />}
+    </Reveal.Provider>
+  );
+  // One of several pages side by side lies on the room they share.
+  return inFlow ? <View style={styles.flex}>{page}</View> : <Room style={styles.screen}>{page}</Room>;
+}
+
+/** The buttons at the bottom of a page, always in sight: they ride up on the keyboard and back down with it. */
+export function FooterBar({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const room = useKeyboardRoom(insets.bottom + space.m);
+  return (
+    <View style={styles.footer}>
+      <UndoBar above />
+      {children}
+      <Animated.View style={room} />
+    </View>
   );
 }
 

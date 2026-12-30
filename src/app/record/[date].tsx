@@ -38,7 +38,7 @@ import { ModalHeader } from '@/ui/modal';
 import { enterSoft, SETTLE } from '@/ui/motion';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
-import { colors, GUTTER, radius, space } from '@/ui/theme';
+import { BIG, colors, GUTTER, radius, space } from '@/ui/theme';
 import { levelFromDb, Waveform } from '@/ui/waveform';
 import { NAMES } from '@/domain/names';
 import { Room } from '@/ui/backdrop';
@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1, justifyContent: 'center', paddingHorizontal: GUTTER, gap: space.xxl },
   center: { alignItems: 'center', gap: space.xs },
-  time: { fontSize: 54, lineHeight: 62, fontWeight: '300', fontVariant: ['tabular-nums'] },
+  time: { ...BIG, fontWeight: '300', fontVariant: ['tabular-nums'] },
   wave: { paddingHorizontal: space.s },
   notice: { alignItems: 'center', gap: space.m },
   controls: {

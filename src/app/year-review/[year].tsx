@@ -17,6 +17,7 @@ import { useJournal } from '@/state/journal';
 import { recapSlides } from '@/domain/recap';
 import { Stories } from '@/ui/stories';
 import { Button, Segmented } from '@/ui/controls';
+import { Flow } from '@/ui/flow';
 import { haptic } from '@/ui/haptics';
 import { Screen, Section } from '@/ui/layout';
 import { ModalHeader } from '@/ui/modal';
@@ -24,9 +25,8 @@ import { enterSoft } from '@/ui/motion';
 import { StepHead } from '@/ui/steps';
 import { SuggestPicker } from '@/ui/suggest-picker';
 import { T } from '@/ui/text';
-import { colors, space } from '@/ui/theme';
+import { space } from '@/ui/theme';
 import { launchStep } from '@/ui/launch';
-import { Room } from '@/ui/backdrop';
 import { whole } from '@/features/whole';
 
 type Step = SittingStep | 'end';
@@ -70,7 +70,6 @@ function YearReview() {
     () => recapSlides({ kind: 'year', year: y || '2000' }, { days, months, challenges, today }),
     [y, days, months, challenges, today],
   );
-  const step = steps[index];
 
   const last = misogiFor(years, y);
   const lastNote = years[String(Number(y) - 1)]?.sealedNote ?? null;
@@ -101,7 +100,6 @@ function YearReview() {
   }
 
   const real = steps.filter((s) => s !== 'end');
-  const overline = `Review ${y}`;
   const go = () => goTo(Math.min(index + 1, steps.length - 1));
 
   const saveDefining = () => {
@@ -125,179 +123,188 @@ function YearReview() {
     router.back();
   };
 
-  let body: React.ReactNode = null;
-  let footer: React.ReactNode = null;
-  const head = (title: string, prompt?: string) => (
-    <StepHead overline={overline} title={title} step={index + 1} total={real.length} prompt={prompt} />
-  );
+  const view = (at: number) => {
+    const step = steps[at];
+    let body: React.ReactNode = null;
+    let footer: React.ReactNode = null;
+    const head = (title: string, prompt?: string) => <StepHead title={title} prompt={prompt} />;
 
-  if (step === 'note' && lastNote) {
-    body = (
-      <>
-        {head('A note from last year', `You recorded this on 25 December ${Number(y) - 1}, for today.`)}
-        <SealedCard year={String(Number(y) - 1)} note={lastNote} today={today} />
-      </>
-    );
-    footer = <Button title="Next" onPress={go} />;
-  } else if (step === 'judge' && last) {
-    body = (
-      <>
-        {head(misogiOf(y), 'The challenge you set yourself a year ago.')}
-        <Section>
-          <T variant="journalTitle">{last.text}</T>
-        </Section>
-        <T variant="subhead" weight="600" tone="ink2">
-          Did you do it?
-        </T>
-        <Segmented<'yes' | 'no' | 'unanswered'>
-          options={[
-            { value: 'yes', label: 'Done' },
-            { value: 'no', label: 'Not this time' },
-          ]}
-          value={judged === false ? 'no' : judged === true ? 'yes' : 'unanswered'}
-          onChange={(v) => setJudged(v === 'yes')}
-        />
-        {last.done === true && last.doneOn ? (
-          <T variant="footnote" tone="ink2">{`You marked it done on ${formatFull(last.doneOn)}.`}</T>
-        ) : null}
-      </>
-    );
-    footer = (
-      <Button
-        title="Next"
-        disabled={judged === null}
-        onPress={async () => {
-          if (judged === null) return;
-          if (judged !== last.done) await judgeMisogi(y, judged, last.doneOn ?? undefined);
-          go();
-        }}
-      />
-    );
-  } else if (step === 'defining') {
-    body = (
-      <>
-        {head(NAMES.defining, `Which moment defined ${y}?`)}
-        <SuggestPicker
-          label="In a line"
-          items={suggestions}
-          value={defText}
-          from={defKey}
-          onChange={(t, from) => {
-            setDefText(t);
-            setDefKey(from?.key ?? null);
-          }}
-          placeholder="Something you achieved, or something that happened to you"
-          heading={`From ${y}`}
-          multiline
-        />
-        <T variant="footnote" tone="ink2">
-          A date, notes and photos can be added to it later in Look back.
-        </T>
-      </>
-    );
-    footer = <Button title="Next" disabled={!defText.trim()} onPress={saveDefining} />;
-  } else if (step === 'next') {
-    body = (
-      <>
-        {head(misogiOf(nextYear), `One hard thing to do in ${nextYear}. Plan shows it all year.`)}
-        <SuggestPicker
-          label="The challenge"
-          items={candidates}
-          value={misogiText}
-          from={misogiPick ? `bucket:${misogiPick}` : null}
-          onChange={(t, from) => {
-            setMisogiText(t);
-            setMisogiPick(from ? from.key.slice('bucket:'.length) : null);
-          }}
-          placeholder="Climb a 4,000 m peak"
-          heading="From your bucket list"
-          footer={
-            !misogiPick && misogiText.trim() ? (
-              <T variant="footnote" tone="ink2">
-                It will be added to your bucket list.
-              </T>
-            ) : null
-          }
-        />
-      </>
-    );
-    footer = (
-      <View style={styles.footer}>
+    if (step === 'note' && lastNote) {
+      body = (
+        <>
+          {head('A note from last year', `You recorded this on 25 December ${Number(y) - 1}, for today.`)}
+          <SealedCard year={String(Number(y) - 1)} note={lastNote} today={today} />
+        </>
+      );
+      footer = <Button title="Next" onPress={go} />;
+    } else if (step === 'judge' && last) {
+      body = (
+        <>
+          {head(misogiOf(y), 'The challenge you set yourself a year ago.')}
+          <Section>
+            <T variant="journalTitle">{last.text}</T>
+          </Section>
+          <T variant="subhead" weight="600" tone="ink2">
+            Did you do it?
+          </T>
+          <Segmented<'yes' | 'no' | 'unanswered'>
+            options={[
+              { value: 'yes', label: 'Done' },
+              { value: 'no', label: 'Not this time' },
+            ]}
+            value={judged === false ? 'no' : judged === true ? 'yes' : 'unanswered'}
+            onChange={(v) => setJudged(v === 'yes')}
+          />
+          {last.done === true && last.doneOn ? (
+            <T variant="footnote" tone="ink2">{`You marked it done on ${formatFull(last.doneOn)}.`}</T>
+          ) : null}
+        </>
+      );
+      footer = (
         <Button
           title="Next"
-          disabled={!misogiText.trim()}
+          disabled={judged === null}
           onPress={async () => {
-            await commitNextMisogi(y, misogiText, misogiPick);
+            if (judged === null) return;
+            if (judged !== last.done) await judgeMisogi(y, judged, last.doneOn ?? undefined);
             go();
           }}
         />
-        <Button title="Not this year" kind="plain" onPress={go} />
-      </View>
-    );
-  } else if (step === 'seal') {
-    body = (
-      <>
-        {head(
-          'Seal a note',
-          `A voice note to yourself. It stays locked in the app until 25 December ${nextYear}, and opens your next review.`,
-        )}
-        {rec.sealedNote ? <SealedCard year={y} note={rec.sealedNote} today={today} editable /> : null}
-      </>
-    );
-    footer = (
-      <View style={styles.footer}>
-        {rec.sealedNote ? (
-          <Button title="Next" onPress={go} />
-        ) : (
-          <>
-            <Button title="Record a note" icon="mic.fill" onPress={() => router.push(`/record/sealed-${y}`)} />
-            <Button title="Skip" kind="plain" onPress={go} />
-          </>
-        )}
-      </View>
-    );
-  } else {
-    // The closing screen: the year in three lines, then Done. The end shapes the memory of the sitting.
-    const saved = years[y] ?? rec;
-    body = (
-      <Animated.View entering={enterSoft} style={styles.end}>
-        <T variant="pageTitle" accessibilityRole="header">
-          {y}
-        </T>
-        <View style={styles.endLines}>
-          {saved.defining ? <T variant="journalTitle">{saved.defining.text}</T> : null}
-          {saved.nextMisogi ? (
-            <View style={styles.gapXs}>
-              <T variant="footnote" tone="ink2">
-                {misogiOf(nextYear)}
-              </T>
-              <T variant="journalBody">{saved.nextMisogi.text}</T>
-            </View>
-          ) : null}
-          {saved.sealedNote ? (
-            <T variant="subhead" tone="ink2">{`Your note opens ${formatFull(unsealDate(y))}.`}</T>
-          ) : null}
+      );
+    } else if (step === 'defining') {
+      body = (
+        <>
+          {head(NAMES.defining, `Which moment defined ${y}?`)}
+          <SuggestPicker
+            label="In a line"
+            items={suggestions}
+            value={defText}
+            from={defKey}
+            onChange={(t, from) => {
+              setDefText(t);
+              setDefKey(from?.key ?? null);
+            }}
+            placeholder="Something you achieved, or something that happened to you"
+            heading={`From ${y}`}
+            multiline
+          />
+          <T variant="footnote" tone="ink2">
+            A date, notes and photos can be added to it later in Look back.
+          </T>
+        </>
+      );
+      footer = <Button title="Next" disabled={!defText.trim()} onPress={saveDefining} />;
+    } else if (step === 'next') {
+      body = (
+        <>
+          {head(misogiOf(nextYear), `One hard thing to do in ${nextYear}. Plan shows it all year.`)}
+          <SuggestPicker
+            label="The challenge"
+            items={candidates}
+            value={misogiText}
+            from={misogiPick ? `bucket:${misogiPick}` : null}
+            onChange={(t, from) => {
+              setMisogiText(t);
+              setMisogiPick(from ? from.key.slice('bucket:'.length) : null);
+            }}
+            placeholder="Climb a 4,000 m peak"
+            heading="From your bucket list"
+            footer={
+              !misogiPick && misogiText.trim() ? (
+                <T variant="footnote" tone="ink2">
+                  It will be added to your bucket list.
+                </T>
+              ) : null
+            }
+          />
+        </>
+      );
+      footer = (
+        <View style={styles.footer}>
+          <Button
+            title="Next"
+            disabled={!misogiText.trim()}
+            onPress={async () => {
+              await commitNextMisogi(y, misogiText, misogiPick);
+              go();
+            }}
+          />
+          <Button title="Not this year" kind="plain" onPress={go} />
         </View>
-      </Animated.View>
-    );
-    footer = <Button title="Done" onPress={finish} />;
-  }
+      );
+    } else if (step === 'seal') {
+      body = (
+        <>
+          {head(
+            'Seal a note',
+            `A voice note to yourself. It stays locked in the app until 25 December ${nextYear}, and opens your next review.`,
+          )}
+          {rec.sealedNote ? <SealedCard year={y} note={rec.sealedNote} today={today} editable /> : null}
+        </>
+      );
+      footer = (
+        <View style={styles.footer}>
+          {rec.sealedNote ? (
+            <Button title="Next" onPress={go} />
+          ) : (
+            <>
+              <Button title="Record a note" icon="mic.fill" onPress={() => router.push(`/record/sealed-${y}`)} />
+              <Button title="Skip" kind="plain" onPress={go} />
+            </>
+          )}
+        </View>
+      );
+    } else {
+      // The closing screen: the year in three lines, then Done. The end shapes the memory of the sitting.
+      const saved = years[y] ?? rec;
+      body = (
+        <Animated.View entering={enterSoft} style={styles.end}>
+          <T variant="pageTitle" accessibilityRole="header">
+            {y}
+          </T>
+          <View style={styles.endLines}>
+            {saved.defining ? <T variant="journalTitle">{saved.defining.text}</T> : null}
+            {saved.nextMisogi ? (
+              <View style={styles.gapXs}>
+                <T variant="footnote" tone="ink2">
+                  {misogiOf(nextYear)}
+                </T>
+                <T variant="journalBody">{saved.nextMisogi.text}</T>
+              </View>
+            ) : null}
+            {saved.sealedNote ? (
+              <T variant="subhead" tone="ink2">{`Your note opens ${formatFull(unsealDate(y))}.`}</T>
+            ) : null}
+          </View>
+        </Animated.View>
+      );
+      footer = <Button title="Done" onPress={finish} />;
+    }
 
+    return { body, footer };
+  };
+
+  const ending = steps[index] === 'end';
   return (
-    <Room style={styles.fill}>
-      <ModalHeader
-        title=""
-        onClose={() => (index > 0 ? goTo(index - 1) : router.back())}
-        closeIcon={index > 0 ? 'chevron.left' : 'xmark'}
-        fullScreen
-      />
-      <Screen footer={footer}>{body}</Screen>
-    </Room>
+    <Flow
+      header={
+        <ModalHeader
+          title=""
+          onClose={() => (index > 0 ? goTo(index - 1) : router.back())}
+          closeIcon={index > 0 ? 'chevron.left' : 'xmark'}
+          fullScreen
+        />
+      }
+      parts={ending ? null : real.map(() => 1)}
+      label={`Review ${y}, step ${index + 1} of ${real.length}`}
+      index={index}
+      render={(i) => <Screen inFlow>{view(i).body}</Screen>}
+      footer={view(index).footer}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.bg },
   footer: { gap: space.xs },
   gapXs: { gap: space.xs },
   end: { gap: space.xl, paddingTop: space.xxl },

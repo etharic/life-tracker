@@ -6,6 +6,7 @@ import { monthOfWeek, weekDates } from '@/domain/dates';
 import { plusPlace } from '@/domain/lists';
 import { CHECK_KEYS, type ISODate, type WeekId } from '@/domain/types';
 import { useMonth, useWeek } from '@/features/hooks';
+import { removeCommitment } from '@/state/deletions';
 import { newId, useJournal } from '@/state/journal';
 import { AddButton, CheckRow } from '@/ui/controls';
 import { Divider } from '@/ui/layout';
@@ -13,6 +14,7 @@ import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { enterRow, exitSoft, layoutMove } from '@/ui/motion';
 import { Press } from '@/ui/press';
+import { removeAction, SwipeRow } from '@/ui/swipe-row';
 import { T } from '@/ui/text';
 import { colors, space, TARGET, type } from '@/ui/theme';
 
@@ -107,15 +109,7 @@ export function WeekItems({
           setStar(id, !star);
           return;
         }
-        if (i !== 1) return;
-        for (const d of weekDates(week)) {
-          if (days[d]?.prioritiesDone.some((p) => p.id === id)) {
-            useJournal
-              .getState()
-              .updateDay(d, (x) => void (x.prioritiesDone = x.prioritiesDone.filter((p) => p.id !== id)));
-          }
-        }
-        updateWeek(week, (w) => void (w.priorities = w.priorities.filter((p) => p.id !== id)));
+        if (i === 1) removeCommitment(week, id);
       },
     );
 
@@ -129,6 +123,7 @@ export function WeekItems({
       star: !p.plain,
       toggle: () => togglePriority(week, p.id, date),
       menu: () => menu(p.id, p.text, !p.plain),
+      remove: () => removeCommitment(week, p.id),
     })),
     ...(setup
       ? CHECK_KEYS.map((k) => ({
@@ -138,6 +133,8 @@ export function WeekItems({
           star: false,
           toggle: () => updateWeek(week, (w) => void (w.checks[k] = !w.checks[k])),
           menu: undefined,
+          // The month's own three belong to its setup.
+          remove: undefined,
         }))
       : []),
   ];
@@ -167,18 +164,28 @@ export function WeekItems({
             {i > 0 ? <Divider inset={INSET} /> : null}
             <View style={styles.line}>
               <View style={styles.flex}>
-                <CheckRow
-                  checked={r.checked}
-                  label={r.label}
-                  strike
-                  readOnly={!interactive}
-                  onToggle={() => {
-                    if (!r.checked) linger(r.key);
-                    r.toggle();
+                <SwipeRow
+                  enabled={interactive}
+                  left={r.remove ? removeAction('Remove') : undefined}
+                  onSwipe={() => {
+                    haptic.commit();
+                    r.remove?.();
                   }}
-                  onLongPress={interactive ? r.menu : undefined}
-                  star={r.star}
-                />
+                >
+                  <CheckRow
+                    checked={r.checked}
+                    label={r.label}
+                    strike
+                    readOnly={!interactive}
+                    onToggle={() => {
+                      if (!r.checked) linger(r.key);
+                      r.toggle();
+                    }}
+                    onLongPress={interactive ? r.menu : undefined}
+                    star={r.star}
+                    onRemove={interactive ? r.remove : undefined}
+                  />
+                </SwipeRow>
               </View>
               {place === 'last-item' && i === shown.length - 1 ? <View style={styles.plusEnd}>{plus}</View> : null}
             </View>

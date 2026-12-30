@@ -6,5 +6,7 @@ export const haptic = {
   select: () => void Haptics.selectionAsync().catch(() => undefined),
   /** Something committed: a card finished, a sheet saved. */
   commit: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined),
+  /** Something is still missing: a light double tap, not an alarm. */
+  warn: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => undefined),
   success: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined),
 };

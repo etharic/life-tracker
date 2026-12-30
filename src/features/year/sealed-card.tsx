@@ -6,7 +6,8 @@ import { ActionSheetIOS, StyleSheet, View } from 'react-native';
 import { daysBetween, formatFull } from '@/domain/dates';
 import { isSealed } from '@/domain/misogi';
 import type { ISODate, SealedNote } from '@/domain/types';
-import { removeSealedNote, sealedNoteUri } from '@/state/recordings';
+import { removeSealedNote } from '@/state/media';
+import { sealedNoteUri } from '@/state/recordings';
 import { TextAction } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
@@ -139,19 +140,11 @@ export function SealedCard({
           <TextAction
             title="Remove"
             tone="ink2"
-            onPress={() =>
-              ActionSheetIOS.showActionSheetWithOptions(
-                {
-                  title: 'Remove the sealed note?',
-                  options: ['Remove', 'Cancel'],
-                  destructiveButtonIndex: 0,
-                  cancelButtonIndex: 1,
-                },
-                (i) => {
-                  if (i === 0) void removeSealedNote(year);
-                },
-              )
-            }
+            onPress={() => {
+              haptic.commit();
+              player.pause();
+              void removeSealedNote(year);
+            }}
           />
         </View>
       ) : null}

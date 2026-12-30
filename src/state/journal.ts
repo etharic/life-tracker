@@ -197,6 +197,8 @@ export interface JournalState extends JournalData {
   updateSettings(fn: (s: Settings) => void): void;
   saveChallenge(kind: ChallengeKind, r: Omit<ChallengeItem, 'id' | 'added'> & { id?: string }): string;
   removeChallenge(kind: ChallengeKind, id: string): void;
+  /** Puts a deleted one back, in its place. */
+  restoreChallenge(kind: ChallengeKind, item: ChallengeItem, at: number): void;
 
   togglePriority(week: WeekId, id: string, onDate: ISODate): void;
   addBankEntry(kind: BankKind, category: Category, text: string): BankEntry;
@@ -472,6 +474,13 @@ export const useJournal = create<JournalState>()((set, get) => ({
     set({ challenges: { ...get().challenges, [kind]: list } });
     void persist(CHALLENGE_FILES[kind], serializeChallenges(kind, list));
     return id;
+  },
+
+  restoreChallenge(kind, item, at) {
+    const list = get().challenges[kind].filter((x) => x.id !== item.id);
+    list.splice(Math.min(at, list.length), 0, item);
+    set({ challenges: { ...get().challenges, [kind]: list } });
+    void persist(CHALLENGE_FILES[kind], serializeChallenges(kind, list));
   },
 
   removeChallenge(kind, id) {

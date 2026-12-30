@@ -379,5 +379,7 @@ export function readInvitation(text: string): Pairing | null {
     return v ? decodeURIComponent(v) : '';
   };
   const p = { relay: of('u'), relayKey: of('r'), secret: of('k') };
-  return /^(https:\/\/[^/]|http:\/\/127\.0\.0\.1:)/.test(p.relay) && p.relayKey && /^[0-9a-f]{64}$/.test(p.secret) ? p : null;
+  return /^(https:\/\/[^/]|http:\/\/127\.0\.0\.1:)/.test(p.relay) && p.relayKey && /^[0-9a-f]{64}$/.test(p.secret)
+    ? p
+    : null;
 }

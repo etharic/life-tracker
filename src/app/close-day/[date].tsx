@@ -10,6 +10,7 @@ import { ChallengesRow } from '@/features/day/challenges-tile';
 import { useActiveChallenges } from '@/features/day/day-layout';
 import { MediaEditor } from '@/features/day/media-editor';
 import { useDay, useToday } from '@/features/hooks';
+import { clearFeeling } from '@/state/deletions';
 import { useSavedTyping } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { Button, Field } from '@/ui/controls';
@@ -88,7 +89,9 @@ function CloseDaySheet() {
               </T>
               <FeelingDial
                 value={day.feeling}
-                onChange={(v) => useJournal.getState().updateDay(date, (d) => void (d.feeling = v))}
+                onChange={(v) =>
+                  v == null ? clearFeeling(date) : useJournal.getState().updateDay(date, (d) => void (d.feeling = v))
+                }
               />
             </View>
             <Divider inset={0} />

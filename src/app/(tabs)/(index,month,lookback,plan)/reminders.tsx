@@ -6,9 +6,12 @@ import { nextReminderTime, weeksCovered } from '@/domain/reminders';
 import { MAX_REMINDERS, type Reminder } from '@/domain/types';
 import { STACK_SCALE } from '@/ui/bar';
 import { applyReminders, askReminderPermission, useReminderState } from '@/reminders/scheduler';
+import { removeReminder } from '@/state/deletions';
 import { useJournal } from '@/state/journal';
 import { TextAction } from '@/ui/controls';
+import { haptic } from '@/ui/haptics';
 import { Divider, Explainer, Screen, Section } from '@/ui/layout';
+import { removeAction, SwipeRow } from '@/ui/swipe-row';
 import { T } from '@/ui/text';
 import { palette, space, TARGET } from '@/ui/theme';
 
@@ -50,7 +53,6 @@ export default function RemindersScreen() {
     else save(next);
   };
   const add = () => void turnOn([...reminders, { time: nextReminderTime(reminders.map((r) => r.time)), on: true }]);
-  const remove = (i: number) => save(reminders.filter((_, k) => k !== i));
 
   return (
     <Screen>
@@ -61,31 +63,39 @@ export default function RemindersScreen() {
       {reminders.length ? (
         <Section flush>
           {reminders.map((r, i) => (
-            <View key={i}>
+            <View key={`${reminders.length}-${i}`}>
               {i > 0 ? <Divider /> : null}
-              <View style={[styles.row, wrap && styles.wrap]}>
-                <Switch
-                  value={r.on}
-                  onValueChange={(on) => set(i, { on })}
-                  trackColor={{ true: p.accent }}
-                  accessibilityLabel={`Reminder at ${spoken(r.time)}`}
-                />
-                <View style={styles.flex}>
-                  <DateTimePicker
-                    value={toDate(r.time)}
-                    mode="time"
-                    display="compact"
-                    accentColor={p.accent}
-                    onValueChange={(_, d) => set(i, { time: fromDate(d) })}
+              <SwipeRow
+                left={removeAction('Remove')}
+                onSwipe={() => {
+                  haptic.commit();
+                  removeReminder(i, save);
+                }}
+              >
+                <View
+                  style={[styles.row, wrap && styles.wrap]}
+                  accessibilityActions={[{ name: 'remove', label: 'Remove' }]}
+                  onAccessibilityAction={() => removeReminder(i, save)}
+                >
+                  <Switch
+                    value={r.on}
+                    onValueChange={(on) => set(i, { on })}
+                    trackColor={{ true: p.accent }}
+                    accessibilityLabel={`Reminder at ${spoken(r.time)}`}
+                    accessibilityActions={[{ name: 'remove', label: 'Remove' }]}
+                    onAccessibilityAction={() => removeReminder(i, save)}
                   />
+                  <View style={styles.flex}>
+                    <DateTimePicker
+                      value={toDate(r.time)}
+                      mode="time"
+                      display="compact"
+                      accentColor={p.accent}
+                      onValueChange={(_, d) => set(i, { time: fromDate(d) })}
+                    />
+                  </View>
                 </View>
-                <TextAction
-                  title="Remove"
-                  tone="ink2"
-                  onPress={() => remove(i)}
-                  accessibilityLabel={`Remove the ${spoken(r.time)} reminder`}
-                />
-              </View>
+              </SwipeRow>
             </View>
           ))}
         </Section>

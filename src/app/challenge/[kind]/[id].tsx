@@ -1,16 +1,18 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActionSheetIOS, StyleSheet, useColorScheme, View } from 'react-native';
+import { StyleSheet, useColorScheme, View } from 'react-native';
 
 import { formatFull, toISO } from '@/domain/dates';
 import type { ChallengeKind, ISODate } from '@/domain/types';
 import { CHALLENGE_COPY } from '@/features/past/challenges';
 import { useToday } from '@/features/hooks';
 import { dropDraft, useKept } from '@/state/drafts';
+import { deleteChallenge } from '@/state/deletions';
 import { useJournal } from '@/state/journal';
 import { Button, Field, Segmented, TextAction } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
 import { Row, Screen, ScreenHeader, Section } from '@/ui/layout';
+import { MissingPart, useMissing } from '@/ui/missing';
 import { ModalHeader } from '@/ui/modal';
 import { T } from '@/ui/text';
 import { colors, palette, space, TARGET } from '@/ui/theme';
@@ -69,37 +71,31 @@ export default function ChallengeEditor() {
     router.back();
   };
 
-  const remove = () =>
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: `Delete this ${copy.noun}?`,
-        message: 'It is removed from the list and from the totals.',
-        options: ['Delete', 'Cancel'],
-        destructiveButtonIndex: 0,
-        cancelButtonIndex: 1,
-      },
-      (i) => {
-        if (i !== 0 || !existing) return;
-        dropDraft(form);
-        useJournal.getState().removeChallenge(kind, existing.id);
-        router.back();
-      },
-    );
+  const remove = () => {
+    if (!existing) return;
+    haptic.commit();
+    dropDraft(form);
+    deleteChallenge(kind, existing.id);
+    router.back();
+  };
+  const missing = useMissing(title.trim() ? null : 'Write what it is first');
 
   return (
     <Room style={styles.fill}>
       <ModalHeader title="" onClose={() => router.back()} />
-      <Screen footer={<Button title="Save" onPress={save} disabled={!title.trim()} />}>
+      <Screen footer={<Button title="Save" onPress={save} missing={missing} />}>
         <ScreenHeader overline={copy.title} title={existing ? `Edit ${copy.noun}` : `New ${copy.noun}`} />
-        <Field
-          value={title}
-          onChangeText={setTitle}
-          placeholder={copy.question}
-          accessibilityLabel={copy.question}
-          autoCapitalize="sentences"
-          autoFocus={!existing}
-          returnKeyType="done"
-        />
+        <MissingPart of={missing}>
+          <Field
+            value={title}
+            onChangeText={setTitle}
+            placeholder={copy.question}
+            accessibilityLabel={copy.question}
+            autoCapitalize="sentences"
+            autoFocus={!existing}
+            returnKeyType="done"
+          />
+        </MissingPart>
         <Section>
           <View style={styles.dateRow}>
             <T variant="body" style={styles.flex}>

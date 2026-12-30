@@ -1,15 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import {
-  ActionSheetIOS,
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-  type ViewInstance,
-} from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { ActionSheetIOS, StyleSheet, TextInput, View, type ViewInstance } from 'react-native';
+import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Boxed } from '@/ui/boxed';
 
@@ -25,14 +17,18 @@ import {
 import { useMonthsMap } from '@/features/hooks';
 import { DragOrigin, DragOverlay, DragRow, DropLine, useIdeaDrag, type IdeaDrag } from '@/features/plan/idea-drag';
 import { usageCounts, usageLabel } from '@/features/setup/usage';
+import { deleteIdea } from '@/state/deletions';
 import { useJournal } from '@/state/journal';
 import { AddButton, Segmented } from '@/ui/controls';
+import { Fold, Turning } from '@/ui/fold';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { Divider, Explainer, Screen, Section, SectionLabel } from '@/ui/layout';
+import { Behind, Panel } from '@/ui/panel';
 import { Press } from '@/ui/press';
+import { removeAction, SwipeRow } from '@/ui/swipe-row';
 import { T } from '@/ui/text';
-import { colors, elevation, GUTTER, radius, space, TARGET, type } from '@/ui/theme';
+import { colors, GUTTER, radius, space, TARGET, type } from '@/ui/theme';
 
 function EditLine({
   initial,
@@ -100,6 +96,7 @@ function CategoryBlock({
   const active = all.filter((e) => !e.retired);
   const retired = all.filter((e) => e.retired);
   const [editing, setEditing] = useState<string | null>(null);
+  const swiped = useRef(0);
 
   const update = (id: string, fn: (e: BankEntry) => void) =>
     useJournal.getState().updateBank((b) => {
@@ -124,25 +121,8 @@ function CategoryBlock({
   };
 
   const remove = (e: BankEntry) => {
-    const used = counts.get(e.id) ?? 0;
-    const gone = () => {
-      haptic.commit();
-      useJournal.getState().removeBankEntry(kind, e.id);
-    };
-    if (!used) return gone();
-    // It has a past: say what stays before it goes.
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: `Delete “${e.text}”?`,
-        message: `It was on your list for ${used} ${used === 1 ? 'month' : 'months'}. Those months keep it, with everything you ticked.`,
-        options: ['Delete', 'Cancel'],
-        destructiveButtonIndex: 0,
-        cancelButtonIndex: 1,
-      },
-      (i) => {
-        if (i === 0) gone();
-      },
-    );
+    haptic.commit();
+    deleteIdea(kind, e.id);
   };
 
   // An idea that has been on a monthly list also shows the months it was there.
@@ -185,21 +165,33 @@ function CategoryBlock({
       </View>
     ) : (
       <DragRow key={e.id} id={e.id} drag={drag} enabled={!dragged || dragged.entry.id === e.id} onLift={lift(e)}>
-        <Press
-          feedback="highlight"
-          onPress={() => {
-            if (!drag.justDragged()) menu(e);
-          }}
-          accessibilityLabel={`${e.text}, ${usageLabel(counts.get(e.id) ?? 0)}. Reword, retire, delete, or see when it was on your list`}
-          accessibilityActions={categories
-            .filter((c) => c !== category)
-            .map((c) => ({ name: c, label: `Move to ${CATEGORY_LABEL[c]}` }))}
-          onAccessibilityAction={(a) =>
-            useJournal.getState().moveBankEntry(kind, e.id, a.nativeEvent.actionName as Category, null)
-          }
+        <SwipeRow
+          enabled={!dragged}
+          left={removeAction()}
+          onSwipe={() => remove(e)}
+          onSwipeStart={() => (swiped.current = Date.now())}
         >
-          <IdeaRow e={e} used={counts.get(e.id) ?? 0} />
-        </Press>
+          <Press
+            feedback="highlight"
+            onPress={() => {
+              if (!drag.justDragged() && Date.now() - swiped.current > 500) menu(e);
+            }}
+            accessibilityLabel={`${e.text}, ${usageLabel(counts.get(e.id) ?? 0)}. Reword, retire, delete, or see when it was on your list`}
+            accessibilityActions={[
+              ...categories
+                .filter((c) => c !== category)
+                .map((c) => ({ name: c, label: `Move to ${CATEGORY_LABEL[c]}` })),
+              { name: 'delete', label: 'Delete' },
+            ]}
+            onAccessibilityAction={(a) =>
+              a.nativeEvent.actionName === 'delete'
+                ? remove(e)
+                : useJournal.getState().moveBankEntry(kind, e.id, a.nativeEvent.actionName as Category, null)
+            }
+          >
+            <IdeaRow e={e} used={counts.get(e.id) ?? 0} />
+          </Press>
+        </SwipeRow>
       </DragRow>
     );
 
@@ -231,22 +223,17 @@ function CategoryBlock({
               <Press feedback="highlight" onPress={onToggleRetired} accessibilityState={{ expanded: showRetired }}>
                 <View style={styles.row}>
                   <T variant="subhead" tone="ink2" style={styles.flex}>{`Retired (${retired.length})`}</T>
-                  <Icon
-                    name={showRetired ? 'chevron.down' : 'chevron.right'}
-                    size={13}
-                    color={colors.ink3}
-                    weight="semibold"
-                  />
+                  <Turning open={showRetired} />
                 </View>
               </Press>
-              {showRetired
-                ? retired.map((e) => (
-                    <View key={e.id}>
-                      <Divider />
-                      {row(e)}
-                    </View>
-                  ))
-                : null}
+              <Fold open={showRetired}>
+                {retired.map((e) => (
+                  <View key={e.id}>
+                    <Divider />
+                    {row(e)}
+                  </View>
+                ))}
+              </Fold>
             </>
           ) : null}
         </Section>
@@ -258,17 +245,20 @@ function CategoryBlock({
 
 /**
  * A new idea, written where you are: a panel rises over the keyboard with the line to write and
- * the categories under it. Return saves it to the chosen category; tapping outside closes.
+ * the categories under it. Return saves it to the chosen category; a tap beside it or a drag down
+ * closes it, and what was written waits for the next time.
  */
 function NewIdea({
   kind,
   categories,
   open,
+  at,
   onClose,
 }: {
   kind: BankKind;
   categories: readonly Category[];
   open: boolean;
+  at: SharedValue<number>;
   onClose: () => void;
 }) {
   const [text, setText] = useState('');
@@ -282,30 +272,27 @@ function NewIdea({
     onClose();
   };
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={styles.sheetWrap}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <View style={styles.sheet}>
-          <TextInput
-            autoFocus
-            value={text}
-            onChangeText={setText}
-            onSubmitEditing={save}
-            returnKeyType="done"
-            placeholder={kind === 'goals' ? 'A new goal idea' : 'A new hobby idea'}
-            placeholderTextColor={colors.ink3}
-            selectionColor={colors.accent}
-            maxLength={60}
-            style={styles.input}
-          />
-          <Segmented
-            options={categories.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))}
-            value={category}
-            onChange={setCategory}
-          />
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    <Panel open={open} at={at} onClose={onClose}>
+      <View style={styles.panel}>
+        <TextInput
+          autoFocus
+          value={text}
+          onChangeText={setText}
+          onSubmitEditing={save}
+          returnKeyType="done"
+          placeholder={kind === 'goals' ? 'A new goal idea' : 'A new hobby idea'}
+          placeholderTextColor={colors.ink3}
+          selectionColor={colors.accent}
+          maxLength={60}
+          style={styles.panelInput}
+        />
+        <Segmented
+          options={categories.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))}
+          value={category}
+          onChange={setCategory}
+        />
+      </View>
+    </Panel>
   );
 }
 
@@ -317,6 +304,7 @@ function BankScreenPage() {
   const cats: readonly Category[] = k === 'goals' ? GOAL_CATEGORIES : HOBBY_CATEGORIES;
   const insets = useSafeAreaInsets();
   const [adding, setAdding] = useState(false);
+  const panel = useSharedValue(0);
   const [retiredOpen, setRetiredOpen] = useState<readonly Category[]>([]);
   const drag = useIdeaDrag((e, to) => {
     useJournal.getState().moveBankEntry(k, e.id, to.category, to.before);
@@ -324,48 +312,51 @@ function BankScreenPage() {
     if (e.retired) setRetiredOpen((open) => [...open.filter((c) => c !== to.category), to.category]);
   });
   return (
-    <View style={styles.flex}>
-      <Screen
-        contentContainerStyle={styles.roomForPlus}
-        scrollRef={drag.scrollRef}
-        // Never scrollEnabled={false} while dragging: iOS then drops the room for the title and the page jumps.
-        onContentSizeChange={drag.onContentSizeChange}
-      >
-        <Stack.Screen
-          options={{ title: k === 'goals' ? 'Goal ideas' : 'Hobby ideas', headerLargeTitleEnabled: true }}
-        />
-        <Explainer>
-          Tap an idea to reword, retire or delete it, or to see the months it was on your list. Hold and drag it to move
-          it to another section.
-        </Explainer>
-        {cats.map((c) => (
-          <CategoryBlock
-            key={c}
-            kind={k}
-            category={c}
-            categories={cats}
-            counts={counts}
-            drag={drag}
-            showRetired={retiredOpen.includes(c)}
-            onToggleRetired={() =>
-              setRetiredOpen((open) => (open.includes(c) ? open.filter((x) => x !== c) : [...open, c]))
-            }
+    <View style={styles.back}>
+      <Behind at={panel}>
+        <Screen
+          plus
+          contentContainerStyle={styles.roomForPlus}
+          scrollRef={drag.scrollRef}
+          // Never scrollEnabled={false} while dragging: iOS then drops the room for the title and the page jumps.
+          onContentSizeChange={drag.onContentSizeChange}
+        >
+          <Stack.Screen
+            options={{ title: k === 'goals' ? 'Goal ideas' : 'Hobby ideas', headerLargeTitleEnabled: true }}
           />
-        ))}
-        <DragOrigin register={drag.registerOrigin} />
-        <DragOverlay drag={drag}>
-          {drag.dragged ? <IdeaRow e={drag.dragged.entry} used={counts.get(drag.dragged.entry.id) ?? 0} /> : null}
-        </DragOverlay>
-      </Screen>
-      {/* One + for the whole page, waiting in the bottom right corner (as in Things and Challenges). */}
-      <View style={[styles.corner, { bottom: insets.bottom + space.l }]}>
-        <AddButton
-          onPress={() => setAdding(true)}
-          label={k === 'goals' ? 'New goal idea' : 'New hobby idea'}
-          size={52}
-        />
-      </View>
-      <NewIdea kind={k} categories={cats} open={adding} onClose={() => setAdding(false)} />
+          <Explainer>
+            Tap an idea to reword, retire or delete it, or to see the months it was on your list. Hold and drag it to
+            move it to another section, or swipe it left to delete it.
+          </Explainer>
+          {cats.map((c) => (
+            <CategoryBlock
+              key={c}
+              kind={k}
+              category={c}
+              categories={cats}
+              counts={counts}
+              drag={drag}
+              showRetired={retiredOpen.includes(c)}
+              onToggleRetired={() =>
+                setRetiredOpen((open) => (open.includes(c) ? open.filter((x) => x !== c) : [...open, c]))
+              }
+            />
+          ))}
+          <DragOrigin register={drag.registerOrigin} />
+          <DragOverlay drag={drag}>
+            {drag.dragged ? <IdeaRow e={drag.dragged.entry} used={counts.get(drag.dragged.entry.id) ?? 0} /> : null}
+          </DragOverlay>
+        </Screen>
+        {/* One + for the whole page, waiting in the bottom right corner (as in Things and Challenges). */}
+        <View style={[styles.corner, { bottom: insets.bottom + space.l }]}>
+          <AddButton
+            onPress={() => setAdding(true)}
+            label={k === 'goals' ? 'New goal idea' : 'New hobby idea'}
+            size={52}
+          />
+        </View>
+      </Behind>
+      <NewIdea kind={k} categories={cats} open={adding} at={panel} onClose={() => setAdding(false)} />
     </View>
   );
 }
@@ -392,16 +383,10 @@ const styles = StyleSheet.create({
   input: { ...type.body, flex: 1, color: colors.ink, minHeight: TARGET },
   corner: { position: 'absolute', right: GUTTER },
   roomForPlus: { paddingBottom: 52 + space.xxl },
-  sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.18)' },
-  sheet: {
-    margin: space.m,
-    padding: space.l,
-    gap: space.m,
-    backgroundColor: colors.surface,
-    borderRadius: radius.section,
-    borderCurve: 'continuous',
-    ...elevation.card,
-  },
+  // What shows round the page while it stands back.
+  back: { flex: 1, backgroundColor: colors.track },
+  panel: { gap: space.m, paddingBottom: space.s },
+  panelInput: { ...type.body, color: colors.ink, minHeight: TARGET },
 });
 
 /** This page keeps the boxed design it had (see ui/boxed). */

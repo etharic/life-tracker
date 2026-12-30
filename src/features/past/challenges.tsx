@@ -6,7 +6,9 @@ import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { formatFull } from '@/domain/dates';
 import { challengeCounts, type ChallengeItem, type ChallengeKind, type ChallengeOutcome } from '@/domain/types';
+import { deleteChallenge } from '@/state/deletions';
 import { useJournal } from '@/state/journal';
+import { offerUndo } from '@/state/undo';
 import { AddButton } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
@@ -205,14 +207,11 @@ export function ChallengeRow({
   kind,
   caption,
   onPaper,
-  onConcluded,
 }: {
   item: ChallengeItem;
   kind: ChallengeKind;
   caption?: string;
   onPaper?: boolean;
-  /** Called after a swipe ends it, with the item as it was, so the caller can offer Undo. */
-  onConcluded?: (before: ChallengeItem, outcome: ChallengeOutcome) => void;
 }) {
   const copy = CHALLENGE_COPY[kind];
   const swiped = useRef(0);
@@ -228,7 +227,9 @@ export function ChallengeRow({
     if (outcome === 'succeeded') haptic.success();
     else haptic.commit();
     save({ outcome, started: true });
-    onConcluded?.(item, outcome);
+    offerUndo(`${outcome === 'failed' ? copy.failed : copy.succeeded}: ${item.title}`, () =>
+      useJournal.getState().saveChallenge(kind, item),
+    );
   };
 
   const toggleStarted = () => {
@@ -268,7 +269,7 @@ export function ChallengeRow({
       },
       (i) => {
         if (i === 0) router.push(`/challenge/${kind}/${item.id}`);
-        if (i === 1) useJournal.getState().removeChallenge(kind, item.id);
+        if (i === 1) deleteChallenge(kind, item.id);
       },
     );
   };
@@ -299,7 +300,7 @@ export function ChallengeRow({
           { name: 'delete', label: 'Delete' },
         ]}
         onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === 'delete') useJournal.getState().removeChallenge(kind, item.id);
+          if (e.nativeEvent.actionName === 'delete') deleteChallenge(kind, item.id);
           else conclude(e.nativeEvent.actionName as ChallengeOutcome);
         }}
       >

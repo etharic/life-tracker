@@ -2,12 +2,13 @@ import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-au
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { ActionSheetIOS, Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import type { ISODate, MediaRef } from '@/domain/types';
 import { googleLink } from '@/photos/names';
 import { isHere, mediaUri, removeMedia, smallUri } from '@/state/media';
+import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { enterPop, exitSoft, layoutMove } from '@/ui/motion';
 import { Press } from '@/ui/press';
@@ -162,26 +163,10 @@ export function DocumentTile({ date, media, onRemove }: { date: ISODate; media: 
   );
 }
 
-const KIND_WORD: Record<MediaRef['kind'], string> = {
-  photo: 'photo',
-  video: 'video',
-  audio: 'recording',
-  document: 'document',
+const remove = (date: ISODate, m: MediaRef) => () => {
+  haptic.commit();
+  void removeMedia(date, m);
 };
-
-export function confirmRemove(date: ISODate, media: MediaRef) {
-  ActionSheetIOS.showActionSheetWithOptions(
-    {
-      title: `Remove this ${KIND_WORD[media.kind]}?`,
-      options: ['Remove', 'Cancel'],
-      destructiveButtonIndex: 0,
-      cancelButtonIndex: 1,
-    },
-    (i) => {
-      if (i === 0) void removeMedia(date, media);
-    },
-  );
-}
 
 export function MediaStrip({ date, media, editable }: { date: ISODate; media: MediaRef[]; editable?: boolean }) {
   if (!media.length) return null;
@@ -192,13 +177,13 @@ export function MediaStrip({ date, media, editable }: { date: ISODate; media: Me
         {media.map((m) => (
           <Animated.View key={m.path} entering={enterPop} exiting={exitSoft} layout={layoutMove}>
             {m.kind === 'photo' ? (
-              <PhotoThumb date={date} media={m} onRemove={editable ? () => confirmRemove(date, m) : undefined} />
+              <PhotoThumb date={date} media={m} onRemove={editable ? remove(date, m) : undefined} />
             ) : m.kind === 'video' ? (
-              <VideoTile date={date} media={m} onRemove={editable ? () => confirmRemove(date, m) : undefined} />
+              <VideoTile date={date} media={m} onRemove={editable ? remove(date, m) : undefined} />
             ) : m.kind === 'document' ? (
-              <DocumentTile date={date} media={m} onRemove={editable ? () => confirmRemove(date, m) : undefined} />
+              <DocumentTile date={date} media={m} onRemove={editable ? remove(date, m) : undefined} />
             ) : (
-              <AudioChip date={date} media={m} onRemove={editable ? () => confirmRemove(date, m) : undefined} />
+              <AudioChip date={date} media={m} onRemove={editable ? remove(date, m) : undefined} />
             )}
           </Animated.View>
         ))}

@@ -17,6 +17,7 @@ import { pageLeft, startSync } from '@/sync/scheduler';
 import { makeBookPdf } from '@/export/run';
 import { loadDrafts, startDrafts } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
+import { finishRemovals } from '@/state/media';
 import { Empty } from '@/ui/layout';
 import { colors } from '@/ui/theme';
 
@@ -48,6 +49,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (status === 'ready') {
+      void finishRemovals();
       const stop = [startSync(), startPhotos()];
       return () => stop.forEach((f) => f());
     }
