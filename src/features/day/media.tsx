@@ -1,13 +1,13 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { createVideoPlayer, type VideoThumbnail } from 'expo-video';
-import { useEffect, useState } from 'react';
-import { ActionSheetIOS, StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { ActionSheetIOS, Linking, StyleSheet, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import type { ISODate, MediaRef } from '@/domain/types';
-import { mediaUri, removeMedia } from '@/state/media';
+import { googleLink } from '@/photos/names';
+import { isHere, mediaUri, removeMedia, smallUri } from '@/state/media';
 import { Icon } from '@/ui/icon';
 import { enterPop, exitSoft, layoutMove } from '@/ui/motion';
 import { Press } from '@/ui/press';
@@ -19,9 +19,34 @@ function clock(sec: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** The original is in Google Photos: opens it there. */
+function openInGoogle(media: MediaRef) {
+  if (media.photos) void Linking.openURL(googleLink(media.photos)).catch(() => undefined);
+}
+const IN_GOOGLE = 'Opens it in Google Photos';
+
 let audioModeSet = false;
 
-export function AudioChip({ date, media, onRemove }: { date: ISODate; media: MediaRef; onRemove?: () => void }) {
+export function AudioChip(p: { date: ISODate; media: MediaRef; onRemove?: () => void }) {
+  if (isHere(p.date, p.media)) return <AudioPlayer {...p} />;
+  const length = clock(p.media.duration ?? 0);
+  return (
+    <Press
+      onPress={() => openInGoogle(p.media)}
+      onLongPress={p.onRemove}
+      accessibilityLabel={`Recording, ${length}`}
+      accessibilityHint={IN_GOOGLE}
+      style={styles.audio}
+    >
+      <Icon name="play.fill" size={15} color={colors.accent} />
+      <T variant="subhead" weight="600" tone="accent" style={styles.tabular} chrome>
+        {length}
+      </T>
+    </Press>
+  );
+}
+
+function AudioPlayer({ date, media, onRemove }: { date: ISODate; media: MediaRef; onRemove?: () => void }) {
   const player = useAudioPlayer(mediaUri(date, media));
   const status = useAudioPlayerStatus(player);
   useEffect(() => {
@@ -66,14 +91,16 @@ export function PhotoThumb({
   size?: number;
   onRemove?: () => void;
 }) {
+  const here = isHere(date, media);
   return (
     <Press
+      onPress={here ? undefined : () => openInGoogle(media)}
       onLongPress={onRemove}
       accessibilityLabel="Photo"
-      accessibilityHint={onRemove ? 'Long press to remove' : undefined}
+      accessibilityHint={here ? (onRemove ? 'Long press to remove' : undefined) : IN_GOOGLE}
     >
       <Image
-        source={{ uri: mediaUri(date, media) }}
+        source={{ uri: smallUri(date, media) ?? undefined }}
         style={[styles.photo, { width: size, height: size }]}
         contentFit="cover"
         recyclingKey={media.path}
@@ -83,47 +110,24 @@ export function PhotoThumb({
   );
 }
 
-/** First frames already taken, by file: a strip that scrolls back into view does not redo the work. */
-const posters = new Map<string, VideoThumbnail>();
-
-/** The video's first frame (half a second in, past a black fade-in), taken once and kept. */
-function usePoster(uri: string): VideoThumbnail | null {
-  const [poster, setPoster] = useState<VideoThumbnail | null>(() => posters.get(uri) ?? null);
-  useEffect(() => {
-    if (posters.has(uri)) return;
-    let live = true;
-    const player = createVideoPlayer(uri);
-    player
-      .generateThumbnailsAsync(0.5, { maxWidth: 256, maxHeight: 256 })
-      .then(([t]) => {
-        if (!t) return;
-        posters.set(uri, t);
-        if (live) setPoster(t);
-      })
-      .catch(() => undefined)
-      .finally(() => player.release());
-    return () => {
-      live = false;
-    };
-  }, [uri]);
-  return poster;
-}
-
-/**
- * A video: its own first frame with a play mark over it (as Photos shows one), dark until the
- * frame is ready; tapping plays it full screen.
- */
+/** A video: its own first frame with a play mark over it, as Photos shows one. Tapping plays it full screen. */
 export function VideoTile({ date, media, onRemove }: { date: ISODate; media: MediaRef; onRemove?: () => void }) {
-  const poster = usePoster(mediaUri(date, media));
+  const poster = smallUri(date, media);
   return (
     <Press
-      onPress={() => router.push({ pathname: '/video/[owner]', params: { owner: date, path: media.path } })}
+      onPress={() =>
+        isHere(date, media)
+          ? router.push({ pathname: '/video/[owner]', params: { owner: date, path: media.path } })
+          : openInGoogle(media)
+      }
       onLongPress={onRemove}
       accessibilityLabel="Play video"
       accessibilityHint={onRemove ? 'Long press to remove' : undefined}
       style={styles.video}
     >
-      {poster ? <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} /> : null}
+      {poster ? (
+        <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} />
+      ) : null}
       <View style={styles.playMark}>
         <Icon name="play.fill" size={14} color="#FFFFFF" />
       </View>

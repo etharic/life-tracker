@@ -1,32 +1,30 @@
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { connectDrive, disconnectDrive, syncNow, useSync } from '@/sync/scheduler';
 import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/icon';
-import { Explainer, Row, Rows, Screen, Section, SectionLabel } from '@/ui/layout';
+import { Explainer, Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
 
 /** What connecting does, said once before the sign-in, as Google asks apps to explain access. */
 const WHAT = [
-  { icon: 'folder', text: 'A Life-Tracker folder is made in your Drive, with Journal and Backups inside.' },
+  { icon: 'iphone', text: 'The journal itself stays on this iPhone. Nothing that happens in Drive can change it.' },
   {
-    icon: 'arrow.triangle.2.circlepath',
-    text: 'Journal is kept in step: when you open the app, after every save, and now and then in the background.',
+    icon: 'arrow.up.doc',
+    text: 'What you write is copied when you leave a page or the app. Without the internet it catches up later.',
   },
   {
     icon: 'clock.arrow.circlepath',
-    text: 'Every week a snapshot of your writing goes to Backups. The last 8 are kept, and one a month for a year.',
+    text: 'When an older month changes, the version before is kept for a year.',
   },
-  { icon: 'lock', text: 'Life-Tracker can only see the files it makes. Nothing else in your Drive.' },
+  { icon: 'arrow.down.doc', text: 'On a new iPhone, signing in here brings the whole journal back.' },
+  { icon: 'lock', text: 'Life Tracker sees only the files it makes. Nothing else in your Drive.' },
 ] as const;
 
-/**
- * Google Drive: one sign-in, then everything is automatic (the folders, syncing, weekly
- * snapshots), as Day One and other journals back up. Disconnecting deletes nothing.
- */
+/** Google Drive: one sign-in, then the copy is kept without a thought. Disconnecting deletes nothing. */
 export default function DriveScreen() {
   const sync = useSync();
   const [busy, setBusy] = useState(false);
@@ -49,8 +47,7 @@ export default function DriveScreen() {
     ActionSheetIOS.showActionSheetWithOptions(
       {
         title: 'Disconnect Google Drive?',
-        message:
-          'Nothing is deleted: your files stay on this iPhone and in Drive. Syncing stops until you connect again.',
+        message: 'Nothing is deleted, here or in Drive. New entries are no longer copied until you connect again.',
         options: ['Disconnect', 'Cancel'],
         destructiveButtonIndex: 0,
         cancelButtonIndex: 1,
@@ -64,8 +61,8 @@ export default function DriveScreen() {
     <Screen>
       <Stack.Screen options={{ title: 'Google Drive', headerLargeTitleEnabled: true }} />
       <Explainer>
-        Your journal lives on this iPhone. Sign in once and Google Drive keeps a copy, with weekly snapshots, in a
-        Life-Tracker folder.
+        Everything you write, with small pictures of your photos and your documents, is copied to your own Google Drive.
+        The photos, videos and recordings themselves are in Google Photos.
       </Explainer>
 
       {sync.connected ? (
@@ -75,7 +72,7 @@ export default function DriveScreen() {
               <View style={styles.status}>
                 <View style={[styles.dot, { backgroundColor: sync.error ? colors.ink3 : colors.accent }]} />
                 <T variant="headline" style={styles.flex}>
-                  {sync.syncing ? 'Syncing' : sync.error ? 'Waiting to sync' : 'Up to date'}
+                  {sync.syncing ? 'Copying' : sync.error ? 'Waiting' : 'Up to date'}
                 </T>
                 {sync.syncing ? <ActivityIndicator color={colors.accent} /> : null}
               </View>
@@ -85,9 +82,7 @@ export default function DriveScreen() {
                 </T>
               ) : null}
               <T variant="subhead" tone="ink2">
-                {sync.lastSync
-                  ? `Last synced ${sync.lastSyncLabel}.${sync.lastSnapshot ? ` Last weekly snapshot ${sync.lastSnapshotLabel}.` : ''}`
-                  : 'Not synced yet.'}
+                {sync.lastSync ? `Everything had arrived ${sync.lastSyncLabel}.` : 'Nothing copied yet.'}
               </T>
               {sync.error ? (
                 <T variant="subhead" tone="ink2">
@@ -95,7 +90,7 @@ export default function DriveScreen() {
                 </T>
               ) : null}
               <Button
-                title="Sync now"
+                title="Copy now"
                 kind="secondary"
                 compact
                 onPress={() => void syncNow()}
@@ -103,23 +98,6 @@ export default function DriveScreen() {
               />
             </View>
           </Section>
-          {sync.conflicts ? (
-            <>
-              <SectionLabel>Changed on two devices</SectionLabel>
-              <Section flush>
-                <Rows>
-                  {sync.conflictPaths.map((p) => (
-                    <Row
-                      key={p}
-                      title={p.split('/').pop() ?? p}
-                      detail="Both versions are kept. Choose one."
-                      onPress={() => router.push(`/conflict/${encodeURIComponent(p)}`)}
-                    />
-                  ))}
-                </Rows>
-              </Section>
-            </>
-          ) : null}
           <Section flush>
             <Row title="Disconnect" onPress={disconnect} chevron={false} />
           </Section>

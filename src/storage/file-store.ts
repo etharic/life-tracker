@@ -9,7 +9,11 @@ import type { Store, StoredFile } from './store';
 export class FileStore implements Store {
   readonly root: Directory;
 
-  constructor(root = new Directory(Paths.document, 'Journal')) {
+  /** `changing` is told of every file before it changes. */
+  constructor(
+    private changing?: (path: string) => Promise<void>,
+    root = new Directory(Paths.document, 'Journal'),
+  ) {
     this.root = root;
     this.root.create({ idempotent: true, intermediates: true });
   }
@@ -50,6 +54,7 @@ export class FileStore implements Store {
   }
 
   async writeText(path: string, text: string): Promise<void> {
+    await this.changing?.(path);
     // Write to a temporary file first, then move it into place, so a crash never leaves half a file.
     const target = this.ensureParent(path);
     const tmp = new File(target.parentDirectory, `.${target.name}.tmp`);
@@ -65,6 +70,7 @@ export class FileStore implements Store {
   }
 
   async writeBase64(path: string, data: string): Promise<void> {
+    await this.changing?.(path);
     const target = this.ensureParent(path);
     if (target.exists) target.delete();
     target.create();
@@ -72,11 +78,13 @@ export class FileStore implements Store {
   }
 
   async importFile(sourceUri: string, path: string): Promise<void> {
+    await this.changing?.(path);
     const target = this.ensureParent(path);
     await new File(sourceUri).copy(target, { overwrite: true });
   }
 
   async remove(path: string): Promise<void> {
+    await this.changing?.(path);
     const f = this.file(path);
     if (f.exists) f.delete();
   }

@@ -11,7 +11,7 @@ import { Press } from '@/ui/press';
 export default function VideoScreen() {
   const { owner, path } = useLocalSearchParams<{ owner: string; path: string }>();
   const insets = useSafeAreaInsets();
-  const player = useVideoPlayer(mediaUri(owner, { kind: 'video', path }), (p) => p.play());
+  const player = useVideoPlayer(mediaUri(owner, { path }), (p) => p.play());
   return (
     <View style={styles.fill}>
       <VideoView player={player} style={styles.fill} nativeControls contentFit="contain" allowsPictureInPicture />

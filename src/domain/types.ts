@@ -54,6 +54,8 @@ export interface MediaRef {
   zone?: string;
   /** The photo's own offset from UTC where it was taken (EXIF), e.g. +09:00. */
   takenOffset?: string;
+  /** Its name in Google Photos, once it is there and the large copy here may go. */
+  photos?: string;
   /** The file's name where it came from (a document's title). */
   name?: string;
   /** Bytes. */

@@ -26,7 +26,7 @@ function DocumentScreen() {
   const ref = useJournal((s) =>
     (isYearOwner(owner) ? s.years[owner]?.media : s.days[owner]?.media)?.find((m) => m.path === path),
   );
-  const uri = mediaUri(owner, { kind: 'document', path });
+  const uri = mediaUri(owner, { path });
   const folder = uri.slice(0, uri.lastIndexOf('/') + 1);
   const title = ref?.name ?? path.replace(/^media\//, '');
 

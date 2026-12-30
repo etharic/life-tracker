@@ -10,6 +10,7 @@ import { READABLE, readableMonth } from '../format/readable';
 import { readmeText } from '../format/readme';
 import { flushWrites, journalStore, readYear, settleNow, useJournal } from '../state/journal';
 import type { JournalData } from '../storage/load';
+import { isLargeMedia } from '../sync/units';
 import { bookNote } from '../domain/book-rules';
 import { misogiFor } from '../domain/misogi';
 import { bookHtml } from './book';
@@ -70,28 +71,23 @@ export async function refreshReadmeAndViewer(all: Pick<JournalData, 'days' | 'mo
   );
 }
 
-export type BackupKind = 'text' | 'full';
-
 /**
  * Records a backup the owner confirmed as saved somewhere off the phone. The share sheet closes the
  * same way whether a copy was saved, cancelled or kept on the phone, so it never counts by itself.
  */
-export function confirmBackup(kind: BackupKind) {
+export function confirmBackup() {
   const today = useJournal.getState().today;
   useJournal.getState().updateSettings((s) => {
     s.lastBackup = today;
-    if (kind === 'full') s.lastFullBackup = today;
   });
 }
 
 /**
- * One ZIP of the Journal folder, viewer.html and README.txt included, and a readable Markdown copy
- * of every month in Readable/. The text ZIP holds every
- * written file and leaves out photos, audio and video, so it stays small and never needs the
- * memory the media would.
+ * One ZIP of the journal: every record, thumbnail and document, viewer.html and README.txt, and a readable Markdown
+ * copy of every month in Readable/. The photos, videos and recordings themselves are in Google Photos.
  */
-export async function exportZip(kind: BackupKind, onProgress?: (pct: number) => void): Promise<void> {
-  const out = await buildZip(kind, onProgress);
+export async function exportZip(onProgress?: (pct: number) => void): Promise<void> {
+  const out = await buildZip(onProgress);
   await Sharing.shareAsync(out.uri, {
     mimeType: 'application/zip',
     UTI: 'public.zip-archive',
@@ -99,15 +95,8 @@ export async function exportZip(kind: BackupKind, onProgress?: (pct: number) => 
   });
 }
 
-/**
- * Builds the ZIP in the cache folder and returns it (the share sheet and the Drive backups both
- * use it). `skipArchive` leaves out Archive/, the pre-1.39 Markdown that never changes again.
- */
-export async function buildZip(
-  kind: BackupKind,
-  onProgress?: (pct: number) => void,
-  opts: { skipArchive?: boolean; name?: string } = {},
-): Promise<File> {
+/** Builds the ZIP in the cache folder. */
+async function buildZip(onProgress?: (pct: number) => void): Promise<File> {
   await flushWrites();
   const all = await everything();
   await refreshReadmeAndViewer(all);
@@ -119,8 +108,7 @@ export async function buildZip(
   for (const month of [...new Set(Object.keys(all.days).map((d) => d.slice(0, 7)))].sort())
     root.file(`${READABLE}/${month}.md`, readableMonth(month, Object.values(all.days)));
   for (const f of files) {
-    if (opts.skipArchive && f.path.startsWith('Archive/')) continue;
-    if (kind === 'text' && !TEXT.test(f.path)) continue;
+    if (isLargeMedia(f.path)) continue;
     if (TEXT.test(f.path)) {
       root.file(f.path, (await store.readText(f.path)) ?? '');
     } else {
@@ -132,7 +120,7 @@ export async function buildZip(
     { type: 'base64', compression: 'DEFLATE', compressionOptions: { level: 6 } },
     (m) => onProgress?.(m.percent),
   );
-  const out = cacheFile(opts.name ?? `Journal-${kind === 'text' ? 'writing-' : ''}${useJournal.getState().today}.zip`);
+  const out = cacheFile(`Journal-${useJournal.getState().today}.zip`);
   out.create();
   await out.write(b64, { encoding: 'base64' });
   return out;

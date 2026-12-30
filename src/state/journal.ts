@@ -63,9 +63,15 @@ function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
 }
 
+let writing: (path: string) => Promise<void> = async () => undefined;
+/** Told of every file of the journal before it changes (the copy in Drive notes what to send). */
+export function beforeEveryWrite(tell: typeof writing): void {
+  writing = tell;
+}
+
 let store: FileStore | null = null;
 export function journalStore(): FileStore {
-  if (!store) store = new FileStore();
+  if (!store) store = new FileStore((path) => writing(path));
   return store;
 }
 

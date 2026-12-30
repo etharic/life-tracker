@@ -7,6 +7,7 @@ import { backupLine, clearedPrompts } from '@/domain/prompts';
 import { GOAL_CATEGORIES, HOBBY_CATEGORIES, type Reminder } from '@/domain/types';
 import { useMonth, usePromptInput, useToday } from '@/features/hooks';
 import { HowItsGoing } from '@/features/plan/progress-groups';
+import { usePhotos } from '@/photos/service';
 import { useSync } from '@/sync/scheduler';
 import { useJournal } from '@/state/journal';
 import { Icon } from '@/ui/icon';
@@ -37,8 +38,8 @@ export default function PlanScreen() {
   const bank = useJournal((s) => s.bank);
   const settings = useJournal((s) => s.settings);
   const sync = useSync();
+  const photos = usePhotos();
   const promptInput = usePromptInput();
-  const { driveSync } = promptInput;
   const cleared = clearedPrompts(promptInput).length;
 
   const goalIdeas = GOAL_CATEGORIES.reduce((n, c) => n + bank.goals[c].filter((e) => !e.retired).length, 0);
@@ -110,21 +111,19 @@ export default function PlanScreen() {
               <Row
                 leading={icon('arrow.triangle.2.circlepath')}
                 title="Google Drive"
-                value={
-                  sync.conflicts
-                    ? `${sync.conflicts} to check`
-                    : sync.connected
-                      ? sync.lastSync
-                        ? sync.lastSyncLabel
-                        : 'On'
-                      : 'Off'
-                }
+                value={sync.connected ? (sync.lastSync ? sync.lastSyncLabel : 'On') : 'Off'}
                 onPress={() => router.push('/drive')}
               />
               <Row
+                leading={icon('photo.on.rectangle')}
+                title="Google Photos"
+                value={!photos.connected ? 'Off' : photos.waiting ? `${photos.waiting} on the way` : 'Up to date'}
+                onPress={() => router.push('/photos')}
+              />
+              <Row
                 leading={icon('square.and.arrow.up')}
-                title="Export and yearly book"
-                detail={backupLine(settings, driveSync ?? null, today)}
+                title="Export"
+                detail={backupLine(settings, today)}
                 onPress={() => router.push('/backup')}
               />
             </Rows>
@@ -152,7 +151,7 @@ export default function PlanScreen() {
                 value={settings.noteToReaders ? 'Written' : undefined}
                 onPress={() => router.push('/note')}
               />
-              <Row leading={icon('folder')} title="Your files" onPress={() => router.push('/files')} />
+              <Row leading={icon('arrow.down.doc')} title="Restore from a ZIP" onPress={() => router.push('/files')} />
             </Rows>
           </Ribbon>
         </RibbonStack>

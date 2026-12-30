@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
-import { logicalDate, monthOf, monthOfWeek } from '../domain/dates';
+import { monthOf, monthOfWeek } from '../domain/dates';
 import { currentRun, dayFromLine, didTick, longestRun } from '../domain/lines';
 import { ringStat, runEndingToday, type RingStat } from '../domain/progress';
 import { duePrompts, type PromptInput } from '../domain/prompts';
@@ -19,6 +19,7 @@ import {
   type MonthSetup,
   type WeekId,
 } from '../domain/types';
+import { usePhotos } from '@/photos/service';
 import { useSyncState } from '../sync/scheduler';
 import { useJournal } from '../state/journal';
 
@@ -57,16 +58,18 @@ export function usePromptInput(): PromptInput {
   const { today, months, years, settings } = useJournal(
     useShallow((s) => ({ today: s.today, months: s.months, years: s.years, settings: s.settings })),
   );
-  const lastSync = useSyncState((s) => (s.connected ? s.lastSync : null));
+  const photosLate = usePhotos((s) => s.late);
+  const copy = useSyncState((s) => (s.late ? 'late' : s.connected && s.lastSync != null ? 'fine' : null));
   return useMemo(
     () => ({
       today,
       months: new Map(Object.entries(months)),
       years: new Map(Object.entries(years)),
       settings,
-      driveSync: lastSync ? logicalDate(new Date(lastSync), settings.dayStartHour) : null,
+      copy,
+      photosLate,
     }),
-    [today, months, years, settings, lastSync],
+    [today, months, years, settings, copy, photosLate],
   );
 }
 

@@ -16,9 +16,15 @@ xcrun simctl ui "$UDID" appearance "${LOOK:-light}"
 [ -n "${TEXT:-}" ] && xcrun simctl ui "$UDID" content_size "$TEXT"
 xcrun simctl install "$UDID" "$APP" || exit 1
 DATA=$(xcrun simctl get_app_container "$UDID" "$ID" data)
-node tests/sim/journal.mjs "$DATA/Documents/Journal" "$(date +%F)" "${YEARS:-1}"
 command -v xcodegen >/dev/null || brew install -q xcodegen
 command -v ffmpeg >/dev/null || brew install -q ffmpeg
+# Yesterday has a photo, a video and a recording, as a version before 1.47 kept them.
+Y=$(date -v-1d +%F); F="$OUT/made"; mkdir -p "$F"
+ffmpeg -v error -y -f lavfi -i "mandelbrot=s=2000x1500" -frames:v 1 -q:v 3 "$F/${Y}_10-00-00.jpg"
+ffmpeg -v error -y -f lavfi -i "testsrc2=s=1280x720:r=30:d=6" -f lavfi -i "sine=440:d=6" -c:v h264_videotoolbox -b:v 90M -minrate 90M -c:a aac -shortest "$F/${Y}_11-00-00.mov"
+ffmpeg -v error -y -f lavfi -i "sine=330:d=7.4" -ac 1 -c:a aac "$F/${Y}_12-00-00.m4a"
+MEDIA="$F" node tests/sim/journal.mjs "$DATA/Documents/Journal" "$(date +%F)" "${YEARS:-1}"
+node tests/sim/pixel.mjs "$OUT/pixel" "$DATA/Documents/Journal" & PIXEL=$!
 (cd tests/sim && xcodegen generate -q)
 ONLY=(); [ -f tests/sim/RUN ] && while read -r t; do [ -n "$t" ] && ONLY+=("-only-testing:UITests/$t"); done < tests/sim/RUN
 run() { xcodebuild "$@" -project tests/sim/SimTests.xcodeproj -scheme UITests -destination "id=$UDID" -derivedDataPath tests/sim/derived; }
@@ -50,5 +56,8 @@ P
 xcrun simctl spawn "$UDID" log show --last 20m --predicate "process == \"$(basename "$APP" .app)\" AND messageType >= error" --style compact 2>/dev/null | tail -300 > "$OUT/app.log"
 cp "$DATA"/Documents/*.json "$OUT/" 2>/dev/null
 (cd "$DATA/Documents" && find . -maxdepth 4 -not -path './.*/*' | head -200 > "$OUT/files.txt")
-rm -rf "$OUT/r.xcresult"
+kill $PIXEL
+for f in "$OUT"/pixel/LifeTracker_*; do [ -f "$f" ] && { echo "== $(basename "$f")"; ffprobe -v error -show_entries format=duration:format_tags=creation_time,date:stream=codec_name,width,height,nb_frames -of compact "$f"; mdls -n kMDItemContentCreationDate "$f"; sips -g pixelWidth -g creation "$f" 2>/dev/null; tail -c 60 "$f" | strings; }; done > "$OUT/pixel.txt" 2>&1
+(cd "$DATA/Documents/Journal" && find . -path '*media*' -o -path '*thumbs*' -o -name '.photos.json' | sort; cat "$(date -v-1d +%Y)/$(date -v-1d +%Y-%m)/$Y.json") > "$OUT/journal after.txt"
+rm -rf "$OUT/r.xcresult" "$OUT"/pixel/*.mov
 exit $R

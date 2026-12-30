@@ -1,6 +1,6 @@
 // An invented journal that ends yesterday and is as many years long as asked, as the app writes it.
 //   node tests/sim/journal.mjs <folder> <today> <years>
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const [out, today, years] = process.argv.slice(2);
@@ -74,12 +74,16 @@ for (let d = start; d <= today; d = add(d, 1)) {
   }
   month(d.slice(0, 7));
   if (now) break;
+  const files = d === add(today, -1) && process.env.MEDIA ? readdirSync(process.env.MEDIA).sort() : [];
+  if (files.length) mkdirSync(join(out, d.slice(0, 4), d.slice(0, 7), 'media'), { recursive: true });
+  for (const f of files) copyFileSync(join(process.env.MEDIA, f), join(out, d.slice(0, 4), d.slice(0, 7), 'media', f));
   const wk = home.weeks[w];
   const done = wk && rnd() < 0.3 ? [wk.priorities[Math.floor(rnd() * 3)]] : [];
   write(`${d.slice(0, 4)}/${d.slice(0, 7)}/${d}.json`, {
     format: 'journal-v2', date: d, title: pick(TITLES), feeling: 3 + Math.floor(rnd() * 7),
     goals: Object.fromEntries(Object.keys(G).map((c) => [c, rnd() < 0.8])), hobbies: Object.fromEntries(Object.keys(H).map((c) => [c, rnd() < 0.6])),
     priorities_done: done.map((p) => p.text), priorities_done_ids: done.map((p) => p.id), time_zone: 'Europe/Berlin',
+    ...(files.length ? { attachments: files.map((f) => ({ kind: { jpg: 'photo', mov: 'video', m4a: 'audio' }[f.split('.')[1]], file: `media/${f}`, added_at: `${d}T${f.slice(11, 19).replaceAll('-', ':')}`, ...(f.endsWith('m4a') ? { duration: 7.4 } : {}) })) } : {}),
     writing: rnd() < 0.7 ? `${pick(TEXT)}\n\n${pick(TEXT)}` : '',
   });
 }

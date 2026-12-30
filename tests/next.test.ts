@@ -80,42 +80,30 @@ describe('error log', () => {
 // ---------- E3: backups ----------
 
 describe('backup prompt', () => {
-  const input = (today: ISODate, s: Partial<Settings>, driveSync: ISODate | null = null): PromptInput => ({
+  const input = (today: ISODate, s: Partial<Settings>, copy: PromptInput['copy'] = null): PromptInput => ({
     today,
     months: new Map(),
     years: new Map(),
     settings: settings({ firstUse: '2026-01-01', ...s }),
-    driveSync,
+    copy,
   });
 
-  it('asks for the writing ZIP 30 days after the last confirmed backup', () => {
+  it('without Drive, asks for a ZIP 30 days after the last one, or after first use', () => {
     expect(backupDue(input('2026-11-29', { lastBackup: '2026-10-31', lastFullBackup: '2026-06-01' }))).toBeNull();
     expect(backupDue(input('2026-11-30', { lastBackup: '2026-10-31', lastFullBackup: '2026-06-01' }))).toBe('2026-11');
-  });
-
-  it('asks for the full ZIP a year after the last full one, before the monthly one', () => {
-    expect(backupDue(input('2026-11-30', { lastBackup: '2026-11-20', lastFullBackup: '2025-11-30' }))).toBe('full');
-  });
-
-  it('never backed up: the first card comes 30 days after first use', () => {
     expect(backupDue(input('2026-01-30', {}))).toBeNull();
     expect(backupDue(input('2026-01-31', {}))).toBe('2026-01');
   });
 
-  it('stays away while Drive has synced in the last 30 days, and comes back when it goes stale', () => {
-    const s = { lastBackup: '2026-09-01', lastFullBackup: '2026-01-01' };
-    expect(backupDue(input('2026-11-24', s, '2026-11-21'))).toBeNull();
-    expect(backupDue(input('2026-11-24', s, '2026-10-24'))).toBe('2026-11');
+  it('stays away while the copy in Drive works, and speaks up once it has failed for a week', () => {
+    expect(backupDue(input('2027-11-24', {}, 'fine'))).toBeNull();
+    expect(backupDue(input('2027-11-24', {}, 'late'))).toBe('copy');
   });
 
-  it('reads the newer of a backup and a Drive sync', () => {
-    expect(backupLine(settings(), null, '2026-11-24')).toBe('No backup yet');
-    expect(backupLine(settings({ lastBackup: '2026-11-12' }), null, '2026-11-24')).toBe('Last backup 12 days ago');
-    expect(backupLine(settings({ lastBackup: '2026-11-12' }), '2026-11-22', '2026-11-24')).toBe(
-      'Synced to Drive 2 days ago',
-    );
-    expect(backupLine(settings({ lastBackup: '2026-11-24' }), '2026-11-22', '2026-11-24')).toBe('Last backup today');
-    expect(backupLine(settings({ lastBackup: '2026-11-23' }), null, '2026-11-24')).toBe('Last backup yesterday');
+  it('says when the last ZIP was saved', () => {
+    expect(backupLine(settings(), '2026-11-24')).toBe('No ZIP saved yet');
+    expect(backupLine(settings({ lastBackup: '2026-11-12' }), '2026-11-24')).toBe('Last ZIP 12 days ago');
+    expect(backupLine(settings({ lastBackup: '2026-11-23' }), '2026-11-24')).toBe('Last ZIP yesterday');
   });
 });
 

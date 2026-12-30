@@ -1,20 +1,16 @@
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 
-import { journalStore } from '../state/journal';
-import { isConnected } from './auth';
-import { runSync } from './drive';
-
 const TASK = 'life-tracker-drive-sync';
 
 /**
  * While the app is closed, iOS wakes it now and then (about every few hours, on its own schedule,
- * more often on Wi-Fi and power) to send what is new to Drive and fetch changes, as Photos and
- * mail apps do. Only files move here; the app shows what came in the next time it opens.
+ * more often on Wi-Fi and power) to send what still waits. Inside another app this does nothing.
  */
 TaskManager.defineTask(TASK, async () => {
   try {
-    if (await isConnected()) await runSync(journalStore());
+    // Asked for only here: the scheduler starts this file.
+    await (await import('./scheduler')).syncInBackground();
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {
     return BackgroundTask.BackgroundTaskResult.Failed;
@@ -28,7 +24,7 @@ export async function scheduleBackgroundSync(): Promise<void> {
     if (!(await TaskManager.isTaskRegisteredAsync(TASK)))
       await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 4 * 60 });
   } catch {
-    // Background refresh turned off in Settings: syncing still happens whenever the app is used.
+    // Background refresh turned off in Settings: the copy is still made whenever the app is used.
   }
 }
 

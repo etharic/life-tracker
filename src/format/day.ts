@@ -71,6 +71,7 @@ export function parseAttachments(v: unknown): MediaRef[] {
     if (addedAt) m.addedAt = addedAt;
     if (str(a.time_zone)) m.zone = str(a.time_zone);
     if (str(a.taken_offset)) m.takenOffset = str(a.taken_offset);
+    if (str(a.google_photos)) m.photos = str(a.google_photos);
     if (str(a.name)) m.name = str(a.name);
     for (const k of ['size', 'width', 'height', 'duration'] as const) {
       const n = num(a[k]);
@@ -89,6 +90,7 @@ export function serializeAttachments(media: MediaRef[]): Record<string, unknown>
     if (m.addedAt) a.added_at = m.addedAt;
     if (m.zone) a.time_zone = m.zone;
     if (m.takenOffset) a.taken_offset = m.takenOffset;
+    if (m.photos) a.google_photos = m.photos;
     if (m.name) a.name = m.name;
     for (const k of ['size', 'width', 'height', 'duration'] as const) if (m[k] != null) a[k] = m[k];
     return a;

@@ -8,10 +8,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { nextDayBoundary } from '@/domain/dates';
 import { CrashScreen } from '@/features/crash-screen';
+import { Restoring } from '@/features/restoring';
 import { SaveErrorNotice } from '@/features/save-error';
 import { installErrorHandlers, setErrorRoute } from '@/storage/error-log';
 import { startReminders } from '@/reminders/scheduler';
-import { startSync } from '@/sync/scheduler';
+import { startPhotos } from '@/photos/service';
+import { pageLeft, startSync } from '@/sync/scheduler';
 import { makeBookPdf } from '@/export/run';
 import { loadDrafts, startDrafts } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
@@ -31,7 +33,10 @@ export default function RootLayout() {
   const error = useJournal((s) => s.error);
   const dayStartHour = useJournal((s) => s.settings.dayStartHour);
   const pathname = usePathname();
-  useEffect(() => setErrorRoute(pathname), [pathname]);
+  useEffect(() => {
+    setErrorRoute(pathname);
+    return pageLeft;
+  }, [pathname]);
 
   useEffect(() => {
     const from = Date.now();
@@ -42,7 +47,10 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (status === 'ready') return startSync();
+    if (status === 'ready') {
+      const stop = [startSync(), startPhotos()];
+      return () => stop.forEach((f) => f());
+    }
   }, [status]);
 
   useEffect(() => {
@@ -142,7 +150,6 @@ export default function RootLayout() {
         <Stack.Screen name="year-review/[year]" options={{ ...modal, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="misogi/[year]" options={modal} />
         <Stack.Screen name="streak" options={{ ...modal, presentation: 'fullScreenModal', animation: 'fade' }} />
-        <Stack.Screen name="conflict/[id]" options={modal} />
         <Stack.Screen name="challenge/[kind]/[id]" options={modal} />
         <Stack.Screen name="document/[owner]" options={modal} />
         <Stack.Screen
@@ -155,6 +162,7 @@ export default function RootLayout() {
         />
       </Stack>
       <SaveErrorNotice />
+      <Restoring />
     </GestureHandlerRootView>
   );
 }

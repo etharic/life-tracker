@@ -132,8 +132,8 @@ function useArchive(): { title: string; items: Item[] }[] {
             value: n(Object.values(years).filter((y) => y.defining).length),
           },
           {
-            title: 'Yearly book',
-            href: '/backup',
+            title: 'Yearbook',
+            href: '/yearbook',
             icon: 'book.closed',
             value: today.slice(0, 4),
           },

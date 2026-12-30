@@ -95,8 +95,10 @@ export interface PromptInput {
   months: Map<MonthId, MonthRecord>;
   years: Map<string, YearRecord>;
   settings: Settings;
-  /** The journal day of the last Drive sync, when Drive is connected. */
-  driveSync?: ISODate | null;
+  /** The copy in Drive, when it is in use. 'late': nothing has arrived for a week although something waits. */
+  copy?: 'fine' | 'late' | null;
+  /** How many photos, videos and recordings have waited for Google Photos for more than a week. */
+  photosLate?: number;
 }
 
 /** Is this prompt answered (done) regardless of skipping? */
@@ -141,9 +143,9 @@ function describe(kind: PromptKind, ref: string): { title: string; detail: strin
     case 'year-close':
       return { title: `Review ${ref}`, detail: 'Defining moment, next year’s misogi, a sealed note' };
     case 'backup':
-      return ref === 'full'
-        ? { title: 'Full backup', detail: 'Once a year: everything, with photos and voice notes, off this phone' }
-        : { title: 'Writing backup', detail: 'Once a month: save your writing somewhere off this phone' };
+      return ref === 'copy'
+        ? { title: 'Google Drive', detail: 'Nothing has arrived there for a week. Everything is still on this iPhone' }
+        : { title: 'Save a ZIP', detail: 'Once a month: a copy of the journal somewhere off this iPhone' };
   }
 }
 
@@ -156,29 +158,24 @@ function latest(...dates: (ISODate | null | undefined)[]): ISODate | null {
 }
 
 /**
- * Which backup is due: 'full' (a year since the last full ZIP), the month id (30 days since the
- * last confirmed backup), or null. A Drive sync counts as both, since Drive holds every file.
+ * 'copy' when the copy in Drive has failed for a week. Without Drive, the month id 30 days after the last saved ZIP.
+ * While the copy works, nothing.
  */
-export function backupDue(input: PromptInput): 'full' | MonthId | null {
-  const { today, settings } = input;
-  const start = settings.firstUse ?? today;
-  const drive = input.driveSync ?? null;
-  const full = latest(settings.lastFullBackup, drive) ?? start;
-  if (addDays(full, 365) <= today) return 'full';
-  const any = latest(settings.lastBackup, settings.lastFullBackup, drive) ?? start;
-  if (addDays(any, 30) <= today) return monthOf(today);
-  return null;
+export function backupDue(input: PromptInput): 'copy' | MonthId | null {
+  const { today, settings, copy } = input;
+  if (copy) return copy === 'late' ? 'copy' : null;
+  const last = latest(settings.lastBackup, settings.lastFullBackup) ?? settings.firstUse ?? today;
+  return addDays(last, 30) <= today ? monthOf(today) : null;
 }
 
 function ago(days: number): string {
   return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
 }
 
-/** The line under the Yearly book row: the newer of a confirmed backup and a Drive sync. */
-export function backupLine(settings: Settings, driveSync: ISODate | null, today: ISODate): string {
+/** The line under Export: when the last ZIP was saved. */
+export function backupLine(settings: Settings, today: ISODate): string {
   const zip = latest(settings.lastBackup, settings.lastFullBackup);
-  if (driveSync && (!zip || driveSync >= zip)) return `Synced to Drive ${ago(daysBetween(driveSync, today))}`;
-  return zip ? `Last backup ${ago(daysBetween(zip, today))}` : 'No backup yet';
+  return zip ? `Last ZIP ${ago(daysBetween(zip, today))}` : 'No ZIP saved yet';
 }
 
 /**
@@ -230,6 +227,14 @@ export function duePrompts(input: PromptInput): Prompt[] {
 
   const backup = backupDue(input);
   if (backup) out.push(make('backup', backup, today));
+  if (input.photosLate) {
+    const n = input.photosLate;
+    out.push({
+      ...make('backup', 'photos', today),
+      title: 'Google Photos',
+      detail: `${n} ${n === 1 ? 'file has' : 'files have'} waited for more than a week. ${n === 1 ? 'It is' : 'They are'} still on this iPhone`,
+    });
+  }
 
   return out.sort((a, b) => (a.due === b.due ? ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) : a.due < b.due ? -1 : 1));
 }
