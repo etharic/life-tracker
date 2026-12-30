@@ -4,8 +4,8 @@ import XCTest
 final class Writing: Sim {
     private let words = "The quick brown fox walked home in the snow and jumped over 13 lazy dogs"
     /** A day nothing else writes to. */
-    private func today() -> String {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); return f.string(from: Date().addingTimeInterval(-9 * 86400))
+    private func today(_ ago: Int = 9) -> String {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); return f.string(from: Date().addingTimeInterval(Double(-ago) * 86400))
     }
     private var line: XCUIElement { app.textFields["One line for the day"].firstMatch }
     private var more: XCUIElement { app.textViews.firstMatch }
@@ -15,11 +15,18 @@ final class Writing: Sim {
         e.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.9)).tap(); sleep(1)
         let n = text(e).count; e.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: n + 2)); sleep(1)
     }
+    func test0Titles() {
+        for n in 10...13 {
+            open("/close-day/\(today(n))"); if text(line) != words { empty(line); shot("emptied \(n)"); line.typeText(words) }; sleep(1)
+            XCTAssertEqual(text(line), words, "day \(n)"); shot("title \(n)")
+        }
+    }
     func test1Fast() {
-        open("/close-day/\(today())"); empty(line); line.typeText(words); sleep(1)
+        open("/close-day/\(today())"); if text(line) != words { empty(line); line.typeText(words) }; sleep(1)
         XCTAssertEqual(text(line), words)
-        empty(more); for _ in 0..<4 { more.typeText(words + ". ") }; sleep(1); shot("typed")
-        XCTAssertEqual(text(more), String(repeating: words + ". ", count: 4))
+        // Its text is empty on this day. A swipe brings it up from behind the keyboard.
+        app.swipeUp(); more.tap(); for _ in 0..<4 { more.typeText(words + ". ") }; sleep(1); shot("typed")
+        XCTAssertEqual(text(more), String(repeating: words + ". ", count: 4), "typed fast")
     }
     /** Home, then gone: what force-closing from the app switcher does. */
     func test2ForceClose() {

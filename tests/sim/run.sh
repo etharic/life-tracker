@@ -15,6 +15,7 @@ xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --ba
 xcrun simctl ui "$UDID" appearance "${LOOK:-light}"
 [ -n "${TEXT:-}" ] && xcrun simctl ui "$UDID" content_size "$TEXT"
 xcrun simctl install "$UDID" "$APP" || exit 1
+xcrun simctl privacy "$UDID" grant microphone "$ID"
 DATA=$(xcrun simctl get_app_container "$UDID" "$ID" data)
 command -v xcodegen >/dev/null || brew install -q xcodegen
 command -v ffmpeg >/dev/null || brew install -q ffmpeg

@@ -2,6 +2,11 @@ import XCTest
 
 /** Every page opens with the journal as it is, however long it is. */
 final class Pages: Sim {
+    /** The first start sorts the whole journal once; closed in the middle, it goes on from there. */
+    func test0First() {
+        open(); for _ in 0..<3 { open(); sleep(6) }
+        let a = Date(); see("Commitments", 900); print("NOTE first start finished \(Int(Date().timeIntervalSince(a))) s after the last of four openings"); shot("first start done")
+    }
     func test0Opening() { for _ in 0..<6 { open(nil, ["-LTTime", "1"]) } }
     func test1Tabs() {
         open(); shot("today"); app.swipeUp(); sleep(1); shot("today below")

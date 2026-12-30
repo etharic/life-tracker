@@ -151,7 +151,7 @@ export async function openJournal(store: Store, sums: Summaries, now: Date, agai
     if (listed.some((f) => f.path.endsWith('.md') && classify(f.path).type !== 'other'))
       await migrateToJson(store, listed);
   }
-  if (first) await sums.rebuild(today);
+  if (first) await sums.rebuild(today, !again);
   else await sums.open(today);
   await mergeHeld(store, sums);
 

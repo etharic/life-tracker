@@ -32,8 +32,8 @@ final class Moments: Sim {
         open("/past/rejections"); shot("rejection jar")
     }
     func test3Jar() {
-        film("jar") { open("/past/item/h11", ["-LTMoments", "{\"jar:h11\":3}"]) }; shot("hour jar")
-        film("stickers placed") { open("/past/achievements", ["-LTMoments", "{\"stickers\":0}"]) }; shot("sticker page")
+        film("jar") { open("/past/item/h11", moments("{\"jar:h11\":3}")) }; shot("hour jar")
+        film("stickers placed") { open("/past/achievements", moments("{\"stickers\":0}")) }; shot("sticker page")
     }
     func test4Month() {
         let m = String(day(0).prefix(7))
@@ -54,14 +54,13 @@ final class Moments: Sim {
     }
     func test6Voice() {
         addUIInterruptionMonitor(withDescription: "mic") { a in a.buttons.element(boundBy: a.buttons.count - 1).tap(); return true }
-        open("/record/\(day(0))"); shot("record"); any("Record").tap(); sleep(2); app.tap()
+        open("/record/\(day(0))"); shot("record"); button("Record").tap(); see("Recording")
         film("voice ring") { sleep(2) }; shot("recording")
     }
     func test7Yearbook() {
         let y = day(-1).prefix(4), before = Int(y)! - 1
         // As if only the months of the year before had been printed so far.
-        open("/yearbook", ["-LTMoments", "{\"book\":\(before)12}", "-LTOwner", "Sam"])
-        film("strip prints") { sleep(6) }; shot("yearbook")
+        film("strip prints") { open("/yearbook", moments("{\"book\":\(before)12}") + ["-LTOwner", "Sam"]); sleep(3) }; shot("yearbook")
         app.swipeUp(); sleep(1); shot("the strip further down"); app.swipeDown(); sleep(1)
         film("years") { button("Previous year").tap(); sleep(2) }; shot("the year before")
         film("book made") { button("Digital book").tap(); sleep(6) }; shot("book shared")

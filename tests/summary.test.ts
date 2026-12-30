@@ -242,3 +242,29 @@ it('“On this day” keeps 29 February to leap years', async () => {
   expect((await s.onThisDay('2080-02-29')).map((d) => d.date.slice(0, 4)).slice(0, 2)).toEqual(['2076', '2072']);
   expect((await s.onThisDay('2077-02-28')).every((d) => d.date.endsWith('-02-28'))).toBe(true);
 });
+
+it('closed again and again during the very first start, it goes on where it was, with the same result', async () => {
+  const j = journal('2070-05-03', TODAY);
+  const wipe = () => [...j.m.files.keys()].filter((p) => p.startsWith(INDEX)).forEach((p) => j.m.files.delete(p));
+  const made = () => new Map([...j.m.files].filter(([p]) => p.startsWith(INDEX)));
+  await new Summaries(j.store).open(TODAY);
+  const whole = made();
+  for (const every of [3, 9, 16, 20]) {
+    wipe();
+    let read = 0;
+    for (let start = 0; start < 60; start++) {
+      j.m.stopAt = every + start;
+      j.m.log = [];
+      const ok = await new Summaries(j.store).open(TODAY).then(
+        () => true,
+        () => false,
+      );
+      read += j.m.log.filter((l) => l.startsWith('read 20')).length;
+      if (ok) break;
+    }
+    j.m.stopAt = Infinity;
+    expect(made()).toEqual(whole);
+    // A year broken off is read again, never the whole journal again.
+    if (every >= 16) expect(read).toBeLessThan(j.m.files.size * 2);
+  }
+});

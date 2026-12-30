@@ -10,6 +10,8 @@ class Sim: XCTestCase {
         app.launch(); sleep(route == nil ? 4 : 6)
         XCTAssertEqual(app.state, .runningForeground)
     }
+    /** What the rare moments showed last. Quoted, or the launch arguments would be read as a list of their own. */
+    func moments(_ s: String) -> [String] { ["-LTMoments", "\"" + s.replacingOccurrences(of: "\"", with: "\\\"") + "\""] }
     func shot(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
     }
