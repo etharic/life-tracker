@@ -450,3 +450,25 @@ it('knows where everything belongs', () => {
   expect(unitOf('viewer.html', '2026-10')).toBeNull();
   expect(unitOf('Archive/markdown-before-1.39/bank.md', '2026-10')).toBe('Archive/markdown-before-1.39/bank.md');
 });
+
+it('the same month makes the same package whenever it is packed', async () => {
+  await start().run();
+  const real = Date.now;
+  const later = real() + 3 * 3600 * 1000;
+  const RealDate = Date;
+  // JSZip stamps whatever has no date of its own with the time of packing.
+  global.Date = class extends RealDate {
+    constructor(...a: unknown[]) {
+      super(...((a.length ? a : [later]) as [number]));
+    }
+    static now = () => later;
+  } as DateConstructor;
+  try {
+    const other = new Phone();
+    drive.log = [];
+    await insist(other);
+    expect(drive.log.filter((l) => l.startsWith('upload'))).toEqual([]);
+  } finally {
+    global.Date = RealDate;
+  }
+});

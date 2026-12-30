@@ -10,6 +10,7 @@ import { removeCommitment } from '@/state/deletions';
 import { newId, useJournal } from '@/state/journal';
 import { AddButton, CheckRow } from '@/ui/controls';
 import { Divider } from '@/ui/layout';
+import { Fold, Turning } from '@/ui/fold';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { enterRow, exitSoft, layoutMove } from '@/ui/motion';
@@ -139,12 +140,36 @@ export function WeekItems({
       : []),
   ];
   // A past week shows everything as it was; this week folds what is done unless asked to show it.
-  const fold = interactive && !showDone;
-  const shown = fold ? rows.filter((r) => !r.checked || lingering.has(r.key)) : rows;
-  const folded = fold ? rows.filter((r) => r.checked && !lingering.has(r.key)) : [];
+  const shown = interactive ? rows.filter((r) => !r.checked || lingering.has(r.key)) : rows;
+  const folded = interactive ? rows.filter((r) => r.checked && !lingering.has(r.key)) : [];
   // The "+" takes no line of its own: it sits at the end of the "n done" line, or of the last item.
   const plus = interactive && !adding ? <AddButton onPress={() => setAdding(true)} label="Add a commitment" /> : null;
   const place = plusPlace({ interactive, adding, shown: shown.length, folded: folded.length });
+
+  const line = (r: (typeof rows)[number]) => (
+    <SwipeRow
+      enabled={interactive}
+      left={r.remove ? removeAction('Remove') : undefined}
+      onSwipe={() => {
+        haptic.commit();
+        r.remove?.();
+      }}
+    >
+      <CheckRow
+        checked={r.checked}
+        label={r.label}
+        strike
+        readOnly={!interactive}
+        onToggle={() => {
+          if (!r.checked) linger(r.key);
+          r.toggle();
+        }}
+        onLongPress={interactive ? r.menu : undefined}
+        star={r.star}
+        onRemove={interactive ? r.remove : undefined}
+      />
+    </SwipeRow>
+  );
 
   return (
     <View style={padded ? styles.listPadded : styles.list}>
@@ -163,30 +188,7 @@ export function WeekItems({
           <Animated.View key={r.key} entering={enterRow} exiting={exitSoft} layout={layoutMove}>
             {i > 0 ? <Divider inset={INSET} /> : null}
             <View style={styles.line}>
-              <View style={styles.flex}>
-                <SwipeRow
-                  enabled={interactive}
-                  left={r.remove ? removeAction('Remove') : undefined}
-                  onSwipe={() => {
-                    haptic.commit();
-                    r.remove?.();
-                  }}
-                >
-                  <CheckRow
-                    checked={r.checked}
-                    label={r.label}
-                    strike
-                    readOnly={!interactive}
-                    onToggle={() => {
-                      if (!r.checked) linger(r.key);
-                      r.toggle();
-                    }}
-                    onLongPress={interactive ? r.menu : undefined}
-                    star={r.star}
-                    onRemove={interactive ? r.remove : undefined}
-                  />
-                </SwipeRow>
-              </View>
+              <View style={styles.flex}>{line(r)}</View>
               {place === 'last-item' && i === shown.length - 1 ? <View style={styles.plusEnd}>{plus}</View> : null}
             </View>
           </Animated.View>
@@ -200,9 +202,10 @@ export function WeekItems({
               feedback="highlight"
               onPress={() => {
                 haptic.select();
-                setShowDone(true);
+                setShowDone(!showDone);
               }}
-              accessibilityLabel={`Show ${folded.length} done`}
+              accessibilityLabel={`${folded.length} done`}
+              accessibilityState={{ expanded: showDone }}
               containerStyle={styles.flex}
               style={styles.addRow}
             >
@@ -212,9 +215,18 @@ export function WeekItems({
               <T variant="body" tone="ink2" style={styles.flex}>
                 {`${folded.length} done`}
               </T>
+              <Turning open={showDone} />
             </Press>
             {place === 'done-line' ? <View style={styles.plusEnd}>{plus}</View> : null}
           </View>
+          <Fold open={showDone}>
+            {folded.map((r) => (
+              <View key={r.key}>
+                <Divider inset={INSET} />
+                {line(r)}
+              </View>
+            ))}
+          </Fold>
         </>
       ) : null}
       {place === 'own-line' ? (

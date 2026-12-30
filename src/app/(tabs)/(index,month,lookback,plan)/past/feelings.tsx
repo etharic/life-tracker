@@ -1,11 +1,11 @@
 import { router, Stack } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
-  addMonths,
-  addWeeks,
+  addDays,
   dayNumber,
+  daysBetween,
   daysInMonth,
   formatShort,
   formatWeekRange,
@@ -30,6 +30,7 @@ import { FeelingBox, FeelingScale } from '@/ui/feelings';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { Screen, Section } from '@/ui/layout';
+import { BACK_FROM_EDGE, Pager } from '@/ui/pager';
 import { Press } from '@/ui/press';
 import { DayLink } from '@/features/past/day-link';
 import { T } from '@/ui/text';
@@ -37,7 +38,7 @@ import { colors, GUTTER, radius, space, TARGET } from '@/ui/theme';
 
 type Scope = 'week' | 'month' | 'year';
 
-function Pager({
+function Turner({
   title,
   sub,
   onPrev,
@@ -313,6 +314,13 @@ function YearGrid({
   );
 }
 
+const weekNumber = (w: WeekId) => Math.round(daysBetween(WEEK_ZERO, weekMonday(w)) / 7);
+const weekNumbered = (i: number) => weekOf(addDays(WEEK_ZERO, i * 7));
+/** A Monday. */
+const WEEK_ZERO = '2000-01-03';
+const monthNumber = (m: MonthId) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5)) - 1;
+const monthNumbered = (i: number): MonthId => `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
+
 export default function Feelings() {
   const today = useToday();
   const [scope, setScope] = useState<Scope>('month');
@@ -327,38 +335,44 @@ export default function Feelings() {
     else setSelected(d);
   };
 
-  const pager = useMemo(() => {
+  // Every week, month and year has a number, so the ones beside it lie beside it.
+  const at = (() => {
     switch (scope) {
       case 'week':
         return {
           title: `Week ${weekIndexInMonth(week)}`,
           sub: `${formatWeekRange(week)}, ${monthName(monthOf(weekDates(week)[6]))}`,
-          prev: () => setWeek(addWeeks(week, -1)),
-          next: () => setWeek(addWeeks(week, 1)),
-          canNext: weekMonday(addWeeks(week, 1)) <= today,
+          index: weekNumber(week),
+          max: weekNumber(weekOf(today)),
+          go: (i: number) => setWeek(weekNumbered(i)),
         };
       case 'month':
         return {
           title: monthName(month),
           sub: month.slice(0, 4),
-          prev: () => setMonth(addMonths(month, -1)),
-          next: () => setMonth(addMonths(month, 1)),
-          canNext: addMonths(month, 1) <= monthOf(today),
+          index: monthNumber(month),
+          max: monthNumber(monthOf(today)),
+          go: (i: number) => setMonth(monthNumbered(i)),
         };
       case 'year':
         return {
           title: year,
           sub: undefined,
-          prev: () => setYear(String(Number(year) - 1)),
-          next: () => setYear(String(Number(year) + 1)),
-          canNext: Number(year) < Number(today.slice(0, 4)),
+          index: Number(year),
+          max: Number(today.slice(0, 4)),
+          go: (i: number) => setYear(String(i)),
         };
     }
-  }, [scope, week, month, year, today]);
+  })();
+  const turn = (i: number) => {
+    haptic.select();
+    setSelected(null);
+    at.go(i);
+  };
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: 'Feelings', headerLargeTitleEnabled: true }} />
+      <Stack.Screen options={{ title: 'Feelings', headerLargeTitleEnabled: true, ...BACK_FROM_EDGE }} />
       <Segmented
         options={[
           { value: 'week', label: 'Week' },
@@ -371,10 +385,32 @@ export default function Feelings() {
           setSelected(null);
         }}
       />
-      <Pager title={pager.title} sub={pager.sub} onPrev={pager.prev} onNext={pager.next} canNext={pager.canNext} />
-      {scope === 'week' ? <WeekView week={week} selected={selected} today={today} /> : null}
-      {scope === 'month' ? <MonthGrid month={month} selected={selected} today={today} /> : null}
-      {scope === 'year' ? <YearGrid year={year} selected={selected} onSelect={select} today={today} /> : null}
+      <Turner
+        title={at.title}
+        sub={at.sub}
+        onPrev={() => turn(at.index - 1)}
+        onNext={() => turn(at.index + 1)}
+        canNext={at.index < at.max}
+      />
+      <Pager
+        key={scope}
+        fit
+        swipe
+        index={at.index}
+        max={at.max}
+        onIndex={turn}
+        render={(i) => (
+          <View style={styles.page}>
+            {scope === 'week' ? (
+              <WeekView week={weekNumbered(i)} selected={selected} today={today} />
+            ) : scope === 'month' ? (
+              <MonthGrid month={monthNumbered(i)} selected={selected} today={today} />
+            ) : (
+              <YearGrid year={String(i)} selected={selected} onSelect={select} today={today} />
+            )}
+          </View>
+        )}
+      />
       {scope === 'year' ? (
         <Selection date={selected} />
       ) : (
@@ -402,6 +438,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   fill: { flex: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
+  page: { paddingHorizontal: GUTTER },
   pager: { flexDirection: 'row', alignItems: 'center', marginVertical: space.xs },
   pagerMid: { flex: 1 },
   pageBtn: {

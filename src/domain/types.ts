@@ -206,6 +206,8 @@ export interface DefiningIncident {
 
 export interface YearRecord {
   year: string;
+  /** What the owner calls the year, in their own words; empty when it has no name. */
+  name: string;
   /** The defining moment: what defined the year. Its date (optional) is defining.date. */
   defining: DefiningIncident | null;
   /** The month whose highlight became the defining moment. */
@@ -412,6 +414,7 @@ export function emptyYear(year: string): YearRecord {
   return {
     year,
     defining: null,
+    name: '',
     definingFrom: null,
     nextMisogi: null,
     sealedNote: null,

@@ -41,7 +41,7 @@ function Streak({ days, onHold, hint }: { days: number; onHold: (on: boolean) =>
   if (days < 1) return null;
   return (
     <Pressable
-      onPress={() => router.push('/streak?view=1')}
+      onPress={() => router.push('/streak')}
       onLongPress={() => {
         haptic.select();
         held.current = true;

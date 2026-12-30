@@ -152,6 +152,7 @@ export default function RootLayout() {
         <Stack.Screen name="year-review/[year]" options={{ ...modal, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="misogi/[year]" options={modal} />
         <Stack.Screen name="streak" options={{ ...modal, presentation: 'fullScreenModal', animation: 'fade' }} />
+        <Stack.Screen name="closing" options={{ ...modal, presentation: 'fullScreenModal', animation: 'fade' }} />
         <Stack.Screen name="challenge/[kind]/[id]" options={modal} />
         <Stack.Screen name="document/[owner]" options={modal} />
         <Stack.Screen

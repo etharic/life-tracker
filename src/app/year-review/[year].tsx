@@ -16,10 +16,11 @@ import { draftOf, dropDraft, keep, useKept } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { recapSlides } from '@/domain/recap';
 import { Stories } from '@/ui/stories';
-import { Button, Segmented } from '@/ui/controls';
+import { Button, Field, Segmented } from '@/ui/controls';
 import { Flow } from '@/ui/flow';
 import { haptic } from '@/ui/haptics';
 import { Screen, Section } from '@/ui/layout';
+import { MissingPart, NOTHING_MISSING, useMissing } from '@/ui/missing';
 import { ModalHeader } from '@/ui/modal';
 import { enterSoft } from '@/ui/motion';
 import { StepHead } from '@/ui/steps';
@@ -79,6 +80,8 @@ function YearReview() {
   const [defText, setDefText] = useKept(form, 'defText', rec.defining?.text ?? '');
   const [defKey, setDefKey] = useKept<string | null>(form, 'defKey', definingKey(rec.defining, rec.definingFrom));
 
+  const [name, setName] = useKept(form, 'name', rec.name);
+
   const candidates = useMemo(
     () =>
       misogiCandidates(bucket).map((b) => ({
@@ -90,6 +93,17 @@ function YearReview() {
   );
   const [misogiText, setMisogiText] = useKept(form, 'misogiText', rec.nextMisogi?.text ?? '');
   const [misogiPick, setMisogiPick] = useKept<string | null>(form, 'misogiPick', rec.nextMisogi?.link?.id ?? null);
+
+  const asked = steps[index];
+  const missing = useMissing(
+    asked === 'judge' && judged === null
+      ? 'Say whether you did it first'
+      : asked === 'defining' && !defText.trim()
+        ? 'Pick or write the moment first'
+        : asked === 'next' && !misogiText.trim()
+          ? 'Pick or write the challenge first'
+          : null,
+  );
 
   if (!y) return null;
 
@@ -108,6 +122,7 @@ function YearReview() {
     useJournal.getState().updateYear(y, (r) => {
       r.defining = defining;
       r.definingFrom = from;
+      r.name = name.trim();
     });
     go();
   };
@@ -127,6 +142,7 @@ function YearReview() {
     const step = steps[at];
     let body: React.ReactNode = null;
     let footer: React.ReactNode = null;
+    const waits = at === index ? missing : NOTHING_MISSING;
     const head = (title: string, prompt?: string) => <StepHead title={title} prompt={prompt} />;
 
     if (step === 'note' && lastNote) {
@@ -147,14 +163,16 @@ function YearReview() {
           <T variant="subhead" weight="600" tone="ink2">
             Did you do it?
           </T>
-          <Segmented<'yes' | 'no' | 'unanswered'>
-            options={[
-              { value: 'yes', label: 'Done' },
-              { value: 'no', label: 'Not this time' },
-            ]}
-            value={judged === false ? 'no' : judged === true ? 'yes' : 'unanswered'}
-            onChange={(v) => setJudged(v === 'yes')}
-          />
+          <MissingPart of={waits}>
+            <Segmented<'yes' | 'no' | 'unanswered'>
+              options={[
+                { value: 'yes', label: 'Done' },
+                { value: 'no', label: 'Not this time' },
+              ]}
+              value={judged === false ? 'no' : judged === true ? 'yes' : 'unanswered'}
+              onChange={(v) => setJudged(v === 'yes')}
+            />
+          </MissingPart>
           {last.done === true && last.doneOn ? (
             <T variant="footnote" tone="ink2">{`You marked it done on ${formatFull(last.doneOn)}.`}</T>
           ) : null}
@@ -163,7 +181,7 @@ function YearReview() {
       footer = (
         <Button
           title="Next"
-          disabled={judged === null}
+          missing={missing}
           onPress={async () => {
             if (judged === null) return;
             if (judged !== last.done) await judgeMisogi(y, judged, last.doneOn ?? undefined);
@@ -175,55 +193,68 @@ function YearReview() {
       body = (
         <>
           {head(NAMES.defining, `Which moment defined ${y}?`)}
-          <SuggestPicker
-            label="In a line"
-            items={suggestions}
-            value={defText}
-            from={defKey}
-            onChange={(t, from) => {
-              setDefText(t);
-              setDefKey(from?.key ?? null);
-            }}
-            placeholder="Something you achieved, or something that happened to you"
-            heading={`From ${y}`}
-            multiline
+          <MissingPart of={waits}>
+            <SuggestPicker
+              label="In a line"
+              items={suggestions}
+              value={defText}
+              from={defKey}
+              onChange={(t, from) => {
+                setDefText(t);
+                setDefKey(from?.key ?? null);
+              }}
+              placeholder="Something you achieved, or something that happened to you"
+              heading={`From ${y}`}
+              multiline
+            />
+          </MissingPart>
+          <Field
+            label="A name for the year"
+            value={name}
+            onChangeText={setName}
+            placeholder="Optional"
+            limit={60}
+            returnKeyType="done"
+            autoCapitalize="sentences"
           />
           <T variant="footnote" tone="ink2">
             A date, notes and photos can be added to it later in Look back.
           </T>
         </>
       );
-      footer = <Button title="Next" disabled={!defText.trim()} onPress={saveDefining} />;
+      footer = <Button title="Next" missing={missing} onPress={saveDefining} />;
     } else if (step === 'next') {
       body = (
         <>
           {head(misogiOf(nextYear), `One hard thing to do in ${nextYear}. Plan shows it all year.`)}
-          <SuggestPicker
-            label="The challenge"
-            items={candidates}
-            value={misogiText}
-            from={misogiPick ? `bucket:${misogiPick}` : null}
-            onChange={(t, from) => {
-              setMisogiText(t);
-              setMisogiPick(from ? from.key.slice('bucket:'.length) : null);
-            }}
-            placeholder="Climb a 4,000 m peak"
-            heading="From your bucket list"
-            footer={
-              !misogiPick && misogiText.trim() ? (
-                <T variant="footnote" tone="ink2">
-                  It will be added to your bucket list.
-                </T>
-              ) : null
-            }
-          />
+          <MissingPart of={waits}>
+            <SuggestPicker
+              label="The challenge"
+              items={candidates}
+              value={misogiText}
+              from={misogiPick ? `bucket:${misogiPick}` : null}
+              onChange={(t, from) => {
+                setMisogiText(t);
+                setMisogiPick(from ? from.key.slice('bucket:'.length) : null);
+              }}
+              placeholder="Climb a 4,000 m peak"
+              heading="From your bucket list"
+              footer={
+                !misogiPick && misogiText.trim() ? (
+                  <T variant="footnote" tone="ink2">
+                    It will be added to your bucket list.
+                  </T>
+                ) : null
+              }
+            />
+          </MissingPart>
         </>
       );
       footer = (
         <View style={styles.footer}>
           <Button
             title="Next"
-            disabled={!misogiText.trim()}
+            missing={missing}
             onPress={async () => {
               await commitNextMisogi(y, misogiText, misogiPick);
               go();
@@ -260,7 +291,7 @@ function YearReview() {
       body = (
         <Animated.View entering={enterSoft} style={styles.end}>
           <T variant="pageTitle" accessibilityRole="header">
-            {y}
+            {saved.name ? `${y}, ${saved.name}` : y}
           </T>
           <View style={styles.endLines}>
             {saved.defining ? <T variant="journalTitle">{saved.defining.text}</T> : null}

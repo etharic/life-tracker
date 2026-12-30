@@ -1,10 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Settings, StyleSheet, View } from 'react-native';
+import { Keyboard, Settings, StyleSheet, View } from 'react-native';
 
 import { formatLong, isISODate } from '@/domain/dates';
 import { isFilled } from '@/domain/lines';
-import { runEndingToday } from '@/domain/progress';
 import type { ISODate } from '@/domain/types';
 import { ChallengesRow } from '@/features/day/challenges-tile';
 import { useActiveChallenges } from '@/features/day/day-layout';
@@ -26,19 +25,18 @@ import { whole } from '@/features/whole';
 const TITLE_LIMIT = 80;
 
 /**
- * The run that today's entry makes, when it deserves the streak moment: today counts with what is
- * being saved, the run is at least two days, and the moment has not been shown today. Remembered
- * on the phone only (it is not part of the journal).
+ * Whether saving today's entry ends on its closing page: once a day, and only when there is
+ * something to show on it. Remembered on the phone only (it is not part of the journal).
  */
-function streakMoment(today: ISODate, title: string, writing: string): number {
-  if (Settings.get('LTStreakShown') === today) return 0;
-  const { lines } = useJournal.getState();
-  const counts = isFilled(lines, today) || title.trim() !== '' || writing.trim() !== '';
-  if (!counts) return 0;
-  const n = runEndingToday(today, (d) => d === today || isFilled(lines, d));
-  if (n < 2) return 0;
+function closes(today: ISODate, title: string, writing: string): boolean {
+  if (Settings.get('LTStreakShown') === today) return false;
+  const { lines, days } = useJournal.getState();
+  const hard = (days[today]?.feeling ?? 10) <= 3;
+  const said = title.trim() !== '';
+  // After a hard day there is only the title: without one, nothing.
+  if (hard ? !said : !said && !writing.trim() && !isFilled(lines, today)) return false;
   Settings.set({ LTStreakShown: today });
-  return n;
+  return true;
 }
 
 function CloseDaySheet() {
@@ -61,11 +59,11 @@ function CloseDaySheet() {
   });
 
   const save = () => {
-    // Closing today in a way that keeps a run going earns the streak moment, once a day.
-    const run = date === today ? streakMoment(today, title, writing) : 0;
-    if (run) {
+    if (date === today && closes(today, title, writing)) {
       haptic.commit();
-      router.replace(`/streak?n=${run}`);
+      // Its colour runs out from this button, wherever the keyboard has lifted it to.
+      const top = Keyboard.metrics()?.screenY;
+      router.replace(`/closing?date=${date}${top ? `&y=${Math.round(top - 44)}` : ''}`);
       return;
     }
     haptic.success();

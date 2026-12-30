@@ -40,6 +40,7 @@ export function parseYear(text: string, fallback: string): YearRecord {
   const from = str(obj(data.defining_from).month_highlight);
   return {
     year,
+    name: str(data.name).trim(),
     defining,
     definingFrom: defining && /^\d{4}-\d{2}$/.test(from) ? from : null,
     nextMisogi: parseNextMisogi(data.next_misogi),
@@ -55,6 +56,7 @@ export function parseYear(text: string, fallback: string): YearRecord {
       'format',
       'attachments',
       'year',
+      'name',
       'defining_incident',
       'defining_from',
       'next_misogi',
@@ -68,6 +70,7 @@ export function parseYear(text: string, fallback: string): YearRecord {
 
 export function serializeYear(y: YearRecord): string {
   const data: Record<string, unknown> = { format: FORMAT, year: y.year };
+  if (y.name) data.name = y.name;
   if (y.defining) {
     data.defining_incident = {
       text: y.defining.text,

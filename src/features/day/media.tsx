@@ -1,8 +1,8 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, StyleSheet, View, type ViewInstance } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import type { ISODate, MediaRef } from '@/domain/types';
@@ -11,6 +11,7 @@ import { isHere, mediaUri, removeMedia, smallUri } from '@/state/media';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { enterPop, exitSoft, layoutMove } from '@/ui/motion';
+import { PhotoView, type Place } from '@/ui/photo-view';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, radius, space } from '@/ui/theme';
@@ -93,21 +94,48 @@ export function PhotoThumb({
   onRemove?: () => void;
 }) {
   const here = isHere(date, media);
+  const small = smallUri(date, media) ?? undefined;
+  const uri = here ? mediaUri(date, media) : null;
+  const thumb = useRef<ViewInstance>(null);
+  const [ratio, setRatio] = useState(4 / 3);
+  // Where it grows from: measured as it is tapped, so it is right wherever the page has scrolled to.
+  const [open, setOpen] = useState<Place | null>(null);
+  const grow = () =>
+    thumb.current?.measureInWindow((x, y, width, height) => {
+      haptic.select();
+      setOpen({ x, y, width, height });
+    });
   return (
-    <Press
-      onPress={here ? undefined : () => openInGoogle(media)}
-      onLongPress={onRemove}
-      accessibilityLabel="Photo"
-      accessibilityHint={here ? (onRemove ? 'Long press to remove' : undefined) : IN_GOOGLE}
-    >
-      <Image
-        source={{ uri: smallUri(date, media) ?? undefined }}
-        style={[styles.photo, { width: size, height: size }]}
-        contentFit="cover"
-        recyclingKey={media.path}
-        transition={120}
-      />
-    </Press>
+    <>
+      <Press
+        onPress={uri ? grow : () => openInGoogle(media)}
+        onLongPress={onRemove}
+        accessibilityLabel="Photo"
+        accessibilityHint={uri ? (onRemove ? 'Shows it whole. Long press to remove' : 'Shows it whole') : IN_GOOGLE}
+      >
+        {/* Its place stays empty while the picture itself is on the screen. */}
+        <View ref={thumb} collapsable={false} style={open ? styles.away : undefined}>
+          <Image
+            source={{ uri: small }}
+            style={[styles.photo, { width: size, height: size }]}
+            contentFit="cover"
+            recyclingKey={media.path}
+            transition={120}
+            onLoad={(e) => e.source.height > 0 && setRatio(e.source.width / e.source.height)}
+          />
+        </View>
+      </Press>
+      {open && uri ? (
+        <PhotoView
+          from={open}
+          round={radius.control}
+          uri={uri}
+          small={small}
+          ratio={ratio}
+          onClosed={() => setOpen(null)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -193,6 +221,7 @@ export function MediaStrip({ date, media, editable }: { date: ISODate; media: Me
 }
 
 const styles = StyleSheet.create({
+  away: { opacity: 0 },
   strip: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, alignItems: 'center' },
   photo: { borderRadius: radius.control, backgroundColor: colors.fill },
   audio: {

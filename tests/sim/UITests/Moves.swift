@@ -56,6 +56,51 @@ final class Moves: Sim {
         open("/year-review/\(y)", ["-LTStep", "0"]); shot("review step"); button("Next").tap(); sleep(1); shot("review next")
         open("/month-close/\(y)-12", ["-LTStep", "1"]); film("close month next") { button("Next").tap(); sleep(1) }; shot("close month 2")
     }
+    func test6Cards() {
+        open()
+        let goal = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Goal: '")).element(boundBy: 1)
+        let hobby = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Hobby: '")).element(boundBy: 1)
+        film("goal card") { goal.tap(); usleep(700_000); goal.tap(); usleep(500_000) }
+        film("hour card") { hobby.tap(); usleep(700_000) }; shot("hour card"); hobby.tap(); sleep(1)
+        goal.tap(); sleep(1); shot("goal card")
+    }
+    func test7Closing() {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+        open("/close-day/\(f.string(from: Date()))")
+        let t = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
+        t.tap(); t.typeText("Walked home in the snow"); sleep(1); shot("journal keyboard")
+        film("closing page") { button("Save").tap(); sleep(2) }
+        shot("closing page"); at(0.5, 0.2).tap(); sleep(1); shot("closed")
+        app.buttons.matching(NSPredicate(format: "label ENDSWITH '-day streak'")).firstMatch.tap(); sleep(2); shot("streak")
+    }
+    func test8Time() {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+        let y = f.string(from: Date().addingTimeInterval(-86400))
+        open("/day/\(y)"); shot("yesterday")
+        film("day before") { at(0.8, 0.5).press(forDuration: 0.02, thenDragTo: at(0.3, 0.5), withVelocity: 900, thenHoldForDuration: 0); sleep(1) }
+        shot("last day gives"); at(0.3, 0.5).press(forDuration: 0.02, thenDragTo: at(0.8, 0.5), withVelocity: 900, thenHoldForDuration: 0); sleep(1); shot("the day before")
+        at(0.01, 0.5).press(forDuration: 0.02, thenDragTo: at(0.8, 0.5), withVelocity: 900, thenHoldForDuration: 0); sleep(1); shot("edge goes back")
+        open("/past/feelings"); shot("feelings month")
+        film("month before") { at(0.3, 0.5).press(forDuration: 0.02, thenDragTo: at(0.8, 0.5), withVelocity: 900, thenHoldForDuration: 0); sleep(1) }
+        shot("feelings month before"); button("Week").tap(); sleep(1); shot("feelings week"); button("Year").tap(); sleep(1); shot("feelings year")
+        open("/(tabs)/(month)/month"); shot("month")
+        film("earlier month") { at(0.3, 0.3).press(forDuration: 0.02, thenDragTo: at(0.8, 0.3), withVelocity: 900, thenHoldForDuration: 0); sleep(1) }
+        shot("earlier month")
+    }
+    func test9Hold() {
+        open("/(tabs)/(month)/month")
+        let rule = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Kevin'")).element(boundBy: 1)
+        film("hold too short") { rule.press(forDuration: 0.4); usleep(500_000) }
+        film("hold") { rule.press(forDuration: 1.1); sleep(1) }; shot("held")
+    }
+    func testAPhoto() {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+        open("/day/\(f.string(from: Date().addingTimeInterval(-86400)))")
+        let p = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Photo'")).firstMatch
+        film("photo grows") { p.tap(); sleep(1) }; shot("photo")
+        film("photo dragged home") { at(0.5, 0.5).press(forDuration: 0.05, thenDragTo: at(0.5, 0.8), withVelocity: 700, thenHoldForDuration: 0); sleep(1) }
+        shot("photo home")
+    }
     func week() -> String {
         var c = Calendar(identifier: .iso8601); c.timeZone = .current
         let d = c.dateComponents([.yearForWeekOfYear, .weekOfYear], from: Date())

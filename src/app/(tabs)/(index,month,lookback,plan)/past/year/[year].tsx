@@ -41,7 +41,7 @@ function YearPage() {
 
   return (
     <>
-      <Stack.Screen options={{ title: y, headerLargeTitleEnabled: true }} />
+      <Stack.Screen options={{ title: rec.name ? `${y}, ${rec.name}` : y, headerLargeTitleEnabled: true }} />
       <Screen>
         <View style={styles.groups}>
           <Group

@@ -1,5 +1,4 @@
 import { Stack } from 'expo-router';
-import { useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { connectDrive, disconnectDrive, syncNow, useSync } from '@/sync/scheduler';
@@ -8,6 +7,7 @@ import { Icon } from '@/ui/icon';
 import { Explainer, Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
+import { WorkButton } from '@/ui/work-button';
 
 /** What connecting does, said once before the sign-in, as Google asks apps to explain access. */
 const WHAT = [
@@ -27,19 +27,14 @@ const WHAT = [
 /** Google Drive: one sign-in, then the copy is kept without a thought. Disconnecting deletes nothing. */
 export default function DriveScreen() {
   const sync = useSync();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
+  const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
   const connect = async () => {
-    setBusy(true);
-    setError(null);
     try {
       await connectDrive();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setError(/cancel/i.test(msg) ? null : msg);
-    } finally {
-      setBusy(false);
+      // Closed by the person themselves: nothing to report.
+      if (/cancel/i.test(why(e))) return false;
+      throw e;
     }
   };
 
@@ -117,18 +112,7 @@ export default function DriveScreen() {
             </View>
           </Section>
           {sync.available ? (
-            <View style={styles.gap}>
-              <Button
-                title={busy ? 'Signing in' : 'Sign in with Google'}
-                onPress={() => void connect()}
-                disabled={busy}
-              />
-              {sync.error || error ? (
-                <T variant="subhead" tone="ink2">
-                  {error ?? sync.error}
-                </T>
-              ) : null}
-            </View>
+            <WorkButton title="Sign in with Google" working="Signing in" failed={why} work={connect} />
           ) : (
             <T variant="subhead" tone="ink2">
               This build of Life-Tracker has no Google sign-in. The next update brings it.

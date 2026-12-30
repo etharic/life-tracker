@@ -10,6 +10,7 @@ import { useJournal } from '@/state/journal';
 import { Button } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
 import { Screen, ScreenHeader } from '@/ui/layout';
+import { MissingPart, useMissing } from '@/ui/missing';
 import { ModalHeader } from '@/ui/modal';
 import { SuggestPicker } from '@/ui/suggest-picker';
 import { T } from '@/ui/text';
@@ -37,6 +38,7 @@ function SetMisogi() {
   );
   const [text, setText] = useKept(`misogi:${y}`, 'text', rec?.nextMisogi?.text ?? '');
   const [pick, setPick] = useKept<string | null>(`misogi:${y}`, 'pick', rec?.nextMisogi?.link?.id ?? null);
+  const missing = useMissing(text.trim() ? null : 'Pick or write the challenge first');
   if (!y) return null;
   const next = String(Number(y) + 1);
 
@@ -50,28 +52,30 @@ function SetMisogi() {
   return (
     <Room style={styles.fill}>
       <ModalHeader title="" onClose={() => router.back()} />
-      <Screen footer={<Button title="Save" disabled={!text.trim()} onPress={() => void save()} />}>
+      <Screen footer={<Button title="Save" missing={missing} onPress={() => void save()} />}>
         <ScreenHeader overline="One hard thing for the year" title={misogiOf(next)} />
         <T variant="body">{`One hard thing to do in ${next}. Plan shows it all year.`}</T>
-        <SuggestPicker
-          label="The challenge"
-          items={items}
-          value={text}
-          from={pick ? `bucket:${pick}` : null}
-          onChange={(t, from) => {
-            setText(t);
-            setPick(from ? from.key.slice('bucket:'.length) : null);
-          }}
-          placeholder="Climb a 4,000 m peak"
-          heading="From your bucket list"
-          footer={
-            !pick && text.trim() ? (
-              <T variant="footnote" tone="ink2">
-                It will be added to your bucket list.
-              </T>
-            ) : null
-          }
-        />
+        <MissingPart of={missing}>
+          <SuggestPicker
+            label="The challenge"
+            items={items}
+            value={text}
+            from={pick ? `bucket:${pick}` : null}
+            onChange={(t, from) => {
+              setText(t);
+              setPick(from ? from.key.slice('bucket:'.length) : null);
+            }}
+            placeholder="Climb a 4,000 m peak"
+            heading="From your bucket list"
+            footer={
+              !pick && text.trim() ? (
+                <T variant="footnote" tone="ink2">
+                  It will be added to your bucket list.
+                </T>
+              ) : null
+            }
+          />
+        </MissingPart>
       </Screen>
     </Room>
   );

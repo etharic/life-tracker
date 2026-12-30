@@ -17,8 +17,8 @@ const STATE = '.copy.json';
 const OUT = '.out';
 const WEEK = 7 * 24 * 3600 * 1000;
 const YEAR = 365 * 24 * 3600 * 1000;
-/** In the zip, so that the same files always make the same package. */
-const DATE = new Date('2000-01-01T00:00:00Z');
+/** In the zip, so that the same files always make the same package (a folder entry would carry the time of packing). */
+const SAME = { date: new Date('2000-01-01T00:00:00Z'), createFolders: false } as const;
 
 interface Sent {
   id: string;
@@ -213,8 +213,8 @@ export class Copy {
           if (s.lost?.includes(path)) continue;
           return 'later';
         }
-        zip.file(path, text, { date: DATE });
-      } else zip.file(path, (await this.store.readBase64(path)) ?? '', { base64: true, date: DATE });
+        zip.file(path, text, SAME);
+      } else zip.file(path, (await this.store.readBase64(path)) ?? '', { base64: true, ...SAME });
       n++;
     }
     const out = `${OUT}/${month}.zip`;

@@ -1,6 +1,5 @@
 import { Stack } from 'expo-router';
-import { useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActionSheetIOS } from 'react-native';
 
 import { backupLine } from '@/domain/prompts';
 import { confirmBackup, exportZip } from '@/export/run';
@@ -8,11 +7,9 @@ import { useToday } from '@/features/hooks';
 import { useJournal } from '@/state/journal';
 import { logError } from '@/storage/error-log';
 import { Boxed } from '@/ui/boxed';
-import { Button } from '@/ui/controls';
-import { haptic } from '@/ui/haptics';
 import { Explainer, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
-import { colors, space } from '@/ui/theme';
+import { WorkButton, type Tell } from '@/ui/work-button';
 
 /** The share sheet cannot tell a saved copy from a cancelled one, so the owner is asked. */
 function askSaved(): Promise<boolean> {
@@ -27,26 +24,15 @@ function askSaved(): Promise<boolean> {
 function ExportPage() {
   const settings = useJournal((s) => s.settings);
   const today = useToday();
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [failed, setFailed] = useState(false);
-
-  const save = async () => {
-    setBusy(true);
-    setFailed(false);
-    setProgress(0);
+  const save = async (tell: Tell) => {
     try {
-      await exportZip(setProgress);
-      if (await askSaved()) {
-        confirmBackup();
-        haptic.success();
-      }
+      await exportZip((percent) => tell(percent / 100, `Packing the journal, ${Math.round(percent)}%`));
     } catch (e) {
       logError(e, 'background');
-      setFailed(true);
-    } finally {
-      setBusy(false);
+      throw e;
     }
+    if (!(await askSaved())) return false;
+    confirmBackup();
   };
 
   return (
@@ -58,27 +44,17 @@ function ExportPage() {
       </Explainer>
       <T variant="headline">{backupLine(settings, today)}</T>
       <Section>
-        {busy ? (
-          <View style={styles.busy}>
-            <ActivityIndicator color={colors.accent} />
-            <T variant="subhead" tone="ink2">{`Packing the journal${progress ? `, ${Math.round(progress)}%` : ''}`}</T>
-          </View>
-        ) : (
-          <Button
-            title={failed ? 'Try again' : 'Save the ZIP'}
-            icon="square.and.arrow.up"
-            onPress={() => void save()}
-          />
-        )}
+        <WorkButton
+          title="Save the ZIP"
+          icon="square.and.arrow.up"
+          working="Packing the journal"
+          failed="The ZIP was not finished."
+          work={save}
+        />
       </Section>
-      {failed ? <T variant="body">The ZIP was not finished.</T> : null}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  busy: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 54 },
-});
 
 /** This page keeps the boxed design it had (see ui/boxed). */
 export default function BackupScreen() {

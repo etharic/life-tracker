@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import type { RingStat } from '@/domain/progress';
-import { CATEGORY_LABEL, formatHours, type Choice, type MonthSetup } from '@/domain/types';
+import { CATEGORY_LABEL, formatHours, type Choice, type MonthId, type MonthSetup } from '@/domain/types';
 import { useItemStreak } from '@/features/hooks';
 import { Bar, DayStrip, Ring } from '@/ui/charts';
 import { StarBadge } from '@/ui/controls';
@@ -15,6 +15,8 @@ import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { enterRow, exitSoft, layoutMove } from '@/ui/motion';
 import { colors, radius, space } from '@/ui/theme';
+
+import { useSeen } from './seen';
 
 function choiceOf(setup: MonthSetup, stat: RingStat): Choice {
   return stat.category in setup.goals
@@ -84,16 +86,43 @@ function RingDetail({ setup, stat }: { setup: MonthSetup; stat: RingStat }) {
   );
 }
 
+/** A ring that moves to its new number the first time it is seen after it changed. */
+function SeenRing({
+  month,
+  kind,
+  stat,
+  size,
+}: {
+  month: MonthId;
+  kind: 'goal' | 'hobby';
+  stat: RingStat;
+  size: number;
+}) {
+  const percent = useSeen(month, stat.category, stat.percent);
+  const hours = useSeen(month, `${stat.category} h`, stat.hours ?? -1);
+  return (
+    <Ring
+      color={kind === 'goal' ? 'accent' : 'hobby'}
+      percent={percent}
+      size={size}
+      stroke={size > 58 ? 6.5 : 5.5}
+      label={stat.hours != null && hours >= 0 ? `${Number.isInteger(hours) ? hours : hours.toFixed(1)}h` : undefined}
+    />
+  );
+}
+
 /**
  * The four goals or the four hobbies of a month on one ribbon (ember for goals, sage for hobbies).
  * Tap a ring for its days.
  */
 export function RingGroup({
+  month,
   label,
   kind,
   setup,
   stats,
 }: {
+  month: MonthId;
   label: string;
   kind: 'goal' | 'hobby';
   setup: MonthSetup;
@@ -129,13 +158,7 @@ export function RingGroup({
                 style={[styles.ringCell, isOpen && styles.ringOpen]}
               >
                 <View>
-                  <Ring
-                    color={kind === 'goal' ? 'accent' : 'hobby'}
-                    percent={s.percent}
-                    size={ringSize}
-                    stroke={ringSize > 58 ? 6.5 : 5.5}
-                    label={s.hours != null ? `${Number.isInteger(s.hours) ? s.hours : s.hours.toFixed(1)}h` : undefined}
-                  />
+                  <SeenRing month={month} kind={kind} stat={s} size={ringSize} />
                   {/* The priority goal and the skill hobby: a star on the ring's corner. */}
                   {starred ? <StarBadge color={tint} top={-2} right={-2} /> : null}
                 </View>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -12,6 +12,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { landing, rubber } from './gesture-math';
 import { appleSpring } from './motion';
+import { GUTTER } from './theme';
 
 /** One page to the next: under 0.3 s to the eye, no overshoot. */
 const TURN = appleSpring(0.34);
@@ -28,6 +29,11 @@ interface Props {
   max?: number;
   /** Follows a finger sideways. Off, it only moves when `index` changes (step by step pages). */
   swipe?: boolean;
+  /**
+   * The pages lie inside a page that scrolls and are as tall as what is on them; the height goes from one's to the
+   * other's along with the finger. Without it they fill the room there is, and each scrolls by itself.
+   */
+  fit?: boolean;
   render: (i: number) => ReactNode;
 }
 
@@ -36,7 +42,7 @@ interface Props {
  * a finger move that same value, so a page still sliding can be caught, turned round or sent on
  * without a jump. Only the page shown is kept, with the ones beside it when they can be swiped to.
  */
-export function Pager({ index, onIndex, min = -Infinity, max = Infinity, swipe, render }: Props) {
+export function Pager({ index, onIndex, min = -Infinity, max = Infinity, swipe, fit, render }: Props) {
   const { width } = useWindowDimensions();
   const at = useSharedValue(index);
   const goal = useSharedValue(index);
@@ -119,17 +125,43 @@ export function Pager({ index, onIndex, min = -Infinity, max = Infinity, swipe, 
     },
   });
 
+  // How tall each page is, as they are drawn. Until the first is known it simply takes its room.
+  const tall = useSharedValue<Record<number, number>>({});
+  const [known, setKnown] = useState(false);
+  const measured = (i: number, h: number) => {
+    tall.set({ ...tall.get(), [i]: h });
+    if (i === index) setKnown(true);
+  };
+  const room = useAnimatedStyle(() => {
+    if (!fit) return {};
+    const all = tall.get();
+    const v = at.get();
+    const a = Math.floor(v);
+    const near = all[Math.round(v)] ?? all[goal.get()];
+    const from = all[a] ?? near;
+    const to = all[a + 1] ?? near;
+    return from === undefined || to === undefined ? {} : { height: from + (to - from) * (v - a) };
+  });
+
   const lo = Math.max(min, swipe && ready ? Math.min(span.from, index - 1) : span.from);
   const hi = Math.min(max, swipe && ready ? Math.max(span.to, index + 1) : span.to);
   const pages = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k);
   const body = (
-    <View style={styles.fill}>
+    <Animated.View style={fit ? [styles.fit, room] : styles.fill}>
       {pages.map((i) => (
-        <Page key={i} i={i} at={at} width={width} shown={i === index}>
+        <Page
+          key={i}
+          i={i}
+          at={at}
+          width={width}
+          shown={i === index}
+          fit={fit ? (known ? 'over' : 'first') : undefined}
+          onTall={fit ? (h) => measured(i, h) : undefined}
+        >
           {render(i)}
         </Page>
       ))}
-    </View>
+    </Animated.View>
   );
   return swipe ? <GestureDetector gesture={pan}>{body}</GestureDetector> : body;
 }
@@ -139,18 +171,24 @@ function Page({
   at,
   width,
   shown,
+  fit,
+  onTall,
   children,
 }: {
   i: number;
   at: SharedValue<number>;
   width: number;
   shown: boolean;
+  /** As tall as it is: the first page in its own room, then all of them over one another. */
+  fit?: 'first' | 'over';
+  onTall?: (height: number) => void;
   children: ReactNode;
 }) {
   const place = useAnimatedStyle(() => ({ transform: [{ translateX: (i - at.get()) * width }] }));
   return (
     <Animated.View
-      style={[StyleSheet.absoluteFill, place]}
+      style={[!fit ? StyleSheet.absoluteFill : fit === 'over' || !shown ? styles.over : null, place]}
+      onLayout={onTall ? (e) => onTall(e.nativeEvent.layout.height) : undefined}
       pointerEvents={shown ? 'auto' : 'none'}
       accessibilityElementsHidden={!shown}
     >
@@ -159,4 +197,15 @@ function Page({
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1, overflow: 'hidden' } });
+const styles = StyleSheet.create({
+  fill: { flex: 1, overflow: 'hidden' },
+  // Reaches the screen's edges from inside a page's margins; each page brings the margins back.
+  fit: { marginHorizontal: -GUTTER, overflow: 'hidden' },
+  over: { position: 'absolute', top: 0, left: 0, right: 0 },
+});
+
+/**
+ * For a page with sideways pages on it: only a touch from the screen's left edge goes back
+ * (iOS 26 would otherwise take a swipe from anywhere).
+ */
+export const BACK_FROM_EDGE = { gestureResponseDistance: { end: BACK_EDGE } } as const;

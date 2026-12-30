@@ -348,7 +348,7 @@ export function DefiningList() {
               <Press
                 feedback="highlight"
                 onPress={() => router.push(`/past/year/${y}`)}
-                accessibilityLabel={[y, title, sub].filter(Boolean).join(', ')}
+                accessibilityLabel={[y, years[y]?.name, title, sub].filter(Boolean).join(', ')}
                 accessibilityHint="Opens the year"
               >
                 <View style={styles.timeline}>
@@ -356,6 +356,11 @@ export function DefiningList() {
                     {y}
                   </T>
                   <View style={styles.flex}>
+                    {years[y]?.name ? (
+                      <T variant="subhead" weight="600" tone="accent">
+                        {years[y].name}
+                      </T>
+                    ) : null}
                     <T variant="journalBody" tone={d ? 'ink' : 'ink3'}>
                       {title}
                     </T>

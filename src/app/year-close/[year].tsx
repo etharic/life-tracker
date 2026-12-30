@@ -15,6 +15,7 @@ import { useJournal } from '@/state/journal';
 import { Button, Field, TextAction } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
 import { Screen, ScreenHeader, Section } from '@/ui/layout';
+import { MissingPart, useMissing } from '@/ui/missing';
 import { ModalHeader } from '@/ui/modal';
 import { SuggestPicker } from '@/ui/suggest-picker';
 import { T } from '@/ui/text';
@@ -46,6 +47,8 @@ function DefiningMoment() {
   const [key, setKey] = useKept<string | null>(form, 'key', definingKey(rec.defining, rec.definingFrom));
   const asked = isISODate(params.date) && params.date.startsWith(`${y}-`) ? params.date : null;
   const [date, setDate] = useKept<ISODate | null>(form, 'date', rec.defining?.date ?? asked);
+  const [name, setName] = useKept(form, 'name', rec.name);
+  const missing = useMissing(text.trim() ? null : 'Pick or write the moment first');
   const [notes, setNotes] = useKept(form, 'notes', rec.notes);
 
   if (!y) return null;
@@ -59,6 +62,7 @@ function DefiningMoment() {
       r.defining = defining;
       r.definingFrom = from;
       r.notes = notes.trim();
+      r.name = name.trim();
     });
     dropDraft(form);
     haptic.success();
@@ -71,21 +75,23 @@ function DefiningMoment() {
   return (
     <Room style={styles.fill}>
       <ModalHeader title="" onClose={() => router.back()} />
-      <Screen footer={<Button title="Save" onPress={save} disabled={!text.trim()} />}>
+      <Screen footer={<Button title="Save" onPress={save} missing={missing} />}>
         <ScreenHeader overline={y} title={NAMES.defining} />
-        <SuggestPicker
-          label={`Which moment defined ${y}?`}
-          items={items}
-          value={text}
-          from={key}
-          onChange={(t, from) => {
-            setText(t);
-            setKey(from?.key ?? null);
-          }}
-          placeholder="Something you achieved, or something that happened to you"
-          heading={`From ${y}`}
-          multiline
-        />
+        <MissingPart of={missing}>
+          <SuggestPicker
+            label={`Which moment defined ${y}?`}
+            items={items}
+            value={text}
+            from={key}
+            onChange={(t, from) => {
+              setText(t);
+              setKey(from?.key ?? null);
+            }}
+            placeholder="Something you achieved, or something that happened to you"
+            heading={`From ${y}`}
+            multiline
+          />
+        </MissingPart>
 
         <Section>
           <View style={styles.dateRow}>
@@ -124,6 +130,16 @@ function DefiningMoment() {
             <MediaEditor owner={y} media={rec.media} />
           </View>
         </Section>
+
+        <Field
+          label="A name for the year"
+          value={name}
+          onChangeText={setName}
+          placeholder="Optional"
+          limit={60}
+          returnKeyType="done"
+          autoCapitalize="sentences"
+        />
       </Screen>
     </Room>
   );
