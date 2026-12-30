@@ -48,8 +48,11 @@ jobs:
         run: |
           R=$(ls -d /Library/Developer/CoreSimulator/Volumes/*/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS*.simruntime | tail -1)
           mkdir -p out
-          for f in $(find "$R" -iname '*HealthKitConstants*' 2>/dev/null | head -3); do plutil -convert xml1 -o - "$f"; done > out/health-names.xml || true
-          grep -ioE 'daylight|exercise (time|minutes)|resting heart rate|vo2 max|heart rate variability' out/health-names.xml | sort -u || true
+          find "$R" -ipath '*health*' \( -name '*.loctable' -o -path '*/en.lproj/*.strings' \) -print0 2>/dev/null | xargs -0 grep -laE 'Time in Daylight|Resting Heart Rate' | head -12 | while read -r f; do
+            echo "== ${f#"$R"}"
+            plutil -extract en xml1 -o - "$f" 2>/dev/null || plutil -convert xml1 -o - "$f"
+          done > out/health-names.xml || true
+          grep -iE -B1 'daylight|exercise (time|minutes)|resting heart rate|vo2 max|cardio fitness|heart rate variability' out/health-names.xml | grep -v '^--' | cut -c1-160 | head -60 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: out, path: out, if-no-files-found: ignore }

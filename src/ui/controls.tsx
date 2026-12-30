@@ -1,6 +1,6 @@
 import { SegmentedControl } from '@expo/ui/community/segmented-control';
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, TextInput, View, type ColorValue, type TextInputProps } from 'react-native';
+import { StyleSheet, View, type ColorValue, type TextInputProps } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { haptic } from './haptics';
@@ -9,6 +9,7 @@ import type { Missing } from './missing';
 import { colorEase, enterRow, exitSoft, POP, RM } from './motion';
 import { Press } from './press';
 import { T } from './text';
+import { TextField } from './text-field';
 import { useBoxed } from './boxed';
 import { colors, radius, space, TARGET, type, usePalette } from './theme';
 import { usePop } from './use-pop';
@@ -364,7 +365,7 @@ export function Field({
           {label}
         </T>
       ) : null}
-      <TextInput
+      <TextField
         value={value}
         multiline={multiline}
         maxLength={limit}

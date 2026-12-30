@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActionSheetIOS, StyleSheet, TextInput, View, type ViewInstance } from 'react-native';
+import { ActionSheetIOS, StyleSheet, View, type ViewInstance } from 'react-native';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Boxed } from '@/ui/boxed';
@@ -28,6 +28,7 @@ import { Behind, Panel } from '@/ui/panel';
 import { Press } from '@/ui/press';
 import { removeAction, SwipeRow } from '@/ui/swipe-row';
 import { T } from '@/ui/text';
+import { TextField } from '@/ui/text-field';
 import { colors, GUTTER, radius, space, TARGET, type } from '@/ui/theme';
 
 function EditLine({
@@ -41,7 +42,7 @@ function EditLine({
 }) {
   const [text, setText] = useState(initial);
   return (
-    <TextInput
+    <TextField
       autoFocus
       value={text}
       onChangeText={setText}
@@ -274,7 +275,7 @@ function NewIdea({
   return (
     <Panel open={open} at={at} onClose={onClose}>
       <View style={styles.panel}>
-        <TextInput
+        <TextField
           autoFocus
           value={text}
           onChangeText={setText}

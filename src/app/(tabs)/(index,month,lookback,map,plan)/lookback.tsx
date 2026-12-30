@@ -5,12 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Settings,
   StyleSheet,
-  TextInput,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
+import { TextField } from '@/ui/text-field';
 
 import { monthOf } from '@/domain/dates';
 import { countsOf, type MonthCounts } from '@/domain/shorts';
@@ -191,7 +191,7 @@ export default function LookBackHub() {
         <View style={styles.searchLine}>
           <View style={styles.search}>
             <Icon name="magnifyingglass" size={16} color={colors.ink3} />
-            <TextInput
+            <TextField
               value={query}
               onChangeText={setQuery}
               placeholder="Quick search"

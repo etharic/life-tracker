@@ -10,7 +10,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { ClipPath, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { haptic } from '@/ui/haptics';
 import { appleSpring } from '@/ui/motion';
@@ -25,10 +25,10 @@ const H = 138;
 /** The inside of the glass, where coins can be. */
 const TOP = 34;
 const FLOOR = H - 9;
+const WALL = 15;
+const SHOULDER = 27;
 const GLASS =
   'M30 6 H86 V16 C86 24 104 26 104 44 V118 C104 128 98 133 88 133 H28 C18 133 12 128 12 118 V44 C12 26 30 24 30 16 Z';
-const INSIDE =
-  'M33 14 V18 C33 27 15 29 15 45 V117 C15 126 20 130 28 130 H88 C96 130 101 126 101 117 V45 C101 29 83 27 83 18 V14 Z';
 /** Never one coin per hour: at most this many fall, however much was added. */
 const FALLING = 6;
 const FILL = appleSpring(0.7);
@@ -142,18 +142,12 @@ export function Jar({
               ) : null}
             </Svg>
           </Animated.View>
-          {Array.from({ length: coins }, (_, i) => (
-            <Falling key={i} i={i} of={coins} to={level(old) - 4} tint={tint} edge={p.flame} />
-          ))}
         </View>
+        {/* They fall through the neck, above what already lies there. */}
+        {Array.from({ length: coins }, (_, i) => (
+          <Falling key={i} i={i} of={coins} to={level(old) - 4} tint={tint} edge={p.flame} />
+        ))}
         <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Defs>
-            <ClipPath id="outside">
-              <Path clipRule="evenodd" d={`M0 0 H${W} V${H} H0 Z ${INSIDE}`} />
-            </ClipPath>
-          </Defs>
-          {/* What would stick out at the shoulders is behind the page, not in the glass. */}
-          <Rect width={W} height={H} fill={p.bg} clipPath="url(#outside)" />
           <Path d={GLASS} fill={p.ink} fillOpacity={0.03} stroke={p.boxBorder} strokeWidth={2} />
           <Rect x={26} y={3} width={64} height={9} rx={4} fill={p.fill} stroke={p.boxBorder} strokeWidth={1.5} />
           <Path d="M22 50 V108" stroke={p.surface} strokeOpacity={0.75} strokeWidth={4} strokeLinecap="round" />
@@ -172,8 +166,19 @@ export function Jar({
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', alignItems: 'center', gap: space.xl, paddingVertical: space.s },
   jar: { width: W, height: H },
-  inside: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
-  heap: { position: 'absolute', top: 0, left: 0 },
+  // The body of the glass, below the neck: its rounded corners hold in what lies there.
+  inside: {
+    position: 'absolute',
+    left: WALL,
+    top: SHOULDER,
+    width: W - 2 * WALL,
+    height: H - 8 - SHOULDER,
+    borderRadius: 13,
+    borderTopLeftRadius: 17,
+    borderTopRightRadius: 17,
+    overflow: 'hidden',
+  },
+  heap: { position: 'absolute', top: -SHOULDER, left: -WALL },
   coin: { position: 'absolute', top: 0 },
   words: { flex: 1, gap: 2 },
   tabular: { fontVariant: ['tabular-nums'], color: colors.ink },

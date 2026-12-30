@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ActionSheetIOS, StyleSheet, TextInput, View } from 'react-native';
+import { ActionSheetIOS, StyleSheet, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { monthOfWeek, weekDates } from '@/domain/dates';
@@ -17,6 +17,7 @@ import { enterRow, exitSoft, layoutMove } from '@/ui/motion';
 import { Press } from '@/ui/press';
 import { removeAction, SwipeRow } from '@/ui/swipe-row';
 import { T } from '@/ui/text';
+import { TextField } from '@/ui/text-field';
 import { colors, space, TARGET, type } from '@/ui/theme';
 
 /** A small label over a list, in sentence case like every other label. */
@@ -249,7 +250,7 @@ export function WeekItems({
                   color={starDraft ? colors.accent : colors.ink3}
                 />
               </Press>
-              <TextInput
+              <TextField
                 autoFocus
                 value={draft}
                 onChangeText={setDraft}

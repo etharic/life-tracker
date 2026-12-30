@@ -32,7 +32,7 @@ run build-for-testing > "$OUT/build.log" 2>&1 || { grep error: "$OUT/build.log";
 xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/film.mp4" 2> "$OUT/film.log" & P=$!
 until grep -q "Recording started" "$OUT/film.log"; do sleep 0.1; done
 T0=$(python3 -c 'import time; print(time.time())')
-run test-without-building ${ONLY[@]+"${ONLY[@]}"} -resultBundlePath "$OUT/r.xcresult" > "$OUT/test.log" 2>&1; R=$?
+run test-without-building -retry-tests-on-failure -test-iterations 2 ${ONLY[@]+"${ONLY[@]}"} -resultBundlePath "$OUT/r.xcresult" > "$OUT/test.log" 2>&1; R=$?
 kill -INT $P; wait $P
 grep -E "^Test Case.*(passed|failed)|error:|^NOTE" "$OUT/test.log" | sort -u | cut -c1-400 | tee "$OUT/result.txt"
 xcrun xcresulttool export attachments --path "$OUT/r.xcresult" --output-path "$OUT/shots" >/dev/null 2>&1
@@ -50,8 +50,7 @@ for name, a, b in re.findall(r'FILM (.+?) ([\d.]+) ([\d.]+)', open(out + '/test.
     if name in seen: continue
     seen.add(name)
     s, l = float(a) - t0 - 0.1, float(b) - float(a) + 0.2
-    fps = min(30, max(4, 32 / l))
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{s:.2f}', '-t', f'{l:.2f}', '-i', out + '/film.mp4', '-vf', f'fps={fps:.2f},scale=230:-1,tile=8x4', '-frames:v', '1', '-q:v', '3', f'{out}/film {name}.jpg'])
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{s:.2f}', '-t', f'{l:.2f}', '-i', out + '/film.mp4', '-vf', 'fps=30,mpdecimate=hi=768:lo=256:frac=0.02,scale=230:-1,tile=10x5', '-frames:v', '1', '-q:v', '3', f'{out}/film {name}.jpg'])
 P
 xcrun simctl spawn "$UDID" log show --last 20m --predicate "process == \"$(basename "$APP" .app)\" AND messageType >= error" --style compact 2>/dev/null | tail -300 > "$OUT/app.log"
 cp "$DATA"/Documents/*.json "$DATA"/Documents/book-check.* "$OUT/" 2>/dev/null

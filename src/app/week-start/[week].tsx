@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { addWeeks, formatLong, monthName, monthOfWeek, weekDates, weekIndexInMonth, weekMonday } from '@/domain/dates';
@@ -20,6 +20,7 @@ import { enterPop, enterRow, exitSoft, layoutMove } from '@/ui/motion';
 import { Press } from '@/ui/press';
 import { removeAction, SwipeRow } from '@/ui/swipe-row';
 import { T } from '@/ui/text';
+import { TextField } from '@/ui/text-field';
 import { colors, space, TARGET, type } from '@/ui/theme';
 import { Room } from '@/ui/backdrop';
 import { whole } from '@/features/whole';
@@ -277,7 +278,7 @@ function StartWeek() {
             </LayoutAnimationConfig>
             <View style={styles.row}>
               <StarToggle on={draftStar} onToggle={() => setDraftStar((v) => !v)} label="New commitment" />
-              <TextInput
+              <TextField
                 value={draft}
                 onChangeText={setDraft}
                 onSubmitEditing={addDraft}

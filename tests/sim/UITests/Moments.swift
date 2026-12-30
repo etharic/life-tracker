@@ -32,17 +32,17 @@ final class Moments: Sim {
         open("/past/rejections"); shot("rejection jar")
     }
     func test3Jar() {
-        open("/past/item/h11", ["-LTMoments", "{\"jar:h11\":3}"]); film("jar") { sleep(3) }; shot("hour jar")
-        open("/past/achievements", ["-LTMoments", "{\"stickers\":0}"]); film("stickers placed") { sleep(2) }; shot("sticker page")
+        film("jar") { open("/past/item/h11", ["-LTMoments", "{\"jar:h11\":3}"]) }; shot("hour jar")
+        film("stickers placed") { open("/past/achievements", ["-LTMoments", "{\"stickers\":0}"]) }; shot("sticker page")
     }
     func test4Month() {
-        let m = String(day(-31).prefix(7))
+        let m = String(day(0).prefix(7))
         open("/month-close/\(m)", ["-LTStep", "3"]); sleep(1); shot("stickers")
         let s = any("New achievement")
         if s.exists { film("peel") { swipe(s, by: 0, -150, speed: 250); sleep(2) }; shot("peeled") }
-        for _ in 0..<4 { let n = button("Next"); if n.exists { n.tap(); sleep(1) } }
+        for _ in 0..<5 { for w in ["Next", "Save and continue"] { let n = button(w); if n.exists { n.tap(); sleep(1); break } } }
         shot("last question")
-        for w in ["Close", "Set up", "Done", "Save"] { let b = button(w); if b.exists && b.isHittable { b.tap(); break } }
+        for w in ["Close the month", "Continue to", "Set up", "Done", "Save"] { let b = button(w); if b.exists && b.isHittable { b.tap(); break } }
         sleep(1); shot("calendar page")
         film("torn halfway") { at(0.2, 0.25).press(forDuration: 0.02, thenDragTo: at(0.5, 0.27), withVelocity: 250, thenHoldForDuration: 0.4); sleep(1) }
         shot("half torn")
