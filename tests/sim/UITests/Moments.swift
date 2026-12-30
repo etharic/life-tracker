@@ -57,4 +57,16 @@ final class Moments: Sim {
         open("/record/\(day(0))"); shot("record"); any("Record").tap(); sleep(2); app.tap()
         film("voice ring") { sleep(2) }; shot("recording")
     }
+    func test7Yearbook() {
+        let y = day(-1).prefix(4), before = Int(y)! - 1
+        // As if only the months of the year before had been printed so far.
+        open("/yearbook", ["-LTMoments", "{\"book\":\(before)12}", "-LTOwner", "Sam"])
+        film("strip prints") { sleep(6) }; shot("yearbook")
+        app.swipeUp(); sleep(1); shot("the strip further down"); app.swipeDown(); sleep(1)
+        film("years") { button("Previous year").tap(); sleep(2) }; shot("the year before")
+        film("book made") { button("Digital book").tap(); sleep(6) }; shot("book shared")
+    }
+    func test8Books() {
+        open("/lookback", ["-LTBook", String(day(-1).prefix(4)), "-LTOwner", "Sam"]); sleep(40); shot("books saved")
+    }
 }

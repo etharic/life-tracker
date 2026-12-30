@@ -330,7 +330,7 @@ function RecordSheet() {
         {denied ? (
           <View style={styles.notice}>
             <T variant="subhead" center>
-              Life-Tracker needs the microphone to record. You can allow it in Settings.
+              Life Tracker needs the microphone to record. You can allow it in Settings, under Clearline.
             </T>
             <Button title="Open Settings" kind="secondary" compact onPress={() => void Linking.openSettings()} />
           </View>

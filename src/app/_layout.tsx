@@ -14,7 +14,7 @@ import { installErrorHandlers, setErrorRoute } from '@/storage/error-log';
 import { startReminders } from '@/reminders/scheduler';
 import { startPhotos } from '@/photos/service';
 import { pageLeft, startSync } from '@/sync/scheduler';
-import { makeBookPdf } from '@/export/run';
+import { makeBook } from '@/export/run';
 import { loadDrafts, startDrafts } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { finishRemovals } from '@/state/media';
@@ -71,7 +71,7 @@ export default function RootLayout() {
     }
   }, [status]);
 
-  // The simulator check of the yearly book: `-LTBook 2026` saves that year's PDF to Documents.
+  // The simulator check of the yearly book: `-LTBook 2026` saves both of that year's books to Documents.
   useEffect(() => {
     if (status !== 'ready') return;
     const raw: unknown = Settings.get('LTBook');
@@ -82,21 +82,21 @@ export default function RootLayout() {
     const note = (line: string) => {
       try {
         if (!log.exists) log.create();
-        log.write(`${log.exists ? log.textSync() : ''}${line}
-`);
+        log.writeSync(`${line}\n`, { append: true });
       } catch {
         // The note is only for the check.
       }
     };
     note(`start ${year}`);
-    makeBookPdf(year, note)
-      .then((pdf) => {
-        const out = new File(Paths.document, 'book-check.pdf');
+    (async () => {
+      for (const edition of ['print', 'digital'] as const) {
+        const book = await makeBook(year, edition, (_, doing) => note(doing));
+        const out = new File(Paths.document, `book-check.${edition === 'print' ? 'pdf' : 'html'}`);
         if (out.exists) out.delete();
-        pdf.copy(out);
-        note('saved');
-      })
-      .catch((e: unknown) => note(`failed: ${e instanceof Error ? e.message : String(e)}`));
+        await book.copy(out);
+        note(`saved ${edition}`);
+      }
+    })().catch((e: unknown) => note(`failed: ${e instanceof Error ? e.message : String(e)}`));
   }, [status]);
 
   useEffect(startDrafts, []);

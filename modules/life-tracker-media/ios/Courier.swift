@@ -90,7 +90,7 @@ import Foundation
     try? FileManager.default.removeItem(at: folder)
     pairing = nil
   }
-  static func freeSpace() -> Double {
+  nonisolated static func freeSpace() -> Double {
     Double((try? URL.homeDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? 0)
   }
 

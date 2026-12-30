@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 
 import { formatFull, toISO } from '@/domain/dates';
+import { becameOf } from '@/domain/misogi';
 import type { ChallengeKind, ISODate } from '@/domain/types';
 import { CHALLENGE_COPY } from '@/features/past/challenges';
 import { useToday } from '@/features/hooks';
@@ -38,6 +39,9 @@ export default function ChallengeEditor() {
   const today = useToday();
   const scheme = useColorScheme();
   const existing = useJournal((s) => s.challenges[kind].find((r) => r.id === params.id));
+  const months = useJournal((s) => s.months);
+  const years = useJournal((s) => s.years);
+  const became = existing ? becameOf(kind, existing.id, months, years) : [];
   const form = `challenge:${kind}:${existing ? existing.id : params.start ? 'new-active' : 'new'}`;
   const [title, setTitle] = useKept(form, 'title', existing?.title ?? '');
   const [date, setDate] = useKept<ISODate | null>(form, 'date', existing?.date ?? null);
@@ -85,6 +89,11 @@ export default function ChallengeEditor() {
       <ModalHeader title="" onClose={() => router.back()} />
       <Screen footer={<Button title="Save" onPress={save} missing={missing} />}>
         <ScreenHeader overline={copy.title} title={existing ? `Edit ${copy.noun}` : `New ${copy.noun}`} />
+        {became.length ? (
+          <T variant="subhead" tone="ink2">
+            {became.join(', ')}
+          </T>
+        ) : null}
         <MissingPart of={missing}>
           <Field
             value={title}

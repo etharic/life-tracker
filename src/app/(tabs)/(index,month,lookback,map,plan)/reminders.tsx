@@ -107,7 +107,7 @@ export default function RemindersScreen() {
       ) : null}
       {permission === 'undetermined' && reminders.length < MAX_REMINDERS ? (
         <T variant="subhead" tone="ink2">
-          iPhone will ask once whether Life-Tracker may send notifications.
+          iPhone will ask once whether Clearline, which Life Tracker is part of, may send notifications.
         </T>
       ) : null}
       {permission !== 'denied' && reminders.length < MAX_REMINDERS ? (
@@ -116,7 +116,7 @@ export default function RemindersScreen() {
       {permission === 'denied' ? (
         <View style={styles.note}>
           <T variant="subhead" tone="ink2">
-            Notifications are off for Life-Tracker. Turn them on in Settings.
+            Notifications are off for Clearline, which Life Tracker is part of. Turn them on in Settings.
           </T>
           <TextAction title="Open Settings" onPress={() => void Linking.openSettings()} />
         </View>

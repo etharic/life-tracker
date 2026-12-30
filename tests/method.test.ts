@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { bookNote } from '../src/domain/book-rules';
+import { monthsFromShorts, shortOf } from '../src/domain/shorts';
 import { monthSuggestions, weekSuggestions, yearSuggestions } from '../src/domain/chain';
 import {
   activateQuestion,
@@ -14,7 +15,9 @@ import {
   sittingSteps,
   unjudgedMisogi,
   unsealDate,
+  becameOf,
 } from '../src/domain/misogi';
+import { misogiOf } from '../src/domain/names';
 import { goodDayPatterns } from '../src/domain/patterns';
 import { duePrompts } from '../src/domain/prompts';
 import { parseMarker, routeTakes } from '../src/domain/takes';
@@ -29,6 +32,7 @@ import {
   type ListLink,
   type MonthRecord,
   type YearRecord,
+  emptyBank,
 } from '../src/domain/types';
 import { parseMonth, serializeMonth } from '../src/format/month';
 import { parseYear, serializeYear } from '../src/format/records';
@@ -489,4 +493,34 @@ describe('records cached by 1.16 (before the method fields)', () => {
     expect(y.nextMisogi).toBeNull();
     expect(() => serializeYear(y)).not.toThrow();
   });
+});
+
+describe('links the other way', () => {
+  it('an item of a list knows what it became, also in a month kept only as its short line', () => {
+    const link = { kind: 'bucket' as const, id: 'b:1', confirmed: true, outcomeConfirmed: null };
+    const pick = { text: 'x', bankId: 'x' };
+    const setup = {
+      goals: { health: pick, wealth: pick, wise: pick, versatility: pick },
+      hobbies: { intellectual: pick, physical: pick, creative: pick, social: pick },
+      priority: 'wise' as const,
+      priorityKind: 'build' as const,
+      skill: 'physical' as const,
+      weeklyChecks: { check_1: '', check_2: '', check_3: '' },
+      outlook: '',
+      extremeThing: 'Swim',
+    };
+    const short = shortOf({ ...emptyMonth('2026-05'), setup, kevinLink: link })!;
+    const months = monthsFromShorts({ '2026-05': short }, emptyBank());
+    const years = {
+      '2026': { ...emptyYear('2026'), nextMisogi: { id: 'm', text: 'Swim', link, done: null, doneOn: null } },
+    };
+    expect(becameOf('bucket', 'b:1', months, years)).toEqual(['Kevin’s Rule of May 2026', misogiOf(2027)]);
+    expect(becameOf('rejections', 'b:1', months, years)).toEqual([]);
+  });
+});
+
+it('the name of a year is kept in its file, and an unnamed year has no such line', () => {
+  const y = { ...emptyYear('2026'), name: 'The quiet one' };
+  expect(parseYear(serializeYear(y), '2000').name).toBe('The quiet one');
+  expect(serializeYear(emptyYear('2026'))).not.toContain('"name"');
 });

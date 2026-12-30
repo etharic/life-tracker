@@ -54,7 +54,7 @@ for name, a, b in re.findall(r'FILM (.+?) ([\d.]+) ([\d.]+)', open(out + '/test.
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{s:.2f}', '-t', f'{l:.2f}', '-i', out + '/film.mp4', '-vf', f'fps={fps:.2f},scale=230:-1,tile=8x4', '-frames:v', '1', '-q:v', '3', f'{out}/film {name}.jpg'])
 P
 xcrun simctl spawn "$UDID" log show --last 20m --predicate "process == \"$(basename "$APP" .app)\" AND messageType >= error" --style compact 2>/dev/null | tail -300 > "$OUT/app.log"
-cp "$DATA"/Documents/*.json "$OUT/" 2>/dev/null
+cp "$DATA"/Documents/*.json "$DATA"/Documents/book-check.* "$OUT/" 2>/dev/null
 (cd "$DATA/Documents" && find . -maxdepth 4 -not -path './.*/*' | head -200 > "$OUT/files.txt")
 kill $PIXEL
 for f in "$OUT"/pixel/LifeTracker_*; do [ -f "$f" ] && { echo "== $(basename "$f")"; ffprobe -v error -show_entries format=duration:format_tags=creation_time,date:stream=codec_name,width,height,nb_frames -of compact "$f"; mdls -n kMDItemContentCreationDate "$f"; sips -g pixelWidth -g creation "$f" 2>/dev/null; tail -c 60 "$f" | strings; }; done > "$OUT/pixel.txt" 2>&1

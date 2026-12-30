@@ -115,7 +115,7 @@ export default function DriveScreen() {
             <WorkButton title="Sign in with Google" working="Signing in" failed={why} work={connect} />
           ) : (
             <T variant="subhead" tone="ink2">
-              This build of Life-Tracker has no Google sign-in. The next update brings it.
+              This build of Life Tracker has no Google sign-in. The next update brings it.
             </T>
           )}
         </>

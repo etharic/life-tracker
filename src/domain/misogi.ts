@@ -1,5 +1,16 @@
-import { addDays, daysBetween } from './dates';
-import type { ChallengeItem, ISODate, ListLink, NextMisogi, SealedNote, YearRecord } from './types';
+import { addDays, daysBetween, monthName } from './dates';
+import { misogiOf } from './names';
+import type {
+  ChallengeItem,
+  ChallengeKind,
+  ISODate,
+  ListLink,
+  MonthId,
+  MonthRecord,
+  NextMisogi,
+  SealedNote,
+  YearRecord,
+} from './types';
 
 /**
  * The rules of the year that faces both ways, as pure functions of the year records and the
@@ -208,4 +219,25 @@ export function outcomeQuestion(
 /** The bucket items a misogi can be picked from: not started, or active. */
 export function misogiCandidates(bucket: ChallengeItem[]): ChallengeItem[] {
   return bucket.filter((b) => b.outcome === 'open');
+}
+
+/** What an item of a challenge list became: "Kevin's Rule of May 2026", "Misogi 2027". The links stand in the months and years. */
+export function becameOf(
+  kind: ChallengeKind,
+  id: string,
+  months: Record<MonthId, MonthRecord | undefined>,
+  years: Years,
+): string[] {
+  const is = (l: ListLink | null | undefined) => l?.kind === kind && l.id === id;
+  return [
+    ...Object.values(months)
+      .filter((m) => is(m?.kevinLink))
+      .map((m) => m!.month)
+      .sort()
+      .map((m) => `Kevin’s Rule of ${monthName(m)} ${m.slice(0, 4)}`),
+    ...Object.values(years)
+      .filter((y) => is(y?.nextMisogi?.link))
+      .map((y) => misogiOf(Number(y!.year) + 1))
+      .sort(),
+  ];
 }

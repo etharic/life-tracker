@@ -262,7 +262,7 @@ describe('attachments (journal-v2)', () => {
     const md = readableMonth('2026-11', [d]);
     expect(md).toContain('# November 2026');
     expect(md).toContain(': Lake day');
-    expect(md.indexOf('09-00-00.jpg')).toBeLessThan(md.indexOf('20-00-00.m4a'));
-    expect(md).toContain('](../2026/2026-11/media/2026-11-19_09-00-00.jpg)');
+    expect(md.indexOf('09-00-00.jpg')).toBeLessThan(md.indexOf('20-00-00.mp4'));
+    expect(md).toContain('](../2026/2026-11/thumbs/2026-11-19_09-00-00.jpg.jpg)');
   });
 });

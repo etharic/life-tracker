@@ -57,3 +57,11 @@ export function turnBy(last: number, now: number): number {
   if (d < -180) d += 360;
   return d;
 }
+
+/** The free end of a printed strip: a plain edge above, even teeth below. */
+export function stripEnd(w: number, h: number, tooth = 9): string {
+  const n = Math.max(1, Math.round(w / tooth));
+  let s = `M0 0 L${w} 0`;
+  for (let i = n; i > 0; i--) s += ` L${((w * i) / n).toFixed(1)} 1 L${((w * (i - 0.5)) / n).toFixed(1)} ${h}`;
+  return `${s} L0 1 Z`;
+}

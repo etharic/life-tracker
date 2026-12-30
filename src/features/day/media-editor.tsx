@@ -94,7 +94,7 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
   const shoot = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      setError('The camera is off for Life-Tracker. Turn it on in Settings to take photos and videos here.');
+      setError('The camera is off. Turn it on in Settings, under Clearline, to take photos and videos here.');
       return;
     }
     const res = await ImagePicker.launchCameraAsync({

@@ -8,6 +8,7 @@ import {
   type DayEntry,
   type GoalCategory,
   type HobbyCategory,
+  type ListLink,
   type MonthId,
   type MonthRecord,
   type MonthSetup,
@@ -24,6 +25,8 @@ export interface ShortMonth {
   c?: string;
   /** The reminders of it that were cleared. */
   x?: string[];
+  /** The challenge that became its Kevin's Rule, as "bucket:id". */
+  r?: string;
 }
 
 export function shortOf(m: MonthRecord): ShortMonth | null {
@@ -34,6 +37,7 @@ export function shortOf(m: MonthRecord): ShortMonth | null {
     p: s.priority,
     k: s.skill,
     ...(m.close ? { c: m.close.closedOn } : {}),
+    ...(m.kevinLink ? { r: `${m.kevinLink.kind}:${m.kevinLink.id}` } : {}),
     ...(Object.keys(m.skipped).length ? { x: Object.keys(m.skipped) } : {}),
   };
 }
@@ -57,6 +61,11 @@ export function monthsFromShorts(shorts: Record<MonthId, ShortMonth>, bank: Bank
       extremeThing: '',
     };
     if (s.c) rec.close = { closedOn: s.c, keepPriority: true, keepSkill: true, keepLineup: true };
+    if (s.r) {
+      const [kind, id] = [s.r.slice(0, s.r.indexOf(':')), s.r.slice(s.r.indexOf(':') + 1)];
+      // Both questions of a month long gone count as answered.
+      rec.kevinLink = { kind: kind as ListLink['kind'], id, confirmed: true, outcomeConfirmed: true };
+    }
     for (const id of s.x ?? []) rec.skipped[id] = '';
     out[month] = rec;
   }

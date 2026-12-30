@@ -1,13 +1,15 @@
 import { FEELINGS } from '../domain/feelings';
 import { CATEGORY_LABEL, type DayEntry, type MonthRecord, type YearRecord } from '../domain/types';
 import { monthFolder } from '../format/paths';
+import { googleLink, googleName, hasThumb, thumbFile } from '../photos/names';
+import { PLAY } from './book';
 import { misogiOf, NAMES } from '../domain/names';
 
 /**
  * viewer.html: one self-contained page that shows the journal in any browser, offline, with no
  * app. The data is embedded (browsers do not let a local page read the files next to it);
- * photos and recordings are linked by relative path, so they show when the page sits at the
- * top of the Journal folder.
+ * the small pictures are linked by relative path, so they show when the page sits at the top of the
+ * Journal folder.
  */
 export function viewerHtml(input: {
   days: DayEntry[];
@@ -28,10 +30,18 @@ export function viewerHtml(input: {
         t: d.title,
         f: d.feeling,
         w: d.writing,
+        // A document opens from its folder. The rest shows its small picture; the original is looked for beside this
+        // page, then in Google Photos.
         m: d.media.map((m) => ({
           k: m.kind,
-          p: `${monthFolder(d.date.slice(0, 7))}/${m.path}`,
-          n: m.name ?? m.path.replace(/^media\//, ''),
+          p:
+            m.kind === 'document'
+              ? `${monthFolder(d.date.slice(0, 7))}/${m.path}`
+              : hasThumb(m)
+                ? thumbFile(d.date, m)
+                : '',
+          n: m.kind === 'document' ? (m.name ?? m.path.replace(/^media\//, '')) : (m.photos ?? googleName(m)),
+          l: m.kind === 'document' ? '' : googleLink(m.photos ?? googleName(m)),
         })),
       })),
     months: input.months
@@ -62,7 +72,7 @@ export function viewerHtml(input: {
     // Sealed notes are never in the viewer.
     years: [
       ...new Set([
-        ...input.years.filter((y) => y.defining).map((y) => y.year),
+        ...input.years.filter((y) => y.defining || y.name).map((y) => y.year),
         ...input.years.filter((y) => y.nextMisogi).map((y) => String(Number(y.year) + 1)),
       ]),
     ]
@@ -72,6 +82,7 @@ export function viewerHtml(input: {
         const m = input.years.find((y) => y.year === String(Number(year) - 1))?.nextMisogi;
         return {
           y: year,
+          n: rec?.name ?? '',
           t: rec?.defining?.text ?? '',
           m: m
             ? `${misogiOf(year)}: ${m.text}${m.done === true ? ' (done)' : m.done === false ? ' (not this time)' : ''}`
@@ -95,13 +106,14 @@ nav button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .grid .h{height:auto;font-size:11px;text-align:center;color:var(--ink2)}.grid .e{border:1px dashed #CBC5BA}
 .day{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
 .day h3{margin:0;font-size:17px}.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
-.w{white-space:pre-wrap;margin-top:8px}.media img{max-width:100%;border-radius:10px;margin-top:8px}.media audio,.media video{width:100%;margin-top:8px}.media .doc{display:block;margin-top:8px}
+.w{white-space:pre-wrap;margin-top:8px}.media{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.media a{color:var(--accent)}.media img{display:block;height:132px;max-width:100%;object-fit:cover;border-radius:10px}
+#big{position:fixed;inset:0;background:rgba(20,14,10,.94);display:none;align-items:center;justify-content:center}#big.on{display:flex}#big img,#big video{max-width:100vw;max-height:100vh}
 .month{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}ul{margin:4px 0;padding-left:20px}
 </style></head><body><main>
 <h1>Journal</h1><div class="muted" id="gen"></div><div id="note"></div>
 <h2>Life timeline</h2><div id="timeline" class="muted"></div>
 <nav id="years"></nav><div id="year"></div>
-</main>
+</main><div id="big"></div>
 <script id="data" type="application/json">${json}</script>
 <script>
 const D=JSON.parse(document.getElementById('data').textContent);
@@ -110,7 +122,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
 document.getElementById('gen').textContent='Exported '+D.generated;
 if(D.note){document.getElementById('note').innerHTML='<div class="note">'+esc(D.note)+'</div>'}
-document.getElementById('timeline').innerHTML=D.years.length?D.years.map(y=>'<div><b>'+y.y+'</b> '+esc(y.t)+(y.m?'<br><small>'+esc(y.m)+'</small>':'')+'</div>').join(''):'No ${NAMES.definingPlural.toLowerCase()} yet.';
+document.getElementById('timeline').innerHTML=D.years.length?D.years.map(y=>'<div><b>'+y.y+'</b> '+(y.n?'<i>'+esc(y.n)+'</i> ':'')+esc(y.t)+(y.m?'<br><small>'+esc(y.m)+'</small>':'')+'</div>').join(''):'No ${NAMES.definingPlural.toLowerCase()} yet.';
 const years=[...new Set(D.days.map(d=>d.d.slice(0,4)).concat(D.months.map(m=>m.m.slice(0,4))))].sort().reverse();
 const nav=document.getElementById('years');
 function show(y){
@@ -129,10 +141,11 @@ function show(y){
       if(mo.incident)h+='<p><b>Extreme incident.</b> '+esc(mo.incident.title)+' ('+mo.incident.date+', '+mo.incident.mark+')</p>';
       if(mo.highlights.length)h+='<div><b>Weekly highlights</b><ul>'+mo.highlights.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';h+='</div>'}
     for(const d of md){const f=d.f!=null?F[d.f]:null;h+='<div class="day"><div class="muted">'+(f?'<span class="sw" style="background:'+f.c+'"></span>'+f.s+' · '+esc(f.n)+' · ':'')+d.d+'</div><h3>'+esc(d.t||'Untitled')+'</h3>';
-      if(d.w)h+='<div class="w">'+esc(d.w)+'</div>';if(d.m.length)h+='<div class="media">'+d.m.map(x=>x.k==='photo'?'<img loading="lazy" src="'+esc(x.p)+'" alt="">':x.k==='video'?'<video controls playsinline preload="none" src="'+esc(x.p)+'"></video>':x.k==='document'?'<a class="doc" href="'+esc(x.p)+'">'+esc(x.n)+'</a>':'<audio controls preload="none" src="'+esc(x.p)+'"></audio>').join('')+'</div>';h+='</div>'}}
+      if(d.w)h+='<div class="w">'+esc(d.w)+'</div>';if(d.m.length)h+='<div class="media">'+d.m.map(x=>x.k==='document'?'<a class="doc" href="'+esc(x.p)+'">'+esc(x.n)+'</a>':'<a class="m" target="_blank" rel="noopener" href="'+esc(x.l)+'" data-kind="'+x.k+'" data-name="'+esc(x.n)+'">'+(x.p?'<img loading="lazy" src="'+esc(x.p)+'" alt="'+(x.k==='photo'?'Photo':'Video')+'">':'&#9654; Voice note')+'</a>').join('')+'</div>';h+='</div>'}}
   document.getElementById('year').innerHTML=h}
 years.forEach(y=>{const b=document.createElement('button');b.textContent=y;b.onclick=()=>show(y);nav.appendChild(b)});
 if(years.length)show(years[0]);
+${PLAY}
 </script></body></html>
 `;
 }

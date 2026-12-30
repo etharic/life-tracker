@@ -50,7 +50,7 @@ export function reminderSchedule(
   return out;
 }
 
-export const REMINDER_TITLE = 'Life-Tracker';
+export const REMINDER_TITLE = 'Life Tracker';
 export const REMINDER_BODY = 'How was today? A few lines are enough.';
 
 /** Whole weeks the schedule reaches ahead for this many reminder times (shown on the screen). */

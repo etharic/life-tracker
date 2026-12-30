@@ -20,7 +20,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - id: native
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: native
           key: native-${{ hashFiles('package-lock.json', 'app.config.ts', 'assets/**', 'modules/**', 'patches/**') }}
@@ -31,6 +31,10 @@ jobs:
           (cd ios && export RNS_GAMMA_ENABLED=1 && (pod install || (sleep 15 && pod install)))
           bash scripts/xcodebuild.sh simulator
           mkdir -p native && cp -R derived/Build/Products/Release-iphonesimulator/*.app native/
+      # Kept as soon as it is built: a failing test would otherwise throw it away.
+      - if: steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: native, key: "${{ steps.native.outputs.cache-primary-key }}" }
       - name: Its JavaScript
         run: |
           APP=$(ls -d native/*.app); test -f "$APP/main.jsbundle"
