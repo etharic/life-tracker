@@ -2,11 +2,15 @@ import { router, Stack, type Href } from 'expo-router';
 import type { SFSymbol } from 'expo-symbols';
 import { useMemo, useRef } from 'react';
 import { ActionSheetIOS, StyleSheet, View } from 'react-native';
-import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 
 import { formatFull } from '@/domain/dates';
 import { challengeCounts, type ChallengeItem, type ChallengeKind, type ChallengeOutcome } from '@/domain/types';
+import { Jar } from '@/features/moments/jar';
+import { joinAgain, Ticket } from '@/features/moments/ticket';
+import { deleteChallenge } from '@/state/deletions';
 import { useJournal } from '@/state/journal';
+import { offerUndo } from '@/state/undo';
 import { AddButton } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
@@ -82,6 +86,9 @@ export const CHALLENGE_COPY: Record<
     emptyBody: 'A new habit for two weeks, a diet, a way of working: anything you want to test.',
   },
 };
+
+/** A jar of noes is full at these. */
+const NOES = [10, 25, 50, 100, 250, 500, 1000] as const;
 
 /** Where each list lives. A new list needs a kind, its words above, a file and this route. */
 export const CHALLENGE_ROUTE: Record<ChallengeKind, Href> = {
@@ -205,17 +212,19 @@ export function ChallengeRow({
   kind,
   caption,
   onPaper,
-  onConcluded,
 }: {
   item: ChallengeItem;
   kind: ChallengeKind;
   caption?: string;
   onPaper?: boolean;
-  /** Called after a swipe ends it, with the item as it was, so the caller can offer Undo. */
-  onConcluded?: (before: ChallengeItem, outcome: ChallengeOutcome) => void;
 }) {
   const copy = CHALLENGE_COPY[kind];
   const swiped = useRef(0);
+  // The bucket list's own page: each item is a ticket, and doing it tears off the stub.
+  const ticket = kind === 'bucket' && !onPaper;
+  const torn = item.outcome === 'succeeded';
+  const pull = useSharedValue(0);
+  const reduced = useReducedMotion();
   const save = (patch: Partial<ChallengeItem>) => useJournal.getState().saveChallenge(kind, { ...item, ...patch });
 
   const conclude = (outcome: ChallengeOutcome) => {
@@ -228,7 +237,10 @@ export function ChallengeRow({
     if (outcome === 'succeeded') haptic.success();
     else haptic.commit();
     save({ outcome, started: true });
-    onConcluded?.(item, outcome);
+    offerUndo(`${outcome === 'failed' ? copy.failed : copy.succeeded}: ${item.title}`, () => {
+      if (ticket && outcome === 'succeeded') joinAgain(item.id);
+      useJournal.getState().saveChallenge(kind, item);
+    });
   };
 
   const toggleStarted = () => {
@@ -268,14 +280,61 @@ export function ChallengeRow({
       },
       (i) => {
         if (i === 0) router.push(`/challenge/${kind}/${item.id}`);
-        if (i === 1) useJournal.getState().removeChallenge(kind, item.id);
+        if (i === 1) deleteChallenge(kind, item.id);
       },
     );
   };
 
   const sub = [caption, item.date ? formatFull(item.date) : null].filter(Boolean).join(', ') || null;
+  const content = (
+    <View
+      style={styles.item}
+      accessible={false}
+      accessibilityActions={[
+        { name: 'succeeded', label: copy.succeeded },
+        { name: 'failed', label: copy.failed },
+        { name: 'delete', label: 'Delete' },
+      ]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'delete') deleteChallenge(kind, item.id);
+        else conclude(e.nativeEvent.actionName as ChallengeOutcome);
+      }}
+    >
+      <StatusBox item={item} kind={kind} onPress={toggleStarted} />
+      <View style={styles.itemCell}>
+        <Press
+          feedback="highlight"
+          onPress={open}
+          onLongPress={menu}
+          style={styles.itemText}
+          accessibilityLabel={[item.title, sub].filter(Boolean).join(', ')}
+          accessibilityHint="Opens it to edit. Swipe right or left to mark how it went."
+        >
+          <T variant="body" weight="500" numberOfLines={2} tone={item.outcome === 'open' ? 'ink' : 'ink2'}>
+            {item.title}
+          </T>
+          {sub || item.notes ? (
+            <View style={styles.subRow}>
+              {sub ? (
+                <T variant="footnote" tone="ink2">
+                  {sub}
+                </T>
+              ) : (
+                // No date: the first line of the notes says more than an icon would.
+                <T variant="footnote" tone="ink2" numberOfLines={1} style={styles.notesLine}>
+                  {item.notes.split('\n')[0]}
+                </T>
+              )}
+              {item.date && item.notes ? <Icon name="text.alignleft" size={11} color={colors.ink3} /> : null}
+            </View>
+          ) : null}
+        </Press>
+      </View>
+    </View>
+  );
   return (
     <SwipeRow
+      tears={ticket && !torn && !reduced ? pull : undefined}
       right={{
         label: item.outcome === 'succeeded' ? 'Undo' : copy.succeeded,
         icon: item.outcome === 'succeeded' ? 'arrow.uturn.backward' : 'checkmark',
@@ -290,50 +349,13 @@ export function ChallengeRow({
       onSwipeStart={() => (swiped.current = Date.now())}
       onPaper={onPaper}
     >
-      <View
-        style={styles.item}
-        accessible={false}
-        accessibilityActions={[
-          { name: 'succeeded', label: copy.succeeded },
-          { name: 'failed', label: copy.failed },
-          { name: 'delete', label: 'Delete' },
-        ]}
-        onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === 'delete') useJournal.getState().removeChallenge(kind, item.id);
-          else conclude(e.nativeEvent.actionName as ChallengeOutcome);
-        }}
-      >
-        <StatusBox item={item} kind={kind} onPress={toggleStarted} />
-        <View style={styles.itemCell}>
-          <Press
-            feedback="highlight"
-            onPress={open}
-            onLongPress={menu}
-            style={styles.itemText}
-            accessibilityLabel={[item.title, sub].filter(Boolean).join(', ')}
-            accessibilityHint="Opens it to edit. Swipe right or left to mark how it went."
-          >
-            <T variant="body" weight="500" numberOfLines={2} tone={item.outcome === 'open' ? 'ink' : 'ink2'}>
-              {item.title}
-            </T>
-            {sub || item.notes ? (
-              <View style={styles.subRow}>
-                {sub ? (
-                  <T variant="footnote" tone="ink2">
-                    {sub}
-                  </T>
-                ) : (
-                  // No date: the first line of the notes says more than an icon would.
-                  <T variant="footnote" tone="ink2" numberOfLines={1} style={styles.notesLine}>
-                    {item.notes.split('\n')[0]}
-                  </T>
-                )}
-                {item.date && item.notes ? <Icon name="text.alignleft" size={11} color={colors.ink3} /> : null}
-              </View>
-            ) : null}
-          </Press>
-        </View>
-      </View>
+      {ticket ? (
+        <Ticket id={item.id} torn={torn} pull={pull}>
+          {content}
+        </Ticket>
+      ) : (
+        content
+      )}
     </SwipeRow>
   );
 }
@@ -345,8 +367,8 @@ function Block({ label, items, kind }: { label: string; items: ChallengeItem[]; 
       <SectionLabel>{label}</SectionLabel>
       <Section flush>
         {items.map((it, i) => (
-          <View key={it.id}>
-            {i > 0 ? <Divider inset={space.l + 30 + space.m} /> : null}
+          <View key={it.id} style={kind === 'bucket' ? styles.ticket : undefined}>
+            {i > 0 && kind !== 'bucket' ? <Divider inset={space.l + 30 + space.m} /> : null}
             <ChallengeRow item={it} kind={kind} />
           </View>
         ))}
@@ -372,6 +394,15 @@ export function ChallengeList({ kind }: { kind: ChallengeKind }) {
       {/* The full explanation while the list is new; one line once it is in use. */}
       <Explainer>{items.length < 3 ? copy.explainer : copy.hint}</Explainer>
       <Totals kind={kind} list={items} />
+      {/* Collecting them is the point of this list: every no is a coin. */}
+      {kind === 'rejections' && items.length ? (
+        <Jar
+          id="rejections"
+          value={items.filter((r) => r.outcome === 'failed').length}
+          marks={NOES}
+          unit={(n) => `${n} ${n === 1 ? 'no' : 'noes'}`}
+        />
+      ) : null}
       <Stack.Screen
         options={{
           headerRight: () => <AddButton onPress={() => router.push(`/challenge/${kind}/new`)} label={copy.add} />,
@@ -404,6 +435,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.track,
   },
   block: { gap: space.s },
+  ticket: { marginHorizontal: space.l, marginBottom: space.s },
   item: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.l },
   itemCell: { flex: 1, minWidth: 0 },
   itemText: { paddingLeft: space.m, paddingRight: space.l, paddingVertical: space.m, gap: 2 },

@@ -5,7 +5,7 @@ import { dayNumber, monthShort, weekdayShort } from '@/domain/dates';
 import { feeling } from '@/domain/feelings';
 import type { Span } from '@/domain/search';
 import type { DayEntry } from '@/domain/types';
-import { mediaUri } from '@/state/media';
+import { smallUri } from '@/state/media';
 import { Icon } from '@/ui/icon';
 import { Press } from '@/ui/press';
 
@@ -61,7 +61,7 @@ export function EntryRow({ day, match, incident }: { day: DayEntry; match?: RowM
           </View>
           {photo ? (
             <Image
-              source={{ uri: mediaUri(day.date, photo) }}
+              source={{ uri: smallUri(day.date, photo) ?? undefined }}
               style={styles.thumb}
               contentFit="cover"
               recyclingKey={photo.path}

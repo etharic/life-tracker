@@ -1,23 +1,8 @@
 import { addDays } from './dates';
 import { feeling } from './feelings';
+import { METRIC_KEYS, METRICS, valueOf, type HealthDay } from './health';
+import type { DayLookup } from './progress';
 import { CATEGORY_LABEL, GOAL_CATEGORIES, HOBBY_CATEGORIES, type DayEntry, type ISODate } from './types';
-
-// ---------- On this day ----------
-
-/**
- * Earlier years' entries on today's journal date (the same month and day). 29 February exists
- * only in leap years, so it matches only them; nothing is moved to 28 February.
- */
-export function onThisDay(days: Record<ISODate, DayEntry | undefined>, today: ISODate): DayEntry[] {
-  const md = today.slice(4);
-  const year = Number(today.slice(0, 4));
-  const out: DayEntry[] = [];
-  for (let y = year - 1; y >= year - 100; y--) {
-    const d = days[`${y}${md}`];
-    if (d && (d.title.trim() || d.writing.trim() || d.feeling != null || d.media.length)) out.push(d);
-  }
-  return out;
-}
 
 // ---------- Good-day patterns ----------
 
@@ -30,7 +15,8 @@ export interface Signal {
   id: string;
   /** "Days you did Physical" */
   label: string;
-  has: (d: DayEntry) => boolean;
+  /** Null: not known for that day, which then counts on neither side. */
+  has: (d: DayEntry) => boolean | null;
 }
 
 export const SIGNALS: Signal[] = [
@@ -49,6 +35,36 @@ export const SIGNALS: Signal[] = [
   { id: 'media', label: 'Days with a photo, voice note or video', has: (d) => d.media.length > 0 },
 ];
 
+export type HealthLookup = (d: ISODate) => HealthDay | undefined;
+
+/**
+ * Sleep, steps, exercise and daylight beside the habits: days with more than your own usual (the middle of the
+ * window), against the others. A day without a reading is on neither side.
+ */
+export function healthSignals(window: DayEntry[], health: HealthLookup | undefined): Signal[] {
+  if (!health) return [];
+  return METRIC_KEYS.flatMap((m) => {
+    const { signal, show } = METRICS[m];
+    if (!signal) return [];
+    const all = window.flatMap((d) => valueOf(health(d.date), m) ?? []).sort((a, b) => a - b);
+    if (all.length < PATTERN_MIN_DAYS) return [];
+    const mid = all[Math.floor((all.length - 1) / 2)];
+    // Said as a round number, and counted by that same number.
+    const step = m === 'steps' ? 500 : m === 'sleep' ? 15 : 5;
+    const usual = Math.max(step, Math.round(mid / step) * step);
+    return [
+      {
+        id: `health-${m}`,
+        label: signal(show(usual)),
+        has: (d: DayEntry) => {
+          const v = valueOf(health(d.date), m);
+          return v == null ? null : v > usual;
+        },
+      },
+    ];
+  });
+}
+
 export interface Pattern {
   signal: string;
   /** The full sentence, as shown and read by VoiceOver. */
@@ -61,11 +77,13 @@ export interface Pattern {
 }
 
 /** The days with a feeling in the window ending today, newest first. */
-export function patternDays(days: Record<ISODate, DayEntry | undefined>, today: ISODate): DayEntry[] {
+export function patternDays(day: DayLookup, today: ISODate): DayEntry[] {
   const out: DayEntry[] = [];
-  const from = addDays(today, -(PATTERN_WINDOW - 1));
-  for (const d of Object.values(days)) if (d && d.feeling != null && d.date >= from && d.date <= today) out.push(d);
-  return out.sort((a, b) => (a.date < b.date ? 1 : -1));
+  for (let i = 0; i < PATTERN_WINDOW; i++) {
+    const d = day(addDays(today, -i));
+    if (d?.feeling != null) out.push(d);
+  }
+  return out;
 }
 
 const avg = (xs: DayEntry[]) => xs.reduce((k, d) => k + (d.feeling ?? 0), 0) / xs.length;
@@ -76,13 +94,14 @@ const named = (x: number) => feeling(Math.round(x))?.name ?? '';
  * feeling: at least 30 such days, at least 10 on each side, and a difference of at least one
  * point. At most two lines, the largest differences first. A pattern, never a cause.
  */
-export function goodDayPatterns(days: Record<ISODate, DayEntry | undefined>, today: ISODate): Pattern[] {
-  const window = patternDays(days, today);
+export function goodDayPatterns(day: DayLookup, today: ISODate, health?: HealthLookup): Pattern[] {
+  const window = patternDays(day, today);
   if (window.length < PATTERN_MIN_DAYS) return [];
   const out: Pattern[] = [];
-  for (const s of SIGNALS) {
-    const yes = window.filter(s.has);
-    const no = window.filter((d) => !s.has(d));
+  for (const s of [...SIGNALS, ...healthSignals(window, health)]) {
+    const yes = window.filter((d) => s.has(d) === true);
+    const no = window.filter((d) => s.has(d) === false);
+    if (yes.length + no.length < PATTERN_MIN_DAYS) continue;
     if (yes.length < PATTERN_MIN_SIDE || no.length < PATTERN_MIN_SIDE) continue;
     const a = avg(yes);
     const b = avg(no);

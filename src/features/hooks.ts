@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
-import { logicalDate, monthOf, monthOfWeek } from '../domain/dates';
-import { currentStreak, longestStreak, ringStat, runEndingToday, isTicked, type RingStat } from '../domain/progress';
+import { monthOf, monthOfWeek } from '../domain/dates';
+import { currentRun, dayFromLine, didTick, longestRun } from '../domain/lines';
+import { ringStat, runEndingToday, type RingStat } from '../domain/progress';
 import { duePrompts, type PromptInput } from '../domain/prompts';
 import {
   emptyDay,
@@ -18,6 +19,7 @@ import {
   type MonthSetup,
   type WeekId,
 } from '../domain/types';
+import { usePhotos } from '@/photos/service';
 import { useSyncState } from '../sync/scheduler';
 import { useJournal } from '../state/journal';
 
@@ -40,9 +42,11 @@ export function useWeek(week: WeekId) {
   return useMemo(() => rec ?? emptyWeek(), [rec]);
 }
 
+/** Any day there is. An older one not read yet has its ticks and its feeling, without the words (domain/lines). */
 export function useDayLookup() {
   const days = useJournal((s) => s.days);
-  return useMemo(() => (d: ISODate) => days[d], [days]);
+  const lines = useJournal((s) => s.lines);
+  return useMemo(() => (d: ISODate) => days[d] ?? dayFromLine(lines[monthOf(d)], d), [days, lines]);
 }
 
 export function useMonthsMap(): Map<MonthId, MonthRecord> {
@@ -54,16 +58,18 @@ export function usePromptInput(): PromptInput {
   const { today, months, years, settings } = useJournal(
     useShallow((s) => ({ today: s.today, months: s.months, years: s.years, settings: s.settings })),
   );
-  const lastSync = useSyncState((s) => (s.connected ? s.lastSync : null));
+  const photosLate = usePhotos((s) => s.late);
+  const copy = useSyncState((s) => (s.late ? 'late' : s.connected && s.lastSync != null ? 'fine' : null));
   return useMemo(
     () => ({
       today,
       months: new Map(Object.entries(months)),
       years: new Map(Object.entries(years)),
       settings,
-      driveSync: lastSync ? logicalDate(new Date(lastSync), settings.dayStartHour) : null,
+      copy,
+      photosLate,
     }),
-    [today, months, years, settings, lastSync],
+    [today, months, years, settings, copy, photosLate],
   );
 }
 
@@ -73,12 +79,9 @@ export function usePrompts() {
 }
 
 export function useStreaks() {
-  const days = useJournal((s) => s.days);
+  const lines = useJournal((s) => s.lines);
   const today = useToday();
-  return useMemo(() => {
-    const look = (d: ISODate) => days[d];
-    return { current: currentStreak(today, look), longest: longestStreak(Object.keys(days), look) };
-  }, [days, today]);
+  return useMemo(() => ({ current: currentRun(lines, today), longest: longestRun(lines) }), [lines, today]);
 }
 
 /** Rings for a month, priority goal and skill hobby first. */
@@ -105,7 +108,7 @@ export function orderedHobbies(setup: MonthSetup | null) {
 
 /** Current streak of ticks for one goal or hobby, while it holds the same bank entry. */
 export function useItemStreak(category: Category, bankId: string | undefined) {
-  const days = useJournal((s) => s.days);
+  const lines = useJournal((s) => s.lines);
   const months = useJournal((s) => s.months);
   const today = useToday();
   return useMemo(() => {
@@ -117,7 +120,7 @@ export function useItemStreak(category: Category, bankId: string | undefined) {
           ? s.goals[category as keyof typeof s.goals]
           : s.hobbies[category as keyof typeof s.hobbies]
         : null;
-      return choice?.bankId === bankId && isTicked(days[d], category);
+      return choice?.bankId === bankId && didTick(lines, d, category);
     });
-  }, [days, months, today, category, bankId]);
+  }, [lines, months, today, category, bankId]);
 }

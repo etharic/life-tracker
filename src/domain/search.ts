@@ -148,7 +148,14 @@ export function buildIndex(j: Searchable): SearchDoc[] {
       });
     }
   }
-  return docs.sort((a, b) => (a.sort < b.sort ? 1 : a.sort > b.sort ? -1 : 0));
+  return docs.sort(newest);
+}
+
+const newest = (a: SearchDoc, b: SearchDoc) => (a.sort < b.sort ? 1 : a.sort > b.sort ? -1 : 0);
+
+/** Two indexes, each newest first, as one. */
+export function mergeIndex(a: SearchDoc[], b: SearchDoc[]): SearchDoc[] {
+  return [...a, ...b].sort(newest);
 }
 
 function spansOf(f: Field, words: string[]): Span[] {

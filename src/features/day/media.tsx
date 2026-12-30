@@ -1,27 +1,56 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { createVideoPlayer, type VideoThumbnail } from 'expo-video';
-import { useEffect, useState } from 'react';
-import { ActionSheetIOS, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, StyleSheet, View, type ViewInstance } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import type { ISODate, MediaRef } from '@/domain/types';
-import { mediaUri, removeMedia } from '@/state/media';
+import { googleLink } from '@/photos/names';
+import { isHere, mediaUri, removeMedia, smallUri } from '@/state/media';
+import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { enterPop, exitSoft, layoutMove } from '@/ui/motion';
+import { PhotoView, type Place } from '@/ui/photo-view';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, radius, space } from '@/ui/theme';
+
+import { Developing } from './polaroid';
 
 function clock(sec: number): string {
   const s = Math.max(0, Math.round(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** The original is in Google Photos: opens it there. */
+function openInGoogle(media: MediaRef) {
+  if (media.photos) void Linking.openURL(googleLink(media.photos)).catch(() => undefined);
+}
+const IN_GOOGLE = 'Opens it in Google Photos';
+
 let audioModeSet = false;
 
-export function AudioChip({ date, media, onRemove }: { date: ISODate; media: MediaRef; onRemove?: () => void }) {
+export function AudioChip(p: { date: ISODate; media: MediaRef; onRemove?: () => void }) {
+  if (isHere(p.date, p.media)) return <AudioPlayer {...p} />;
+  const length = clock(p.media.duration ?? 0);
+  return (
+    <Press
+      onPress={() => openInGoogle(p.media)}
+      onLongPress={p.onRemove}
+      accessibilityLabel={`Recording, ${length}`}
+      accessibilityHint={IN_GOOGLE}
+      style={styles.audio}
+    >
+      <Icon name="play.fill" size={15} color={colors.accent} />
+      <T variant="subhead" weight="600" tone="accent" style={styles.tabular} chrome>
+        {length}
+      </T>
+    </Press>
+  );
+}
+
+function AudioPlayer({ date, media, onRemove }: { date: ISODate; media: MediaRef; onRemove?: () => void }) {
   const player = useAudioPlayer(mediaUri(date, media));
   const status = useAudioPlayerStatus(player);
   useEffect(() => {
@@ -66,64 +95,73 @@ export function PhotoThumb({
   size?: number;
   onRemove?: () => void;
 }) {
+  const here = isHere(date, media);
+  const small = smallUri(date, media) ?? undefined;
+  const uri = here ? mediaUri(date, media) : null;
+  const thumb = useRef<ViewInstance>(null);
+  const [ratio, setRatio] = useState(4 / 3);
+  // Where it grows from: measured as it is tapped, so it is right wherever the page has scrolled to.
+  const [open, setOpen] = useState<Place | null>(null);
+  const grow = () =>
+    thumb.current?.measureInWindow((x, y, width, height) => {
+      haptic.select();
+      setOpen({ x, y, width, height });
+    });
   return (
-    <Press
-      onLongPress={onRemove}
-      accessibilityLabel="Photo"
-      accessibilityHint={onRemove ? 'Long press to remove' : undefined}
-    >
-      <Image
-        source={{ uri: mediaUri(date, media) }}
-        style={[styles.photo, { width: size, height: size }]}
-        contentFit="cover"
-        recyclingKey={media.path}
-        transition={120}
-      />
-    </Press>
+    <>
+      <Press
+        onPress={uri ? grow : () => openInGoogle(media)}
+        onLongPress={onRemove}
+        accessibilityLabel="Photo"
+        accessibilityHint={uri ? (onRemove ? 'Shows it whole. Long press to remove' : 'Shows it whole') : IN_GOOGLE}
+      >
+        {/* Its place stays empty while the picture itself is on the screen. */}
+        <View ref={thumb} collapsable={false} pointerEvents="box-none" style={open ? styles.away : undefined}>
+          <Image
+            source={{ uri: small }}
+            style={[styles.photo, { width: size, height: size }]}
+            contentFit="cover"
+            recyclingKey={media.path}
+            transition={120}
+            onLoad={(e) => e.source.height > 0 && setRatio(e.source.width / e.source.height)}
+          />
+          <View style={[StyleSheet.absoluteFill, styles.over]}>
+            <Developing path={media.path} uri={small} />
+          </View>
+        </View>
+      </Press>
+      {open && uri ? (
+        <PhotoView
+          from={open}
+          round={radius.control}
+          uri={uri}
+          small={small}
+          ratio={ratio}
+          onClosed={() => setOpen(null)}
+        />
+      ) : null}
+    </>
   );
 }
 
-/** First frames already taken, by file: a strip that scrolls back into view does not redo the work. */
-const posters = new Map<string, VideoThumbnail>();
-
-/** The video's first frame (half a second in, past a black fade-in), taken once and kept. */
-function usePoster(uri: string): VideoThumbnail | null {
-  const [poster, setPoster] = useState<VideoThumbnail | null>(() => posters.get(uri) ?? null);
-  useEffect(() => {
-    if (posters.has(uri)) return;
-    let live = true;
-    const player = createVideoPlayer(uri);
-    player
-      .generateThumbnailsAsync(0.5, { maxWidth: 256, maxHeight: 256 })
-      .then(([t]) => {
-        if (!t) return;
-        posters.set(uri, t);
-        if (live) setPoster(t);
-      })
-      .catch(() => undefined)
-      .finally(() => player.release());
-    return () => {
-      live = false;
-    };
-  }, [uri]);
-  return poster;
-}
-
-/**
- * A video: its own first frame with a play mark over it (as Photos shows one), dark until the
- * frame is ready; tapping plays it full screen.
- */
+/** A video: its own first frame with a play mark over it, as Photos shows one. Tapping plays it full screen. */
 export function VideoTile({ date, media, onRemove }: { date: ISODate; media: MediaRef; onRemove?: () => void }) {
-  const poster = usePoster(mediaUri(date, media));
+  const poster = smallUri(date, media);
   return (
     <Press
-      onPress={() => router.push({ pathname: '/video/[owner]', params: { owner: date, path: media.path } })}
+      onPress={() =>
+        isHere(date, media)
+          ? router.push({ pathname: '/video/[owner]', params: { owner: date, path: media.path } })
+          : openInGoogle(media)
+      }
       onLongPress={onRemove}
       accessibilityLabel="Play video"
       accessibilityHint={onRemove ? 'Long press to remove' : undefined}
       style={styles.video}
     >
-      {poster ? <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} /> : null}
+      {poster ? (
+        <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} />
+      ) : null}
       <View style={styles.playMark}>
         <Icon name="play.fill" size={14} color="#FFFFFF" />
       </View>
@@ -158,26 +196,10 @@ export function DocumentTile({ date, media, onRemove }: { date: ISODate; media: 
   );
 }
 
-const KIND_WORD: Record<MediaRef['kind'], string> = {
-  photo: 'photo',
-  video: 'video',
-  audio: 'recording',
-  document: 'document',
+const remove = (date: ISODate, m: MediaRef) => () => {
+  haptic.commit();
+  void removeMedia(date, m);
 };
-
-export function confirmRemove(date: ISODate, media: MediaRef) {
-  ActionSheetIOS.showActionSheetWithOptions(
-    {
-      title: `Remove this ${KIND_WORD[media.kind]}?`,
-      options: ['Remove', 'Cancel'],
-      destructiveButtonIndex: 0,
-      cancelButtonIndex: 1,
-    },
-    (i) => {
-      if (i === 0) void removeMedia(date, media);
-    },
-  );
-}
 
 export function MediaStrip({ date, media, editable }: { date: ISODate; media: MediaRef[]; editable?: boolean }) {
   if (!media.length) return null;
@@ -188,13 +210,13 @@ export function MediaStrip({ date, media, editable }: { date: ISODate; media: Me
         {media.map((m) => (
           <Animated.View key={m.path} entering={enterPop} exiting={exitSoft} layout={layoutMove}>
             {m.kind === 'photo' ? (
-              <PhotoThumb date={date} media={m} onRemove={editable ? () => confirmRemove(date, m) : undefined} />
+              <PhotoThumb date={date} media={m} onRemove={editable ? remove(date, m) : undefined} />
             ) : m.kind === 'video' ? (
-              <VideoTile date={date} media={m} onRemove={editable ? () => confirmRemove(date, m) : undefined} />
+              <VideoTile date={date} media={m} onRemove={editable ? remove(date, m) : undefined} />
             ) : m.kind === 'document' ? (
-              <DocumentTile date={date} media={m} onRemove={editable ? () => confirmRemove(date, m) : undefined} />
+              <DocumentTile date={date} media={m} onRemove={editable ? remove(date, m) : undefined} />
             ) : (
-              <AudioChip date={date} media={m} onRemove={editable ? () => confirmRemove(date, m) : undefined} />
+              <AudioChip date={date} media={m} onRemove={editable ? remove(date, m) : undefined} />
             )}
           </Animated.View>
         ))}
@@ -204,6 +226,8 @@ export function MediaStrip({ date, media, editable }: { date: ISODate; media: Me
 }
 
 const styles = StyleSheet.create({
+  away: { opacity: 0 },
+  over: { borderRadius: radius.control, overflow: 'hidden', pointerEvents: 'box-none' },
   strip: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, alignItems: 'center' },
   photo: { borderRadius: radius.control, backgroundColor: colors.fill },
   audio: {

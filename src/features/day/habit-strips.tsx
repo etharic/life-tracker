@@ -15,6 +15,7 @@ import {
 import { orderedGoals, orderedHobbies, useDay, useMonth } from '@/features/hooks';
 import { useJournal } from '@/state/journal';
 import { haptic } from '@/ui/haptics';
+import { Grown } from '@/ui/grown';
 import { colors, radius, space, usePalette } from '@/ui/theme';
 
 import { GoalInfo, HabitDot, HoursRow } from './day-layout';
@@ -25,6 +26,8 @@ const EDGE = 6;
 /** The capsule's body: the column of four circles with EDGE all round it. */
 const WING_W = EDGE + STRIP_DOT + EDGE;
 const WING_H = EDGE + 4 * STRIP_DOT + 3 * STRIP_GAP + EDGE;
+/** The middle of a circle, from its edge of the screen. */
+const DOT_X = EDGE + STRIP_DOT / 2;
 /** The small inward curves where a capsule meets the screen's edge, so it grows out of it. */
 const FILLET = 12;
 
@@ -84,7 +87,7 @@ export function HabitStrips({
   learned: boolean;
   onLearn: () => void;
 }) {
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const setup = useMonth(monthOf(date)).setup;
   const day = useDay(date);
   const [timing, setTiming] = useState<HobbyCategory | null>(null);
@@ -195,17 +198,30 @@ export function HabitStrips({
       </View>
 
       {/* A tapped goal's name, beside its circle. */}
-      {info ? (
-        <View style={[styles.bubble, styles.fromLeft, { top: rowTop(goals.indexOf(info)) }]} pointerEvents="none">
-          <GoalInfo date={date} category={info} name={setup.goals[info].text} done={day.goals[info]} />
-        </View>
-      ) : null}
+      {goals.map((c, i) => (
+        <Grown
+          key={c}
+          open={info === c}
+          x={DOT_X - STRIP_LANE}
+          y={STRIP_DOT / 2}
+          touch={false}
+          style={[styles.bubble, styles.fromLeft, { top: rowTop(i) }]}
+        >
+          <GoalInfo date={date} category={c} name={setup.goals[c].text} done={day.goals[c]} />
+        </Grown>
+      ))}
       {/* A tapped hobby's time, beside its circle. */}
-      {timing ? (
-        <View style={[styles.panel, { top: rowTop(hobbies.indexOf(timing)) - space.xs }]}>
-          <HoursRow date={date} category={timing} name={setup.hobbies[timing].text} />
-        </View>
-      ) : null}
+      {hobbies.map((c, i) => (
+        <Grown
+          key={c}
+          open={timing === c}
+          x={width - STRIP_LANE - DOT_X}
+          y={STRIP_DOT / 2 + space.xs}
+          style={[styles.panel, { top: rowTop(i) - space.xs }]}
+        >
+          <HoursRow date={date} category={c} name={setup.hobbies[c].text} />
+        </Grown>
+      ))}
     </View>
   );
 }
@@ -240,8 +256,9 @@ const styles = StyleSheet.create({
     left: STRIP_LANE,
     right: STRIP_LANE,
     shadowColor: '#000000',
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 2 },
+    // Bigger than a goal's card, so it floats a little higher.
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 7 },
   },
 });

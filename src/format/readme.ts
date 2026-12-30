@@ -9,7 +9,7 @@ export function readmeText(noteToReaders: string): string {
   return `JOURNAL
 =======
 
-This folder is a personal journal, kept day by day with the Life-Tracker app.
+This folder is a personal journal, kept day by day with the Life Tracker app.
 Everything is plain text. You do not need the app to read it: viewer.html (if
 present) shows it in a web browser, and any text editor opens the files.
 ${note}
@@ -27,17 +27,49 @@ HOW THE FOLDER IS ORGANISED
       2026-11/          one folder per month
         month.json      the month's plan and how it went
         2026-11-19.json one file per day
-        media/          the photos, videos, voice notes and documents of the
-                        month, each named by when it was taken, so the folder
-                        reads in order: 2026-11-19_14-32-05.jpg
+        health.json     from Apple Health, one value per day: sleep, heart, steps ...
+        places.json     where the days were spent: coordinates, arriving, leaving
+        media/          the documents of the month, and photos, videos and voice
+                        notes for as long as they wait for Google Photos
+        thumbs/         a small picture of every photo and video, which stays
     Archive/            the files as they were before version 1.39 (Markdown)
     Readable/           (in an exported ZIP) each month as one Markdown page
+
+WHERE THE PHOTOS, VIDEOS AND VOICE NOTES ARE
+
+In Google Photos, in full quality, in the album of this journal. A day names
+each file under "google_photos": LifeTracker_2026-11-19_14-32-05.jpg. Typing that name
+into the search there finds it. Voice notes are kept there as videos with a
+still picture. With the album downloaded next to viewer.html, in a folder
+called Photos, everything opens from there, without the internet.
 
 Every file is JSON: named fields, one per line. "format": "journal-v2" names
 the version of this layout. A day's (or year's) own writing is in "text", in
 Markdown. Its "attachments" list each file in media/: its kind, the file, when
 it was taken ("taken_at") and added ("added_at"), its original name, size,
-pixels and length. Dates are written YYYY-MM-DD, times YYYY-MM-DDTHH:MM:SS.
+pixels and length. Dates are written YYYY-MM-DD, times YYYY-MM-DDTHH:MM:SS, as
+the clock on the phone showed them. "time_zone" says where that clock was.
+
+A year's "name" is what its owner called it, if anything.
+
+HOW THINGS ARE LINKED
+
+Days, months and years are known by their dates, attachments by their file
+names, and everything else by an "id" that never changes, also when the words
+do. Each link is written down once, on one side:
+
+    a month's goals and hobbies     "bank_id" is the "id" of an idea in bank.json;
+                                    ideas taken off the lists stay under "deleted"
+    a day's ticked goals, hobbies   belong to the month's choice of that category
+    a day's commitments             "priorities_done_ids" are ids in its week, in
+                                    month.json; one that carries over keeps its id
+    Kevin's Rule, the misogi        "bucket_id" or "rejection_id" is an item in
+                                    challenges/
+    a visit                         "place_id" is the same for every visit to a place;
+                                    its times say which day it belongs to
+    a week's, month's, year's       "week_highlight_from", "highlight_from_week"
+    highlight                       and "defining_from" name the day, week or month
+    an achievement                  "bank_id", and the months it was earned in
 
 THE METHOD
 

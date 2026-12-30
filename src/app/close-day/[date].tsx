@@ -1,14 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Settings, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Keyboard, Settings, StyleSheet, View } from 'react-native';
 
 import { formatLong, isISODate } from '@/domain/dates';
-import { isActive, runEndingToday } from '@/domain/progress';
+import { isFilled } from '@/domain/lines';
 import type { ISODate } from '@/domain/types';
 import { ChallengesRow } from '@/features/day/challenges-tile';
 import { useActiveChallenges } from '@/features/day/day-layout';
 import { MediaEditor } from '@/features/day/media-editor';
 import { useDay, useToday } from '@/features/hooks';
+import { clearFeeling } from '@/state/deletions';
+import { useSavedTyping } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { Button, Field } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
@@ -18,27 +20,26 @@ import { T } from '@/ui/text';
 import { ModalHeader } from '@/ui/modal';
 import { colors, space } from '@/ui/theme';
 import { Room } from '@/ui/backdrop';
+import { whole } from '@/features/whole';
 
 const TITLE_LIMIT = 80;
 
 /**
- * The run that today's entry makes, when it deserves the streak moment: today counts with what is
- * being saved, the run is at least two days, and the moment has not been shown today. Remembered
- * on the phone only (it is not part of the journal).
+ * Whether saving today's entry ends on its closing page: once a day, and only when there is
+ * something to show on it. Remembered on the phone only (it is not part of the journal).
  */
-function streakMoment(today: ISODate, title: string, writing: string): number {
-  if (Settings.get('LTStreakShown') === today) return 0;
-  const days = useJournal.getState().days;
-  const cur = days[today];
-  const counts = isActive(cur) || title.trim() !== '' || writing.trim() !== '';
-  if (!counts) return 0;
-  const n = runEndingToday(today, (d) => (d === today ? true : isActive(days[d])));
-  if (n < 2) return 0;
+function closes(today: ISODate, title: string, writing: string): boolean {
+  if (Settings.get('LTStreakShown') === today) return false;
+  const { lines, days } = useJournal.getState();
+  const hard = (days[today]?.feeling ?? 10) <= 3;
+  const said = title.trim() !== '';
+  // After a hard day there is only the title: without one, nothing.
+  if (hard ? !said : !said && !writing.trim() && !isFilled(lines, today)) return false;
   Settings.set({ LTStreakShown: today });
-  return n;
+  return true;
 }
 
-export default function CloseDaySheet() {
+function CloseDaySheet() {
   const params = useLocalSearchParams<{ date: string; focus?: string }>();
   const today = useToday();
   const date = isISODate(params.date) ? params.date : today;
@@ -47,31 +48,22 @@ export default function CloseDaySheet() {
   const [title, setTitle] = useState(day.title);
   const [writing, setWriting] = useState(day.writing);
 
-  // Whatever was typed is kept, however the sheet is closed (Save, X or a swipe down).
-  const draft = useRef({ title, writing });
-  useEffect(() => {
-    draft.current = { title, writing };
-  }, [title, writing]);
-  useEffect(
-    () => () => {
-      const { title: t, writing: w } = draft.current;
-      const cur = useJournal.getState().days[date];
-      if ((cur?.title ?? '') !== t.trim() || (cur?.writing ?? '') !== w.trim()) {
-        useJournal.getState().updateDay(date, (d) => {
-          d.title = t.trim();
-          d.writing = w.trim();
-        });
-      }
-    },
-    [date],
-  );
+  // Whatever is typed is in the journal at the next pause, however the sheet is closed (Save, X or a swipe down).
+  useSavedTyping(title, (t) => {
+    if ((useJournal.getState().days[date]?.title ?? '') !== t.trim())
+      useJournal.getState().updateDay(date, (d) => void (d.title = t.trim()));
+  });
+  useSavedTyping(writing, (t) => {
+    if ((useJournal.getState().days[date]?.writing ?? '') !== t.trim())
+      useJournal.getState().updateDay(date, (d) => void (d.writing = t.trim()));
+  });
 
   const save = () => {
-    // Closing today in a way that keeps a run going earns the streak moment, once a day.
-    const run = date === today ? streakMoment(today, title, writing) : 0;
-    if (run) {
+    if (date === today && closes(today, title, writing)) {
       haptic.commit();
-      router.replace(`/streak?n=${run}`);
+      // Its colour runs out from this button, wherever the keyboard has lifted it to.
+      const top = Keyboard.metrics()?.screenY;
+      router.replace(`/closing?date=${date}${top ? `&y=${Math.round(top - 44)}` : ''}`);
       return;
     }
     haptic.success();
@@ -95,7 +87,9 @@ export default function CloseDaySheet() {
               </T>
               <FeelingDial
                 value={day.feeling}
-                onChange={(v) => useJournal.getState().updateDay(date, (d) => void (d.feeling = v))}
+                onChange={(v) =>
+                  v == null ? clearFeeling(date) : useJournal.getState().updateDay(date, (d) => void (d.feeling = v))
+                }
               />
             </View>
             <Divider inset={0} />
@@ -144,3 +138,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
   gap: { gap: space.m },
 });
+
+export default whole(CloseDaySheet);

@@ -8,12 +8,17 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { nextDayBoundary } from '@/domain/dates';
 import { CrashScreen } from '@/features/crash-screen';
+import { Restoring } from '@/features/restoring';
 import { SaveErrorNotice } from '@/features/save-error';
 import { installErrorHandlers, setErrorRoute } from '@/storage/error-log';
 import { startReminders } from '@/reminders/scheduler';
-import { startSync } from '@/sync/scheduler';
-import { makeBookPdf } from '@/export/run';
+import { startPhotos } from '@/photos/service';
+import { pageLeft, startSync } from '@/sync/scheduler';
+import { makeBook } from '@/export/run';
+import { loadDrafts, startDrafts } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
+import { finishRemovals } from '@/state/media';
+import { startSide } from '@/state/side';
 import { Empty } from '@/ui/layout';
 import { colors } from '@/ui/theme';
 
@@ -30,17 +35,25 @@ export default function RootLayout() {
   const error = useJournal((s) => s.error);
   const dayStartHour = useJournal((s) => s.settings.dayStartHour);
   const pathname = usePathname();
-  useEffect(() => setErrorRoute(pathname), [pathname]);
+  useEffect(() => {
+    setErrorRoute(pathname);
+    return pageLeft;
+  }, [pathname]);
 
   useEffect(() => {
-    void useJournal
-      .getState()
-      .init()
+    const from = Date.now();
+    void loadDrafts()
+      .then(() => useJournal.getState().init())
+      .then(() => noteOpening(Date.now() - from))
       .finally(() => void SplashScreen.hideAsync());
   }, []);
 
   useEffect(() => {
-    if (status === 'ready') return startSync();
+    if (status === 'ready') {
+      void finishRemovals();
+      const stop = [startSync(), startPhotos(), startSide()];
+      return () => stop.forEach((f) => f());
+    }
   }, [status]);
 
   useEffect(() => {
@@ -58,7 +71,7 @@ export default function RootLayout() {
     }
   }, [status]);
 
-  // The simulator check of the yearly book: `-LTBook 2026` saves that year's PDF to Documents.
+  // The simulator check of the yearly book: `-LTBook 2026` saves both of that year's books to Documents.
   useEffect(() => {
     if (status !== 'ready') return;
     const raw: unknown = Settings.get('LTBook');
@@ -69,22 +82,24 @@ export default function RootLayout() {
     const note = (line: string) => {
       try {
         if (!log.exists) log.create();
-        log.write(`${log.exists ? log.textSync() : ''}${line}
-`);
+        log.writeSync(`${line}\n`, { append: true });
       } catch {
         // The note is only for the check.
       }
     };
     note(`start ${year}`);
-    makeBookPdf(year, note)
-      .then((pdf) => {
-        const out = new File(Paths.document, 'book-check.pdf');
+    (async () => {
+      for (const edition of ['print', 'digital'] as const) {
+        const book = await makeBook(year, edition, (_, doing) => note(doing));
+        const out = new File(Paths.document, `book-check.${edition === 'print' ? 'pdf' : 'html'}`);
         if (out.exists) out.delete();
-        pdf.copy(out);
-        note('saved');
-      })
-      .catch((e: unknown) => note(`failed: ${e instanceof Error ? e.message : String(e)}`));
+        await book.copy(out);
+        note(`saved ${edition}`);
+      }
+    })().catch((e: unknown) => note(`failed: ${e instanceof Error ? e.message : String(e)}`));
   }, [status]);
+
+  useEffect(startDrafts, []);
 
   // The journal date changes at the day boundary (04:00 by default), also while the app is open.
   useEffect(() => {
@@ -138,7 +153,7 @@ export default function RootLayout() {
         <Stack.Screen name="year-review/[year]" options={{ ...modal, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="misogi/[year]" options={modal} />
         <Stack.Screen name="streak" options={{ ...modal, presentation: 'fullScreenModal', animation: 'fade' }} />
-        <Stack.Screen name="conflict/[id]" options={modal} />
+        <Stack.Screen name="closing" options={{ ...modal, presentation: 'fullScreenModal', animation: 'fade' }} />
         <Stack.Screen name="challenge/[kind]/[id]" options={modal} />
         <Stack.Screen name="document/[owner]" options={modal} />
         <Stack.Screen
@@ -151,8 +166,17 @@ export default function RootLayout() {
         />
       </Stack>
       <SaveErrorNotice />
+      <Restoring />
     </GestureHandlerRootView>
   );
+}
+
+/** Simulator check only (`-LTTime 1`): how long reading the journal took, written beside it. */
+function noteOpening(ms: number): void {
+  if (Settings.get('LTTime') == null) return;
+  const f = new File(Paths.document, 'open.json');
+  if (!f.exists) f.create();
+  f.write(`${f.textSync()}${ms}\n`);
 }
 
 const styles = StyleSheet.create({

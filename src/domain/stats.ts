@@ -1,5 +1,6 @@
 import { addDays, dayOfWeek } from './dates';
-import type { DayEntry, ISODate, MonthId } from './types';
+import type { DayLookup } from './progress';
+import type { DayEntry, ISODate } from './types';
 
 // ---------- Feeling by weekday ----------
 
@@ -18,12 +19,12 @@ export interface WeekdayFeeling {
 }
 
 /** Average feeling for each weekday over the last 180 days (today included). */
-export function weekdayFeelings(days: Record<ISODate, DayEntry | undefined>, today: ISODate): WeekdayFeeling[] {
+export function weekdayFeelings(day: DayLookup, today: ISODate): WeekdayFeeling[] {
   const sum = Array<number>(8).fill(0);
   const n = Array<number>(8).fill(0);
   for (let i = 0; i < WEEKDAY_WINDOW; i++) {
     const date = addDays(today, -i);
-    const f = days[date]?.feeling;
+    const f = day(date)?.feeling;
     if (f == null) continue;
     const w = dayOfWeek(date);
     sum[w] += f;
@@ -49,40 +50,6 @@ export function bestWeekdaySentence(rows: WeekdayFeeling[]): string | null {
 export function wordCount(text: string): number {
   const t = text.trim();
   return t ? t.split(/\s+/).length : 0;
-}
-
-export interface WritingStats {
-  /** Words per month of the given year, January first (12 entries). */
-  months: { month: MonthId; words: number }[];
-  /** Words per year, oldest first. */
-  years: { year: string; words: number }[];
-  /** The day with the most words of writing. */
-  longest: { date: ISODate; words: number } | null;
-  total: number;
-}
-
-export function writingStats(days: Record<ISODate, DayEntry | undefined>, year: string): WritingStats {
-  const months = Array.from({ length: 12 }, (_, i) => ({
-    month: `${year}-${String(i + 1).padStart(2, '0')}` as MonthId,
-    words: 0,
-  }));
-  const byYear = new Map<string, number>();
-  let longest: WritingStats['longest'] = null;
-  let total = 0;
-  for (const d of Object.values(days)) {
-    if (!d) continue;
-    const w = wordCount(d.writing);
-    if (!w) continue;
-    total += w;
-    const y = d.date.slice(0, 4);
-    byYear.set(y, (byYear.get(y) ?? 0) + w);
-    if (y === year) months[Number(d.date.slice(5, 7)) - 1].words += w;
-    if (!longest || w > longest.words || (w === longest.words && d.date > longest.date)) {
-      longest = { date: d.date, words: w };
-    }
-  }
-  const years = [...byYear.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([y, words]) => ({ year: y, words }));
-  return { months, years, longest, total };
 }
 
 /** Words written in one year (the yearly book's line). */

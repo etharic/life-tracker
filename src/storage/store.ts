@@ -11,7 +11,8 @@ export interface StoredFile {
  * folder stays the single source of truth whatever sits behind it.
  */
 export interface Store {
-  list(): Promise<StoredFile[]>;
+  /** Every file of the journal, or of one folder in it. Hidden folders are listed only when asked for by name. */
+  list(folder?: string): Promise<StoredFile[]>;
   readText(path: string): Promise<string | null>;
   writeText(path: string, text: string): Promise<void>;
   readBase64(path: string): Promise<string | null>;

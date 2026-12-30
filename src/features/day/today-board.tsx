@@ -19,6 +19,8 @@ import { RM } from '@/ui/motion';
 import { usePalette } from '@/ui/theme';
 import { usePop } from '@/ui/use-pop';
 
+import { useHello } from './hello';
+
 /**
  * Today's goals and hobbies as eight small circles in one line (after Streaks and Instagram's
  * story circles): touch and hold one and it fills under the finger; when it closes, the item is
@@ -273,7 +275,7 @@ export function WaveGroup({
   return (
     <View style={vertical ? styles.waveColumn : styles.wave}>
       {Children.map(children, (c, i) => (
-        <Wave index={i} play={wave} intro={intro ? offset + i : undefined}>
+        <Wave index={i} place={offset + i} play={wave} intro={intro ? offset + i : undefined}>
           {c}
         </Wave>
       ))}
@@ -284,31 +286,35 @@ export function WaveGroup({
 /** One circle's hop in the wave. Nothing with Reduce Motion. */
 function Wave({
   index,
+  place,
   play,
   intro,
   children,
 }: {
   index: number;
+  /** Its place among all eight. */
+  place?: number;
   play: number;
   /** Its place in the hello hop, when it plays. */
   intro?: number;
   children: ReactNode;
 }) {
   const y = useSharedValue(0);
+  const again = useHello((s) => s.times);
   useEffect(() => {
-    if (intro == null) return;
+    if (intro == null && !again) return;
     y.set(
       withDelay(
-        500 + intro * 60,
+        500 + (place ?? intro ?? 0) * 60,
         withSequence(
           withTiming(-5, { duration: 150, easing: Easing.out(Easing.quad), reduceMotion: RM }),
           withTiming(0, { duration: 260, easing: Easing.inOut(Easing.cubic), reduceMotion: RM }),
         ),
       ),
     );
-    // Once, when the circles first appear.
+    // Once, when the circles first appear, and once more after a month was set up.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [again]);
   useEffect(() => {
     if (!play) return;
     y.set(

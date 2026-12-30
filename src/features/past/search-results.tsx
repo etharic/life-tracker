@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { formatWeekRange, monthName } from '@/domain/dates';
 import { NAMES } from '@/domain/names';
-import { buildIndex, searchIndex, type SearchHit } from '@/domain/search';
+import { buildIndex, mergeIndex, searchIndex, type SearchDoc, type SearchHit } from '@/domain/search';
 import type { MonthId, WeekId } from '@/domain/types';
 import { useJournal } from '@/state/journal';
 import { Divider, Section } from '@/ui/layout';
@@ -13,6 +13,7 @@ import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
 
 import { EntryRow, Marked } from './entry-row';
+import { useYearsBack, type YearPart } from '@/features/whole';
 
 function whereOf(hit: SearchHit): string {
   const { kind, ref } = hit.doc;
@@ -50,13 +51,38 @@ function OtherRow({ hit }: { hit: SearchHit }) {
   );
 }
 
+const everything = () => true;
+
+function same(a: YearPart, b: YearPart): boolean {
+  const eq = <T,>(x: Record<string, T>, y: Record<string, T>) => {
+    const k = Object.keys(x);
+    return k.length === Object.keys(y).length && k.every((i) => x[i] === y[i]);
+  };
+  return eq(a.days, b.days) && eq(a.months, b.months);
+}
+
 /** Results for a query of two or more characters, newest first. */
 export function SearchResults({ query }: { query: string }) {
-  const days = useJournal((s) => s.days);
-  const months = useJournal((s) => s.months);
   const years = useJournal((s) => s.years);
-  // Folding every entry is done once per change of the journal, not on every keystroke.
-  const index = useMemo(() => buildIndex({ days, months, years }), [days, months, years]);
+  const { parts, more: older, done } = useYearsBack(everything);
+  // Year after year, newest first: what is found shows while older years are still being read.
+  useEffect(() => {
+    if (!done) older();
+  }, [done, older, parts]);
+  // Folding every entry is done once for each year, not on every keystroke.
+  const [folded] = useState(() => new Map<string, { part: YearPart; docs: SearchDoc[] }>());
+  const index = useMemo(() => {
+    const docs = parts.flatMap((p) => {
+      const known = folded.get(p.year);
+      if (known && same(known.part, p)) return known.docs;
+      const made = buildIndex({ days: p.days, months: p.months, years: {} });
+      folded.set(p.year, { part: p, docs: made });
+      return made;
+    });
+    return mergeIndex(docs, buildIndex({ days: {}, months: {}, years }));
+  }, [parts, years, folded]);
+  const day = (d: string) => parts.find((p) => d in p.days)?.days[d];
+  const incidentOf = (d: string) => parts.find((p) => d.startsWith(p.year))?.months[d.slice(0, 7)]?.extremeIncident;
   const [q, setQ] = useState(query);
   useEffect(() => {
     const t = setTimeout(() => setQ(query), 150);
@@ -71,18 +97,20 @@ export function SearchResults({ query }: { query: string }) {
           ? more
             ? `Showing the newest ${hits.length}`
             : `${hits.length} ${hits.length === 1 ? 'result' : 'results'}`
-          : `Nothing found for “${shown}”.`}
+          : done
+            ? `Nothing found for “${shown}”.`
+            : 'Looking through the years'}
       </T>
       {hits.length ? (
         <Section flush>
           {hits.map((h, i) => (
             <View key={h.doc.key}>
               {i > 0 ? <Divider /> : null}
-              {h.doc.kind === 'day' && days[h.doc.ref] ? (
+              {h.doc.kind === 'day' && day(h.doc.ref) ? (
                 <EntryRow
-                  day={days[h.doc.ref]}
+                  day={day(h.doc.ref)!}
                   match={{ headMarks: h.headMarks, snippet: h.snippet, snippetMarks: h.snippetMarks }}
-                  incident={months[h.doc.ref.slice(0, 7)]?.extremeIncident?.date === h.doc.ref}
+                  incident={incidentOf(h.doc.ref)?.date === h.doc.ref}
                 />
               ) : (
                 <OtherRow hit={h} />

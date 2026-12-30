@@ -14,7 +14,7 @@ import Animated, {
 import Svg, { Circle } from 'react-native-svg';
 
 import type { StripCell } from '../domain/progress';
-import { T } from './text';
+import { RollingText } from './rolling-text';
 import { colors, palette, radius } from './theme';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -77,9 +77,7 @@ export function Ring({
         />
       </Svg>
       <View style={styles.ringCenter}>
-        <T variant="subhead" weight="600" chrome style={styles.tabular}>
-          {label ?? `${percent}%`}
-        </T>
+        <RollingText variant="subhead" weight="600" chrome style={styles.tabular} text={label ?? `${percent}%`} />
       </View>
     </View>
   );

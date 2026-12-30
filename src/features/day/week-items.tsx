@@ -6,13 +6,16 @@ import { monthOfWeek, weekDates } from '@/domain/dates';
 import { plusPlace } from '@/domain/lists';
 import { CHECK_KEYS, type ISODate, type WeekId } from '@/domain/types';
 import { useMonth, useWeek } from '@/features/hooks';
-import { useJournal } from '@/state/journal';
+import { removeCommitment } from '@/state/deletions';
+import { newId, useJournal } from '@/state/journal';
 import { AddButton, CheckRow } from '@/ui/controls';
 import { Divider } from '@/ui/layout';
+import { Fold, Turning } from '@/ui/fold';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { enterRow, exitSoft, layoutMove } from '@/ui/motion';
 import { Press } from '@/ui/press';
+import { removeAction, SwipeRow } from '@/ui/swipe-row';
 import { T } from '@/ui/text';
 import { colors, space, TARGET, type } from '@/ui/theme';
 
@@ -68,26 +71,32 @@ export function WeekItems({
       1400,
     );
   };
-  const doneSet = useMemo(() => new Set(weekDates(week).flatMap((d) => days[d]?.prioritiesDone ?? [])), [days, week]);
+  const doneSet = useMemo(
+    () => new Set(weekDates(week).flatMap((d) => days[d]?.prioritiesDone.map((p) => p.id) ?? [])),
+    [days, week],
+  );
   const items = rec.priorities;
 
   const add = () => {
     const text = draft.trim();
     if (text && !items.some((p) => p.text === text)) {
-      updateWeek(week, (w) => void w.priorities.push({ text, done: false, ...(starDraft ? {} : { plain: true }) }));
+      updateWeek(
+        week,
+        (w) => void w.priorities.push({ id: newId('p'), text, done: false, ...(starDraft ? {} : { plain: true }) }),
+      );
       haptic.commit();
     }
     setDraft('');
     setStarDraft(false);
   };
-  const setStar = (text: string, star: boolean) =>
+  const setStar = (id: string, star: boolean) =>
     updateWeek(week, (w) => {
-      const p = w.priorities.find((x) => x.text === text);
+      const p = w.priorities.find((x) => x.id === id);
       if (!p) return;
       if (star) delete p.plain;
       else p.plain = true;
     });
-  const menu = (text: string, star: boolean) =>
+  const menu = (id: string, text: string, star: boolean) =>
     ActionSheetIOS.showActionSheetWithOptions(
       {
         title: text,
@@ -98,18 +107,10 @@ export function WeekItems({
       (i) => {
         if (i === 0) {
           haptic.select();
-          setStar(text, !star);
+          setStar(id, !star);
           return;
         }
-        if (i !== 1) return;
-        for (const d of weekDates(week)) {
-          if (days[d]?.prioritiesDone.includes(text)) {
-            useJournal
-              .getState()
-              .updateDay(d, (x) => void (x.prioritiesDone = x.prioritiesDone.filter((p) => p !== text)));
-          }
-        }
-        updateWeek(week, (w) => void (w.priorities = w.priorities.filter((p) => p.text !== text)));
+        if (i === 1) removeCommitment(week, id);
       },
     );
 
@@ -117,12 +118,13 @@ export function WeekItems({
 
   const rows = [
     ...items.map((p) => ({
-      key: `p:${p.text}`,
+      key: `p:${p.id}`,
       label: p.text,
-      checked: doneSet.has(p.text),
+      checked: doneSet.has(p.id),
       star: !p.plain,
-      toggle: () => togglePriority(week, p.text, date),
-      menu: () => menu(p.text, !p.plain),
+      toggle: () => togglePriority(week, p.id, date),
+      menu: () => menu(p.id, p.text, !p.plain),
+      remove: () => removeCommitment(week, p.id),
     })),
     ...(setup
       ? CHECK_KEYS.map((k) => ({
@@ -132,16 +134,42 @@ export function WeekItems({
           star: false,
           toggle: () => updateWeek(week, (w) => void (w.checks[k] = !w.checks[k])),
           menu: undefined,
+          // The month's own three belong to its setup.
+          remove: undefined,
         }))
       : []),
   ];
   // A past week shows everything as it was; this week folds what is done unless asked to show it.
-  const fold = interactive && !showDone;
-  const shown = fold ? rows.filter((r) => !r.checked || lingering.has(r.key)) : rows;
-  const folded = fold ? rows.filter((r) => r.checked && !lingering.has(r.key)) : [];
+  const shown = interactive ? rows.filter((r) => !r.checked || lingering.has(r.key)) : rows;
+  const folded = interactive ? rows.filter((r) => r.checked && !lingering.has(r.key)) : [];
   // The "+" takes no line of its own: it sits at the end of the "n done" line, or of the last item.
   const plus = interactive && !adding ? <AddButton onPress={() => setAdding(true)} label="Add a commitment" /> : null;
   const place = plusPlace({ interactive, adding, shown: shown.length, folded: folded.length });
+
+  const line = (r: (typeof rows)[number]) => (
+    <SwipeRow
+      enabled={interactive}
+      left={r.remove ? removeAction('Remove') : undefined}
+      onSwipe={() => {
+        haptic.commit();
+        r.remove?.();
+      }}
+    >
+      <CheckRow
+        checked={r.checked}
+        label={r.label}
+        strike
+        readOnly={!interactive}
+        onToggle={() => {
+          if (!r.checked) linger(r.key);
+          r.toggle();
+        }}
+        onLongPress={interactive ? r.menu : undefined}
+        star={r.star}
+        onRemove={interactive ? r.remove : undefined}
+      />
+    </SwipeRow>
+  );
 
   return (
     <View style={padded ? styles.listPadded : styles.list}>
@@ -160,20 +188,7 @@ export function WeekItems({
           <Animated.View key={r.key} entering={enterRow} exiting={exitSoft} layout={layoutMove}>
             {i > 0 ? <Divider inset={INSET} /> : null}
             <View style={styles.line}>
-              <View style={styles.flex}>
-                <CheckRow
-                  checked={r.checked}
-                  label={r.label}
-                  strike
-                  readOnly={!interactive}
-                  onToggle={() => {
-                    if (!r.checked) linger(r.key);
-                    r.toggle();
-                  }}
-                  onLongPress={interactive ? r.menu : undefined}
-                  star={r.star}
-                />
-              </View>
+              <View style={styles.flex}>{line(r)}</View>
               {place === 'last-item' && i === shown.length - 1 ? <View style={styles.plusEnd}>{plus}</View> : null}
             </View>
           </Animated.View>
@@ -187,9 +202,10 @@ export function WeekItems({
               feedback="highlight"
               onPress={() => {
                 haptic.select();
-                setShowDone(true);
+                setShowDone(!showDone);
               }}
-              accessibilityLabel={`Show ${folded.length} done`}
+              accessibilityLabel={`${folded.length} done`}
+              accessibilityState={{ expanded: showDone }}
               containerStyle={styles.flex}
               style={styles.addRow}
             >
@@ -199,9 +215,18 @@ export function WeekItems({
               <T variant="body" tone="ink2" style={styles.flex}>
                 {`${folded.length} done`}
               </T>
+              <Turning open={showDone} />
             </Press>
             {place === 'done-line' ? <View style={styles.plusEnd}>{plus}</View> : null}
           </View>
+          <Fold open={showDone}>
+            {folded.map((r) => (
+              <View key={r.key}>
+                <Divider inset={INSET} />
+                {line(r)}
+              </View>
+            ))}
+          </Fold>
         </>
       ) : null}
       {place === 'own-line' ? (

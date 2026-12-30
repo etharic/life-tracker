@@ -20,7 +20,7 @@ import { Icon } from './icon';
 import { RM } from './motion';
 import { RollingText } from './rolling-text';
 import { T } from './text';
-import { space } from './theme';
+import { BIG, space } from './theme';
 
 /** How long a card stays before the next one comes, unless held. */
 const SLIDE_MS = 6000;
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   stage: { flex: 1, justifyContent: 'center', paddingHorizontal: space.xxl },
   content: { gap: space.l },
   kicker: { opacity: 0.85 },
-  big: { fontSize: 58, lineHeight: 64, letterSpacing: -0.5 },
+  big: { ...BIG, letterSpacing: -0.5 },
   line: { fontWeight: '500', opacity: 0.92 },
   bottom: { paddingHorizontal: space.l, minHeight: 80, justifyContent: 'flex-end' },
   hint: { textAlign: 'center', opacity: 0.75 },

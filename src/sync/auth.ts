@@ -59,7 +59,7 @@ export async function connectedAccount(): Promise<string | null> {
  */
 export async function signIn(clientId: string = builtInClientId()): Promise<void> {
   const id = clientId.trim();
-  if (!id) throw new Error('This build of Life-Tracker has no Google sign-in.');
+  if (!id) throw new Error('This build of Life Tracker has no Google sign-in.');
   const redirectUri = redirectFor(id);
   const request = new AuthSession.AuthRequest({
     clientId: id,

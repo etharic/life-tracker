@@ -2,8 +2,8 @@ import { chainSource } from '@/domain/chain';
 import type { DefiningIncident, ISODate, MonthId, MonthRecord } from '@/domain/types';
 
 /**
- * The defining moment from what was written or picked. A pick keeps its source while the text
- * still equals it: a Kevin's Rule or an extreme incident as before, a month highlight as
+ * The defining moment from what was written or picked. A pick keeps its source, also when its words
+ * were changed afterwards (SuggestPicker lets go of it when something else is written): a Kevin's Rule or an extreme incident as before, a month highlight as
  * `custom` with the month recorded top level in `defining_from` (older versions keep it).
  */
 export function definingFrom(
@@ -16,14 +16,14 @@ export function definingFrom(
   if (!clean) return { defining: null, from: null };
   const src = chainSource(key);
   const m = src ? months[src.ref] : undefined;
-  if (src?.kind === 'kevin' && m?.setup?.extremeThing.trim() === clean)
+  if (src?.kind === 'kevin' && m?.setup)
     return { defining: { text: clean, source: 'extreme_thing', month: src.ref, date }, from: null };
-  if (src?.kind === 'incident' && m?.extremeIncident?.title.trim() === clean)
+  if (src?.kind === 'incident' && m?.extremeIncident)
     return {
       defining: { text: clean, source: 'extreme_incident', month: src.ref, date: date ?? m.extremeIncident.date },
       from: null,
     };
-  if (src?.kind === 'month' && m?.highlight.trim() === clean)
+  if (src?.kind === 'month' && m?.highlight)
     return { defining: { text: clean, source: 'custom', month: null, date }, from: src.ref };
   return { defining: { text: clean, source: 'custom', month: null, date }, from: null };
 }

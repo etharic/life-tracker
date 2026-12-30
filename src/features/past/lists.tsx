@@ -1,11 +1,18 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
+import {
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 
 import { formatShort, monthName, weekDates, weekIndexInMonth, weekMonday } from '@/domain/dates';
 import { feeling } from '@/domain/feelings';
-import { CHECK_KEYS, type MonthRecord, type WeekRecord } from '@/domain/types';
-import { useToday } from '@/features/hooks';
+import { CHECK_KEYS, type ISODate, type MonthId, type MonthRecord, type WeekRecord } from '@/domain/types';
+import { useDayLookup, useToday } from '@/features/hooks';
+import { useYearsBack } from '@/features/whole';
 import { useJournal } from '@/state/journal';
 import { Icon } from '@/ui/icon';
 import { Divider, Empty, Explainer, Screen, Section, SectionLabel } from '@/ui/layout';
@@ -31,17 +38,53 @@ export function byYear<T extends { month: string }>(items: T[]): [string, T[]][]
   return out;
 }
 
+/** Asks for more when less than a screen is left below, also when what is there does not fill the first one. */
+export function useMoreAtEnd(more?: () => void) {
+  const at = useRef({ y: 0, view: 0, content: 0 });
+  const check = () => {
+    const { y, view, content } = at.current;
+    if (view && content - y - view < view) more?.();
+  };
+  // After every change of the list too: `more` does nothing while a year is still being read.
+  useEffect(check);
+  return {
+    scrollEventThrottle: 100,
+    onLayout: (e: LayoutChangeEvent) => {
+      at.current.view = e.nativeEvent.layout.height;
+      check();
+    },
+    onContentSizeChange: (_: number, h: number) => {
+      at.current.content = h;
+      check();
+    },
+    onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      at.current.y = e.nativeEvent.contentOffset.y;
+      check();
+    },
+  };
+}
+
+/** The months of every year read so far. */
+function useMonthsBack(shows: (m: MonthRecord) => boolean) {
+  const back = useYearsBack((p) => Object.values(p.months).some(shows));
+  const months = Object.assign({}, ...back.parts.map((p) => p.months)) as Record<MonthId, MonthRecord>;
+  return { months, items: sortedMonths(months).filter(shows), ...back };
+}
+
 export function ListScreen({
   explainer,
   empty,
+  more,
   children,
 }: {
   explainer: string;
   empty: string | null;
+  /** Reads the year before, once the end of the list comes near. */
+  more?: () => void;
   children: ReactNode;
 }) {
   return (
-    <Screen>
+    <Screen {...useMoreAtEnd(more)}>
       <Explainer>{explainer}</Explainer>
       {empty ? <Empty title={empty} /> : children}
     </Screen>
@@ -113,12 +156,12 @@ export function Group({ label, children }: { label: string; children: ReactNode[
 // ---------- The lists ----------
 
 export function HighlightsList() {
-  const months = useJournal((s) => s.months);
-  const items = sortedMonths(months).filter((m) => Object.values(m.weeks).some((w) => w.highlight));
+  const { items, more, done } = useMonthsBack((m) => Object.values(m.weeks).some((w) => w.highlight));
   return (
     <ListScreen
       explainer="One line for each week, written on its Sunday."
-      empty={items.length ? null : 'No weekly highlights yet'}
+      empty={items.length || !done ? null : 'No weekly highlights yet'}
+      more={more}
     >
       {items.map((m) => (
         <Group key={m.month} label={`${monthName(m.month)} ${m.month.slice(0, 4)}`}>
@@ -146,14 +189,16 @@ export function HighlightsList() {
  * checks, each with whether it got done.
  */
 export function PrioritiesList() {
-  const months = useJournal((s) => s.months);
-  const days = useJournal((s) => s.days);
+  const { items, parts, more, done } = useMonthsBack((m) =>
+    Object.values(m.weeks).some((w) => w.started || w.priorities.length),
+  );
+  const day = (d: ISODate) => parts.find((p) => d in p.days)?.days[d];
   const lines = (m: MonthRecord, id: string) => {
     const w: WeekRecord = m.weeks[id];
-    const done = new Set(weekDates(id).flatMap((d) => days[d]?.prioritiesDone ?? []));
+    const done = new Set(weekDates(id).flatMap((d) => day(d)?.prioritiesDone.map((p) => p.id) ?? []));
     const own = [...w.priorities]
       .sort((a, b) => Number(!!a.plain) - Number(!!b.plain))
-      .map((p) => ({ text: p.text, star: !p.plain, done: done.has(p.text) }));
+      .map((p) => ({ text: p.text, star: !p.plain, done: done.has(p.id) }));
     const checks = m.setup
       ? CHECK_KEYS.map((k) => ({ text: m.setup!.weeklyChecks[k], star: false, done: w.checks[k] })).filter(
           (c) => c.text,
@@ -161,13 +206,11 @@ export function PrioritiesList() {
       : [];
     return [...own, ...checks];
   };
-  const items = sortedMonths(months).filter((m) =>
-    Object.keys(m.weeks).some((w) => m.weeks[w].started || m.weeks[w].priorities.length),
-  );
   return (
     <ListScreen
       explainer="What each week set out to do, and what got done. Priorities carry a star."
-      empty={items.length ? null : 'No weekly commitments yet'}
+      empty={items.length || !done ? null : 'No weekly commitments yet'}
+      more={more}
     >
       {items.map((m) => (
         <Group key={m.month} label={`${monthName(m.month)} ${m.month.slice(0, 4)}`}>
@@ -206,12 +249,12 @@ export function PrioritiesList() {
 }
 
 export function ExtremesList() {
-  const months = useJournal((s) => s.months);
-  const items = sortedMonths(months).filter((m) => m.setup?.extremeThing);
+  const { items, more, done } = useMonthsBack((m) => !!m.setup?.extremeThing);
   return (
     <ListScreen
       explainer="Kevin’s Rule: the most extreme thing you planned for the month."
-      empty={items.length ? null : 'No Kevin’s Rules yet'}
+      empty={items.length || !done ? null : 'No Kevin’s Rules yet'}
+      more={more}
     >
       {byYear(items).map(([y, ms]) => (
         <Group key={y} label={y}>
@@ -236,13 +279,14 @@ export function ExtremesList() {
  * most, marked positive or negative, in that day's feeling colour; a tap on it opens the day.
  */
 export function MonthHighlightsList() {
-  const months = useJournal((s) => s.months);
-  const days = useJournal((s) => s.days);
-  const rows = monthHighlightRows(Object.values(months));
+  const { items, more, done } = useMonthsBack((m) => monthHighlightRows([m]).length > 0);
+  const day = useDayLookup();
+  const rows = monthHighlightRows(items);
   return (
     <ListScreen
       explainer="Each month’s highlights, good or bad: the line chosen when it closes, and the day that stood out most."
-      empty={rows.length ? null : 'No month highlights yet'}
+      empty={rows.length || !done ? null : 'No month highlights yet'}
+      more={more}
     >
       {byYear(rows).map(([year, rs]) => (
         <Group key={year} label={year}>
@@ -262,7 +306,7 @@ export function MonthHighlightsList() {
                 over={`${monthName(r.month)}, the day that stood out, ${r.incident.mark}`}
                 title={r.incident.title || formatShort(r.incident.date)}
                 sub={formatShort(r.incident.date)}
-                color={feeling(days[r.incident.date]?.feeling)?.color ?? null}
+                color={feeling(day(r.incident.date)?.feeling)?.color ?? null}
                 onPress={() => router.push(`/day/${r.incident.date}`)}
               />
             ),
@@ -304,7 +348,7 @@ export function DefiningList() {
               <Press
                 feedback="highlight"
                 onPress={() => router.push(`/past/year/${y}`)}
-                accessibilityLabel={[y, title, sub].filter(Boolean).join(', ')}
+                accessibilityLabel={[y, years[y]?.name, title, sub].filter(Boolean).join(', ')}
                 accessibilityHint="Opens the year"
               >
                 <View style={styles.timeline}>
@@ -312,6 +356,11 @@ export function DefiningList() {
                     {y}
                   </T>
                   <View style={styles.flex}>
+                    {years[y]?.name ? (
+                      <T variant="subhead" weight="600" tone="accent">
+                        {years[y].name}
+                      </T>
+                    ) : null}
                     <T variant="journalBody" tone={d ? 'ink' : 'ink3'}>
                       {title}
                     </T>

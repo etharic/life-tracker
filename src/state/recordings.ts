@@ -85,13 +85,6 @@ export async function saveSealedNote(year: string, uri: string): Promise<void> {
   endSealedTake();
 }
 
-export async function removeSealedNote(year: string): Promise<void> {
-  const note = useJournal.getState().years[year]?.sealedNote;
-  if (!note) return;
-  useJournal.getState().updateYear(year, (y) => void (y.sealedNote = null));
-  await journalStore().remove(mediaFile(year, note.path));
-}
-
 export function sealedNoteUri(year: string, path: string): string | null {
   const p = mediaFile(year, path);
   return journalStore().exists(p) ? journalStore().uri(p) : null;

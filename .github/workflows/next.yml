@@ -1,0 +1,55 @@
+name: Next
+# The next version on a simulator. The native app is built once and kept; after that only the JavaScript is put in new.
+on:
+  push:
+    branches: [next]
+permissions:
+  contents: read
+env:
+  GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
+  CM_BUILD_DIR: ${{ github.workspace }}
+jobs:
+  sim:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode 26.6
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26.6*.app | sort -V | tail -1)"
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - id: native
+        uses: actions/cache/restore@v4
+        with:
+          path: native
+          key: native-${{ hashFiles('package-lock.json', 'app.config.ts', 'assets/**', 'modules/**', 'patches/**') }}
+      - name: The native app
+        if: steps.native.outputs.cache-hit != 'true'
+        run: |
+          CI=1 npx expo prebuild --platform ios --clean --no-install
+          (cd ios && export RNS_GAMMA_ENABLED=1 && (pod install || (sleep 15 && pod install)))
+          bash scripts/xcodebuild.sh simulator
+          mkdir -p native && cp -R derived/Build/Products/Release-iphonesimulator/*.app native/
+      # Kept as soon as it is built: a failing test would otherwise throw it away.
+      - if: steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: native, key: "${{ steps.native.outputs.cache-primary-key }}" }
+      - name: Its JavaScript
+        run: |
+          APP=$(ls -d native/*.app); test -f "$APP/main.jsbundle"
+          npx expo export:embed --platform ios --dev false --bytecode --bundle-output "$APP/main.jsbundle" --assets-dest "$APP"
+          codesign --force --sign - "$APP"
+      - run: |
+          set -a; [ -f tests/sim/ENV ] && . tests/sim/ENV; set +a
+          bash tests/sim/run.sh "$(ls -d native/*.app)" out
+      - name: What Shortcuts calls the readings of Apple Health
+        if: always()
+        run: |
+          R=$(ls -d /Library/Developer/CoreSimulator/Volumes/*/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS*.simruntime | tail -1)
+          mkdir -p out
+          for f in $(find "$R" -iname '*HealthKitConstants*' 2>/dev/null | head -3); do plutil -convert xml1 -o - "$f"; done > out/health-names.xml || true
+          grep -ioE 'daylight|exercise (time|minutes)|resting heart rate|vo2 max|heart rate variability' out/health-names.xml | sort -u || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: out, path: out, if-no-files-found: ignore }

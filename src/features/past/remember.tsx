@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { formatFull } from '@/domain/dates';
 import { feeling } from '@/domain/feelings';
-import { goodDayPatterns, onThisDay } from '@/domain/patterns';
-import { useToday } from '@/features/hooks';
-import { useJournal } from '@/state/journal';
+import { goodDayPatterns } from '@/domain/patterns';
+import { useDayLookup, useToday } from '@/features/hooks';
+import { useRecentHealth } from '@/features/past/health';
+import { summaries, useJournal } from '@/state/journal';
+import { logError } from '@/storage/error-log';
+import type { OnDay } from '@/storage/summary';
 import { Group } from '@/ui/group';
 import { Icon } from '@/ui/icon';
 import { Divider, Section } from '@/ui/layout';
@@ -20,8 +23,18 @@ import { colors, space, TARGET } from '@/ui/theme';
  */
 export function OnThisDay() {
   const today = useToday();
-  const days = useJournal((s) => s.days);
-  const list = useMemo(() => onThisDay(days, today), [days, today]);
+  const lines = useJournal((s) => s.lines);
+  const [list, setList] = useState<OnDay[]>([]);
+  useEffect(() => {
+    let on = true;
+    summaries()
+      .onThisDay(today)
+      .then(
+        (l) => on && setList(l),
+        (e: unknown) => logError(e, 'background'),
+      );
+    return () => void (on = false);
+  }, [today, lines]);
   if (!list.length) return null;
   return (
     <Group title="On this day">
@@ -62,8 +75,9 @@ export function OnThisDay() {
  */
 export function GoodDays() {
   const today = useToday();
-  const days = useJournal((s) => s.days);
-  const patterns = useMemo(() => goodDayPatterns(days, today), [days, today]);
+  const day = useDayLookup();
+  const health = useRecentHealth();
+  const patterns = useMemo(() => goodDayPatterns(day, today, health), [day, today, health]);
   if (!patterns.length) return null;
   return (
     <Group title="Your good days">

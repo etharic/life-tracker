@@ -9,7 +9,7 @@ import type { DayEntry, ISODate, MonthId, MonthRecord, WeekId } from './types';
  *   month highlight  from its week highlights
  *   defining moment  from the year's month highlights, Kevin's Rules and extreme incidents
  * A suggestion's key names its source ("day:2026-11-19", "week:2026-W47", "month:2026-11",
- * "kevin:2026-11", "incident:2026-11"); a link is kept only while the text still equals it.
+ * "kevin:2026-11", "incident:2026-11"); a link stays when the text is reworded (see SuggestPicker).
  */
 export interface ChainItem {
   key: string;

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { bookNote } from '../src/domain/book-rules';
+import { monthsFromShorts, shortOf } from '../src/domain/shorts';
 import { monthSuggestions, weekSuggestions, yearSuggestions } from '../src/domain/chain';
 import {
   activateQuestion,
@@ -14,8 +15,10 @@ import {
   sittingSteps,
   unjudgedMisogi,
   unsealDate,
+  becameOf,
 } from '../src/domain/misogi';
-import { goodDayPatterns, onThisDay } from '../src/domain/patterns';
+import { misogiOf } from '../src/domain/names';
+import { goodDayPatterns } from '../src/domain/patterns';
 import { duePrompts } from '../src/domain/prompts';
 import { parseMarker, routeTakes } from '../src/domain/takes';
 import {
@@ -29,6 +32,7 @@ import {
   type ListLink,
   type MonthRecord,
   type YearRecord,
+  emptyBank,
 } from '../src/domain/types';
 import { parseMonth, serializeMonth } from '../src/format/month';
 import { parseYear, serializeYear } from '../src/format/records';
@@ -69,7 +73,7 @@ function reviewed2026(patch: Partial<YearRecord> = {}): YearRecord {
     reviewed: true,
     reviewedOn: '2026-12-25',
     defining: { text: 'Moved to Lisbon', source: 'custom', month: null, date: null },
-    nextMisogi: { text: 'Climb a 4,000 m peak', link: link(), done: null, doneOn: null },
+    nextMisogi: { id: 'm1', text: 'Climb a 4,000 m peak', link: link(), done: null, doneOn: null },
     sealedNote: { path: 'media/sealed-2026.m4a', sealedUntil: '2027-12-25' },
     ...patch,
   });
@@ -267,10 +271,14 @@ describe('the Misogi ribbon on Plan', () => {
   });
 
   it('reads done, or not this time, once judged, and drops last year’s once judged', () => {
-    const done = { '2026': reviewed2026({ nextMisogi: { text: 'x', link: null, done: true, doneOn: '2027-06-01' } }) };
+    const done = {
+      '2026': reviewed2026({ nextMisogi: { id: 'm1', text: 'x', link: null, done: true, doneOn: '2027-06-01' } }),
+    };
     expect(misogiRibbon(done, '2027-07-01').current).toMatchObject({ status: 'done', days: 0 });
     expect(misogiRibbon(done, '2028-01-10').last).toBeNull();
-    const not = { '2026': reviewed2026({ nextMisogi: { text: 'x', link: null, done: false, doneOn: null } }) };
+    const not = {
+      '2026': reviewed2026({ nextMisogi: { id: 'm1', text: 'x', link: null, done: false, doneOn: null } }),
+    };
     expect(misogiRibbon(not, '2027-07-01').current).toMatchObject({ status: 'not-this-time' });
     expect(unjudgedMisogi(done, '2027-07-01')).toBeNull();
     expect(unjudgedMisogi(years, '2027-07-01')?.year).toBe('2027');
@@ -392,29 +400,13 @@ describe('suggest, never force', () => {
     const picked = definingFrom('Got the interview invite', 'month:2026-11', { '2026-11': m }, null);
     expect(picked.defining?.source).toBe('custom');
     expect(picked.from).toBe('2026-11');
-    // Reworded: the link is dropped.
-    expect(definingFrom('Got the job', 'month:2026-11', { '2026-11': m }, null).from).toBeNull();
+    // Reworded: still from that month. The picker lets go of the source (no key) once it says something else.
+    expect(definingFrom('Got the interview', 'month:2026-11', { '2026-11': m }, null).from).toBe('2026-11');
+    expect(definingFrom('Got the job', null, { '2026-11': m }, null).from).toBeNull();
   });
 });
 
-// ---------- Look back: on this day, good-day patterns ----------
-
-describe('on this day', () => {
-  it('shows earlier years on the same journal date, newest first, and only days with something', () => {
-    const days = {
-      '2025-03-01': day('2025-03-01', 'Snow in the city'),
-      '2024-03-01': day('2024-03-01', 'First day at work'),
-      '2023-03-01': { ...emptyDay('2023-03-01') },
-    };
-    expect(onThisDay(days, '2026-03-01').map((d) => d.date)).toEqual(['2025-03-01', '2024-03-01']);
-  });
-
-  it('matches 29 February only in leap years', () => {
-    const days = { '2024-02-29': day('2024-02-29', 'Leap day'), '2024-02-28': day('2024-02-28', 'Before') };
-    expect(onThisDay(days, '2028-02-29').map((d) => d.date)).toEqual(['2024-02-29']);
-    expect(onThisDay(days, '2027-02-28').map((d) => d.date)).toEqual(['2024-02-28']);
-  });
-});
+// ---------- Look back: good-day patterns ----------
 
 /** n days back from 2026-06-30, each built by `make(i)`. */
 function series(n: number, make: (i: number) => Partial<DayEntry>): Record<string, DayEntry> {
@@ -431,17 +423,17 @@ const physical = (on: boolean) => ({ ...emptyDay('x').hobbies, physical: on });
 describe('good-day patterns', () => {
   it('says nothing below 30 days with a feeling', () => {
     const days = series(29, (i) => ({ hobbies: physical(i % 2 === 0), feeling: i % 2 === 0 ? 9 : 3 }));
-    expect(goodDayPatterns(days, '2026-06-30')).toEqual([]);
+    expect(goodDayPatterns((d) => days[d], '2026-06-30')).toEqual([]);
   });
 
   it('needs 10 days on each side', () => {
     const days = series(40, (i) => ({ hobbies: physical(i < 9), feeling: i < 9 ? 9 : 4 }));
-    expect(goodDayPatterns(days, '2026-06-30').find((p) => p.signal === 'hobby-physical')).toBeUndefined();
+    expect(goodDayPatterns((d) => days[d], '2026-06-30').find((p) => p.signal === 'hobby-physical')).toBeUndefined();
   });
 
   it('shows a difference of exactly one point, worded as a pattern', () => {
     const days = series(40, (i) => ({ hobbies: physical(i % 2 === 0), feeling: i % 2 === 0 ? 7 : 6 }));
-    const p = goodDayPatterns(days, '2026-06-30');
+    const p = goodDayPatterns((d) => days[d], '2026-06-30');
     expect(p).toHaveLength(1);
     expect(p[0].sentence).toBe('Days you did your Physical hobby felt better: Good on average, against All right.');
   });
@@ -453,7 +445,7 @@ describe('good-day patterns', () => {
       media: i % 4 === 0 ? [{ kind: 'photo' as const, path: 'p.jpg' }] : [],
       feeling: i >= 50 ? null : (i % 2 === 0 ? 8 : 4) + (i % 3 === 0 ? 1 : 0),
     }));
-    const p = goodDayPatterns(days, '2026-06-30');
+    const p = goodDayPatterns((d) => days[d], '2026-06-30');
     expect(p.length).toBeLessThanOrEqual(2);
     expect(p[0].signal).toBe('hobby-physical');
     expect(p[0].withDays + p[0].withoutDays).toBe(50);
@@ -501,4 +493,34 @@ describe('records cached by 1.16 (before the method fields)', () => {
     expect(y.nextMisogi).toBeNull();
     expect(() => serializeYear(y)).not.toThrow();
   });
+});
+
+describe('links the other way', () => {
+  it('an item of a list knows what it became, also in a month kept only as its short line', () => {
+    const link = { kind: 'bucket' as const, id: 'b:1', confirmed: true, outcomeConfirmed: null };
+    const pick = { text: 'x', bankId: 'x' };
+    const setup = {
+      goals: { health: pick, wealth: pick, wise: pick, versatility: pick },
+      hobbies: { intellectual: pick, physical: pick, creative: pick, social: pick },
+      priority: 'wise' as const,
+      priorityKind: 'build' as const,
+      skill: 'physical' as const,
+      weeklyChecks: { check_1: '', check_2: '', check_3: '' },
+      outlook: '',
+      extremeThing: 'Swim',
+    };
+    const short = shortOf({ ...emptyMonth('2026-05'), setup, kevinLink: link })!;
+    const months = monthsFromShorts({ '2026-05': short }, emptyBank());
+    const years = {
+      '2026': { ...emptyYear('2026'), nextMisogi: { id: 'm', text: 'Swim', link, done: null, doneOn: null } },
+    };
+    expect(becameOf('bucket', 'b:1', months, years)).toEqual(['Kevin’s Rule of May 2026', misogiOf(2027)]);
+    expect(becameOf('rejections', 'b:1', months, years)).toEqual([]);
+  });
+});
+
+it('the name of a year is kept in its file, and an unnamed year has no such line', () => {
+  const y = { ...emptyYear('2026'), name: 'The quiet one' };
+  expect(parseYear(serializeYear(y), '2000').name).toBe('The quiet one');
+  expect(serializeYear(emptyYear('2026'))).not.toContain('"name"');
 });

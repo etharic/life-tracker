@@ -1,0 +1,18 @@
+# Uses the app with a finger, from outside: nothing here is part of the app.
+name: SimTests
+options:
+  deploymentTarget: { iOS: "17.0" }
+targets:
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.etharic.sim.uitests
+        SWIFT_VERSION: 5.10
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  UITests:
+    build: { targets: { UITests: [test] } }
+    test: { targets: [UITests] }

@@ -5,7 +5,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 
 import { haptic } from './haptics';
 import { Icon } from './icon';
-import { colorEase, POP, RM } from './motion';
+import type { Missing } from './missing';
+import { colorEase, enterRow, exitSoft, POP, RM } from './motion';
 import { Press } from './press';
 import { T } from './text';
 import { useBoxed } from './boxed';
@@ -76,6 +77,8 @@ interface CheckRowProps {
   readOnly?: boolean;
   /** A priority: the star sits on the box's corner. */
   star?: boolean;
+  /** For VoiceOver, where swiping the row away is a finger's gesture. */
+  onRemove?: () => void;
 }
 
 /** A tickable line: priorities, goals, weekly checks. */
@@ -124,6 +127,7 @@ export function CheckRow({
   expanded,
   readOnly,
   star,
+  onRemove,
 }: CheckRowProps) {
   const toggle = () => {
     haptic.select();
@@ -163,6 +167,8 @@ export function CheckRow({
       accessibilityState={onPressRow ? { expanded, disabled } : { checked, disabled }}
       accessibilityLabel={caption ? `${caption}: ${label}` : label}
       onPress={onPressRow ?? toggle}
+      accessibilityActions={onRemove ? [{ name: 'remove', label: 'Remove' }] : undefined}
+      onAccessibilityAction={(e) => e.nativeEvent.actionName === 'remove' && onRemove?.()}
       style={styles.checkRow}
     >
       {onPressRow ? (
@@ -197,7 +203,10 @@ export function Button({
   compact,
   accessibilityLabel,
   boxed,
+  missing,
 }: {
+  /** What the page still needs: grey until then, and a tap says what (ui/missing). */
+  missing?: Missing;
   /** The journal keeps its rounded-box button, as it always was. */
   boxed?: boolean;
   title: string;
@@ -210,12 +219,15 @@ export function Button({
 }) {
   const fg = kind === 'primary' ? colors.onAccent : colors.accent;
   const inBox = useBoxed();
-  return (
+  const waits = !!missing?.reason;
+  const button = (
     <Press
-      onPress={onPress}
+      onPress={waits ? missing.tell : onPress}
       disabled={disabled}
       accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityHint={missing?.reason ?? undefined}
       style={[
+        waits && styles.waits,
         styles.button,
         compact && styles.buttonCompact,
         kind === 'primary' && styles.primary,
@@ -229,6 +241,19 @@ export function Button({
         {title}
       </T>
     </Press>
+  );
+  if (!missing) return button;
+  return (
+    <View>
+      {missing.line ? (
+        <Animated.View entering={enterRow} exiting={exitSoft}>
+          <T variant="subhead" center style={styles.why}>
+            {missing.line}
+          </T>
+        </Animated.View>
+      ) : null}
+      {button}
+    </View>
   );
 }
 
@@ -398,7 +423,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.l,
   },
   checkText: { flex: 1, gap: 1 },
-  caption: { fontSize: 11, lineHeight: 13 },
+  caption: { lineHeight: 16 },
   strike: { textDecorationLine: 'line-through' },
   button: {
     flexDirection: 'row',
@@ -411,6 +436,8 @@ const styles = StyleSheet.create({
   },
   buttonBoxed: { borderRadius: radius.section },
   buttonCompact: { minHeight: TARGET, paddingHorizontal: space.l, borderRadius: radius.pill },
+  waits: { opacity: 0.4 },
+  why: { paddingBottom: space.s, color: colors.notice },
   primary: { backgroundColor: colors.accentStrong },
   secondary: { backgroundColor: colors.accentSoft },
   plain: { backgroundColor: 'transparent' },

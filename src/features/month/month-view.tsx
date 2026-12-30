@@ -1,21 +1,25 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ColorValue } from 'react-native';
 
 import { formatFull, monthName, monthOf, weekIndexInMonth, weeksOfMonth, weekOf } from '@/domain/dates';
 import { weekScore } from '@/domain/progress';
 import { NAMES } from '@/domain/names';
-import { outlookItems, type MonthId } from '@/domain/types';
+import { type MonthId } from '@/domain/types';
 import { useDayLookup, useMonth, useMonthRings, useToday } from '@/features/hooks';
 import { useJournal } from '@/state/journal';
 import { AddButton, Button, CheckRow, Field, TextAction } from '@/ui/controls';
-import { haptic } from '@/ui/haptics';
+import { Fold } from '@/ui/fold';
+import { HoldRow } from '@/ui/hold-row';
 import { Empty, Section } from '@/ui/layout';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
 import { Ribbon, RibbonStack } from '@/ui/ribbon';
 
+import { RollingText } from '@/ui/rolling-text';
+
+import { useSeen } from './seen';
 import { DoneStamp } from './done-stamp';
 import { RingGroup } from './rings';
 
@@ -78,11 +82,11 @@ function PlanGroup({ month }: { month: MonthId }) {
   const setup = rec.setup;
   const inc = rec.extremeIncident;
   const status = rec.extremeDone === false ? 'Not done this time' : undefined;
-  const items = outlookItems(setup.outlook);
+  const items = rec.outlookItems;
   const done = new Set(rec.outlookDone);
-  const toggle = (item: string) =>
+  const toggle = (id: string) =>
     useJournal.getState().updateMonth(month, (m) => {
-      m.outlookDone = m.outlookDone.includes(item) ? m.outlookDone.filter((x) => x !== item) : [...m.outlookDone, item];
+      m.outlookDone = m.outlookDone.includes(id) ? m.outlookDone.filter((x) => x !== id) : [...m.outlookDone, id];
     });
   const edit = () => {
     setDraft(setup.outlook);
@@ -97,8 +101,6 @@ function PlanGroup({ month }: { month: MonthId }) {
       m.extremeDone = done ? null : true;
       m.extremeDoneOn = done ? null : today;
     });
-    if (done) haptic.select();
-    else haptic.success();
   };
   const save = () => {
     useJournal.getState().updateMonth(month, (m) => {
@@ -111,22 +113,12 @@ function PlanGroup({ month }: { month: MonthId }) {
     <View style={styles.planRibbons}>
       <Ribbon label="Kevin’s Rule" tint={colors.accent}>
         {/* Held, it is marked done (or, when done, undone): the stamp comes down where it sits. */}
-        <Press
-          feedback="highlight"
-          delayLongPress={400}
-          onLongPress={canMark ? toggleDone : undefined}
+        <HoldRow
+          done={rec.extremeDone === true}
+          onHeld={canMark ? toggleDone : undefined}
           containerStyle={styles.flex}
           style={styles.centred}
-          accessibilityLabel={`${NAMES.kevin}: ${setup.extremeThing}${rec.extremeDone === true ? ', done' : ''}`}
-          accessibilityHint={
-            canMark ? (rec.extremeDone === true ? 'Hold to mark not done' : 'Hold to mark done') : undefined
-          }
-          accessibilityActions={
-            canMark
-              ? [{ name: 'longpress', label: rec.extremeDone === true ? 'Mark not done' : 'Mark done' }]
-              : undefined
-          }
-          onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && toggleDone()}
+          label={`${NAMES.kevin}: ${setup.extremeThing}${rec.extremeDone === true ? ', done' : ''}`}
         >
           <View style={styles.ribbonText}>
             <T variant="journalBody" weight="600">
@@ -141,42 +133,45 @@ function PlanGroup({ month }: { month: MonthId }) {
               <DoneStamp date={rec.extremeDoneOn} fresh={rec.extremeDoneOn === today} />
             ) : null}
           </View>
-        </Press>
+        </HoldRow>
       </Ribbon>
       <Ribbon label="Outlook" tint={colors.ink2}>
-        {editing ? (
+        <Fold open={editing}>
           <View style={styles.ribbonText}>
             <Field value={draft} onChangeText={setDraft} multiline autoFocus minHeight={110} />
             <View style={styles.actions}>
               <TextAction title="Done" onPress={save} />
             </View>
           </View>
-        ) : items.length ? (
-          // The same checklist as the week's commitments; the + sits at the end of the last line.
-          <View>
-            {items.map((item, i) => (
-              <View key={item} style={styles.line}>
-                <View style={styles.flex}>
-                  <CheckRow label={item} strike checked={done.has(item)} onToggle={() => toggle(item)} />
-                </View>
-                {i === items.length - 1 ? (
-                  <View style={styles.plusEnd}>
-                    <AddButton onPress={edit} label="Add to or edit the outlook" />
+        </Fold>
+        <Fold open={!editing}>
+          {items.length ? (
+            // The same checklist as the week's commitments; the + sits at the end of the last line.
+            <View>
+              {items.map((item, i) => (
+                <View key={item.id} style={styles.line}>
+                  <View style={styles.flex}>
+                    <CheckRow label={item.text} strike checked={done.has(item.id)} onToggle={() => toggle(item.id)} />
                   </View>
-                ) : null}
-              </View>
-            ))}
-          </View>
-        ) : (
-          <View style={styles.line}>
-            <T variant="body" tone="ink2" style={[styles.flex, styles.ribbonText]}>
-              The outlook for the month
-            </T>
-            <View style={styles.plusEnd}>
-              <AddButton onPress={edit} label="Write the outlook" />
+                  {i === items.length - 1 ? (
+                    <View style={styles.plusEnd}>
+                      <AddButton onPress={edit} label="Add to or edit the outlook" />
+                    </View>
+                  ) : null}
+                </View>
+              ))}
             </View>
-          </View>
-        )}
+          ) : (
+            <View style={styles.line}>
+              <T variant="body" tone="ink2" style={[styles.flex, styles.ribbonText]}>
+                The outlook for the month
+              </T>
+              <View style={styles.plusEnd}>
+                <AddButton onPress={edit} label="Write the outlook" />
+              </View>
+            </View>
+          )}
+        </Fold>
       </Ribbon>
       {inc ? (
         <Ribbon label="Highlight" tint={colors.ink2}>
@@ -222,14 +217,35 @@ function WeeksGroup({ month }: { month: MonthId }) {
               <T variant="footnote" weight="600" chrome style={{ color }}>
                 {`W${weekIndexInMonth(wk)}`}
               </T>
-              <T variant="headline" chrome style={[styles.tabular, { color }]}>
-                {score == null ? '–' : `${score}%`}
-              </T>
+              <Score month={month} week={wk} score={score} color={color} />
             </View>
           );
         })}
       </View>
     </Ribbon>
+  );
+}
+
+/** A week's score, rolling to its new value the first time it is seen after it changed. */
+function Score({
+  month,
+  week,
+  score,
+  color,
+}: {
+  month: MonthId;
+  week: string;
+  score: number | null;
+  color: ColorValue;
+}) {
+  const shown = useSeen(month, week, score ?? -1);
+  return (
+    <RollingText
+      variant="headline"
+      chrome
+      style={[styles.tabular, { color }]}
+      text={score == null || shown < 0 ? '–' : `${shown}%`}
+    />
   );
 }
 
@@ -256,8 +272,8 @@ export function MonthView({ month }: { month: MonthId }) {
     <View style={styles.groups}>
       {/* Every ribbon lies on the next, a hairline of paper between them: no gaps. */}
       <RibbonStack>
-        <RingGroup label="Goals" kind="goal" setup={rec.setup} stats={rings.goals} />
-        <RingGroup label="Hobbies" kind="hobby" setup={rec.setup} stats={rings.hobbies} />
+        <RingGroup month={month} label="Goals" kind="goal" setup={rec.setup} stats={rings.goals} />
+        <RingGroup month={month} label="Hobbies" kind="hobby" setup={rec.setup} stats={rings.hobbies} />
         <PlanGroup month={month} />
         <WeeksGroup month={month} />
       </RibbonStack>

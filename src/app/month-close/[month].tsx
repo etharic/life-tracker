@@ -1,23 +1,35 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { newAchievements, runEndingAt, slotOf, tickedInMonth } from '@/domain/achievements';
-import { addDays, addMonths, daysInMonth, dayNumber, lastOfMonth, monthDates, monthName } from '@/domain/dates';
+import {
+  addDays,
+  addMonths,
+  daysInMonth,
+  dayNumber,
+  lastOfMonth,
+  monthDates,
+  monthName,
+  monthOf,
+} from '@/domain/dates';
 import { chainSource, monthSuggestions } from '@/domain/chain';
 import { feeling } from '@/domain/feelings';
 import { outcomeQuestion } from '@/domain/misogi';
 import { NAMES } from '@/domain/names';
 import type { ExtremeIncident, MonthId } from '@/domain/types';
-import { AchievementBanner } from '@/features/achievements';
+import { PeelSticker } from '@/features/moments/sticker';
+import { TearPage, type Tear } from '@/features/moments/tear-page';
 import { askList } from '@/features/list-question';
 import { useDayLookup, useMonth, useMonthsMap, useToday } from '@/features/hooks';
+import { draftOf, dropDraft, useKept } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { recapSlides } from '@/domain/recap';
 import { Stories } from '@/ui/stories';
 import { Button, Segmented } from '@/ui/controls';
 import { StepHead } from '@/ui/steps';
 import { SuggestPicker } from '@/ui/suggest-picker';
+import { Flow } from '@/ui/flow';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
 import { Divider, Empty, Screen, Section } from '@/ui/layout';
@@ -27,6 +39,7 @@ import { T } from '@/ui/text';
 import { colors, space, TARGET } from '@/ui/theme';
 import { launchStep } from '@/ui/launch';
 import { Room } from '@/ui/backdrop';
+import { whole } from '@/features/whole';
 
 function KeepCard({
   label,
@@ -68,7 +81,7 @@ function KeepCard({
   );
 }
 
-export default function CloseMonth() {
+function CloseMonth() {
   const params = useLocalSearchParams<{ month: string }>();
   const month: MonthId = typeof params.month === 'string' && /^\d{4}-\d{2}$/.test(params.month) ? params.month : '';
   const rec = useMonth(month || '2000-01');
@@ -79,9 +92,12 @@ export default function CloseMonth() {
   const next = addMonths(month || '2000-01', 1);
   const name = monthName(month || '2000-01');
 
-  const [step, setStep] = useState(() => launchStep() ?? 1);
+  const form = `month-close:${month}`;
+  const [step, setStep] = useKept(form, 'step', () => launchStep() ?? 1);
   // The month in a few cards first; the questions come after.
-  const [recap, setRecap] = useState(() => launchStep() == null);
+  const [tearing, setTearing] = useState<'setup' | 'back' | null>(null);
+  const page = useRef<Tear>(null);
+  const [recap, setRecap] = useState(() => launchStep() == null && !draftOf(form));
   const challenges = useJournal((s) => s.challenges);
   const allDays = useJournal((s) => s.days);
   const allMonths = useJournal((s) => s.months);
@@ -93,14 +109,14 @@ export default function CloseMonth() {
       ),
     [month, allDays, allMonths, challenges, today],
   );
-  const [extremeDone, setExtremeDone] = useState<boolean | null>(rec.extremeDone);
-  const [incident, setIncident] = useState<ExtremeIncident | null>(rec.extremeIncident);
-  const [highlight, setHighlight] = useState(rec.highlight);
-  const [fromWeek, setFromWeek] = useState<string | null>(rec.highlightFromWeek);
+  const [extremeDone, setExtremeDone] = useKept<boolean | null>(form, 'extremeDone', rec.extremeDone);
+  const [incident, setIncident] = useKept<ExtremeIncident | null>(form, 'incident', rec.extremeIncident);
+  const [highlight, setHighlight] = useKept(form, 'highlight', rec.highlight);
+  const [fromWeek, setFromWeek] = useKept<string | null>(form, 'fromWeek', rec.highlightFromWeek);
   const weekItems = useMemo(() => monthSuggestions(month || '2000-01', rec), [month, rec]);
-  const [keepPriority, setKeepPriority] = useState(true);
-  const [keepSkill, setKeepSkill] = useState(true);
-  const [keepLineup, setKeepLineup] = useState(true);
+  const [keepPriority, setKeepPriority] = useKept(form, 'keepPriority', true);
+  const [keepSkill, setKeepSkill] = useKept(form, 'keepSkill', true);
+  const [keepLineup, setKeepLineup] = useKept(form, 'keepLineup', true);
 
   const titled = useMemo(
     () =>
@@ -117,9 +133,11 @@ export default function CloseMonth() {
     const closed = new Map(months);
     const r = closed.get(month);
     if (r) closed.set(month, { ...r, close: { closedOn: today, keepPriority, keepSkill, keepLineup } });
-    return newAchievements(closed, lookup, addDays(lastOfMonth(month), 1), existing).filter(
+    const now = newAchievements(closed, lookup, addDays(lastOfMonth(month), 1), existing).filter(
       (a) => a.months[a.months.length - 1] === month,
     );
+    // The hours reached during the month were added the day they were reached; here they are shown.
+    return [...existing.filter((a) => a.kind === 'hours' && monthOf(a.earned) === month), ...now];
   }, [months, month, lookup, existing, today, keepPriority, keepSkill, keepLineup]);
 
   if (!month || !rec.setup) {
@@ -145,254 +163,247 @@ export default function CloseMonth() {
       if (extremeDone !== true) m.extremeDoneOn = null;
       m.extremeIncident = incident;
       m.highlight = highlight.trim();
-      // The week it came from, kept only while the text still equals that week's highlight.
-      m.highlightFromWeek =
-        fromWeek && highlight.trim() && m.weeks[fromWeek]?.highlight.trim() === highlight.trim() ? fromWeek : null;
+      // The week it came from, also when it was reworded.
+      m.highlightFromWeek = highlight.trim() ? fromWeek : null;
       m.close = { closedOn: today, keepPriority, keepSkill, keepLineup };
     });
     useJournal.getState().checkAchievements();
-    haptic.success();
-    if (thenSetup && !months.get(next)?.setup) router.replace(`/setup/${next}`);
+    dropDraft(form);
+    // Everything is saved; what is left is to turn the page.
+    setTearing(thenSetup && !months.get(next)?.setup ? 'setup' : 'back');
+  };
+  const turned = () => {
+    if (tearing === 'setup') router.replace(`/setup/${next}`);
     else router.back();
   };
 
-  const overline = `Close ${name}`;
-  let body: React.ReactNode;
-  let footer: React.ReactNode;
+  const view = (step: number) => {
+    let body: React.ReactNode;
+    let footer: React.ReactNode;
 
-  if (step === 1) {
-    body = (
-      <>
-        <StepHead
-          overline={overline}
-          title={NAMES.kevin}
-          step={1}
-          total={TOTAL}
-          prompt="The most extreme thing you planned for the month."
-        />
-        <Section>
-          <T variant="title3">{setup.extremeThing}</T>
-        </Section>
-        <T variant="subhead" weight="600" tone="ink2">
-          Did you do it?
-        </T>
-        <Segmented
-          options={[
-            { value: 'yes', label: 'Done' },
-            { value: 'no', label: 'Not this time' },
-          ]}
-          value={extremeDone === false ? 'no' : 'yes'}
-          onChange={(v) => setExtremeDone(v === 'yes')}
-        />
-      </>
-    );
-    footer = (
-      <Button
-        title="Next"
-        onPress={async () => {
-          const done = extremeDone ?? true;
-          if (extremeDone === null) setExtremeDone(true);
-          // Kevin's Rule from a list: one tap updates the list item, asked once per judgement.
-          const link = rec.kevinLink;
-          if (link) {
-            const changed = rec.extremeDone !== done;
-            if (changed)
-              useJournal.getState().updateMonth(month, (m) => {
-                m.extremeDone = done;
-                if (m.kevinLink) m.kevinLink.outcomeConfirmed = null;
-              });
-            const item = challenges[link.kind].find((x) => x.id === link.id);
-            const q = outcomeQuestion(changed ? { ...link, outcomeConfirmed: null } : link, item, done);
-            if (q) {
-              const a = await askList(q);
-              if (a) useJournal.getState().answerList({ month }, 'outcome', a);
-            }
-          }
-          setStep(2);
-        }}
-      />
-    );
-  } else if (step === 2) {
-    body = (
-      <>
-        <StepHead
-          overline={overline}
-          title="Highlight of the month"
-          step={2}
-          total={TOTAL}
-          prompt="The best of the month, in a line. The most extreme day comes next: a different question."
-        />
-        <SuggestPicker
-          label="Highlight"
-          items={weekItems}
-          value={highlight}
-          onChange={(t, from) => {
-            setHighlight(t);
-            setFromWeek(chainSource(from?.key)?.ref ?? null);
-          }}
-          placeholder="Moved into the new flat"
-          heading="Or use one of the week highlights"
-        />
-      </>
-    );
-    footer = <Button title="Next" onPress={() => setStep(3)} />;
-  } else if (step === 3) {
-    body = (
-      <>
-        <StepHead
-          overline={overline}
-          title="Extreme incident"
-          step={3}
-          total={TOTAL}
-          prompt="Which day will you remember for a long time?"
-        />
-        {titled.length ? (
-          <Section flush>
-            {titled.map((d, i) => {
-              const f = feeling(d.feeling);
-              const selected = incident?.date === d.date;
-              return (
-                <View key={d.date}>
-                  {i > 0 ? <Divider /> : null}
-                  <Press
-                    feedback="highlight"
-                    onPress={() => {
-                      haptic.select();
-                      setIncident({ date: d.date, title: d.title, mark: incident?.mark ?? 'positive' });
-                    }}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={`${dayNumber(d.date)}: ${d.title}`}
-                    style={selected ? styles.selected : undefined}
-                  >
-                    <View style={styles.titleRow}>
-                      <View style={[styles.bar, f ? { backgroundColor: f.color } : styles.barEmpty]} />
-                      <T variant="headline" style={styles.dayNo}>
-                        {dayNumber(d.date)}
-                      </T>
-                      <T variant="body" weight={selected ? '600' : '400'} style={styles.flex} numberOfLines={2}>
-                        {d.title}
-                      </T>
-                      {selected ? <Icon name="checkmark.circle.fill" size={22} color={colors.accent} /> : null}
-                    </View>
-                  </Press>
-                </View>
-              );
-            })}
-          </Section>
-        ) : (
+    if (step === 1) {
+      body = (
+        <>
+          <StepHead title={NAMES.kevin} prompt="The most extreme thing you planned for the month." />
           <Section>
-            <T variant="subhead" tone="ink2">
-              No day has a title this month, so there is nothing to choose from.
-            </T>
+            <T variant="title3">{setup.extremeThing}</T>
           </Section>
-        )}
-        {incident ? (
-          <>
-            <T variant="subhead" weight="600" tone="ink2">
-              This day was
-            </T>
-            <Segmented
-              options={[
-                { value: 'positive', label: 'Positive' },
-                { value: 'negative', label: 'Negative' },
-              ]}
-              value={incident.mark}
-              onChange={(v) => setIncident({ ...incident, mark: v })}
-            />
-          </>
-        ) : null}
-      </>
-    );
-    footer = <Button title="Save and continue" onPress={() => setStep(4)} />;
-  } else if (step === 4) {
-    body = (
-      <>
-        <StepHead overline={overline} title="Achievements" step={4} total={TOTAL} />
-        {earned.length ? (
-          earned.map((a) => <AchievementBanner key={`${a.kind}-${a.bankId}`} a={a} fresh />)
-        ) : (
+          <T variant="subhead" weight="600" tone="ink2">
+            Did you do it?
+          </T>
+          <Segmented
+            options={[
+              { value: 'yes', label: 'Done' },
+              { value: 'no', label: 'Not this time' },
+            ]}
+            value={extremeDone === false ? 'no' : 'yes'}
+            onChange={(v) => setExtremeDone(v === 'yes')}
+          />
+        </>
+      );
+      footer = (
+        <Button
+          title="Next"
+          onPress={async () => {
+            const done = extremeDone ?? true;
+            if (extremeDone === null) setExtremeDone(true);
+            // Kevin's Rule from a list: one tap updates the list item, asked once per judgement.
+            const link = rec.kevinLink;
+            if (link) {
+              const changed = rec.extremeDone !== done;
+              if (changed)
+                useJournal.getState().updateMonth(month, (m) => {
+                  m.extremeDone = done;
+                  if (m.kevinLink) m.kevinLink.outcomeConfirmed = null;
+                });
+              const item = challenges[link.kind].find((x) => x.id === link.id);
+              const q = outcomeQuestion(changed ? { ...link, outcomeConfirmed: null } : link, item, done);
+              if (q) {
+                const a = await askList(q);
+                if (a) useJournal.getState().answerList({ month }, 'outcome', a);
+              }
+            }
+            setStep(2);
+          }}
+        />
+      );
+    } else if (step === 2) {
+      body = (
+        <>
+          <StepHead
+            title="Highlight of the month"
+            prompt="The best of the month, in a line. The most extreme day comes next: a different question."
+          />
+          <SuggestPicker
+            label="Highlight"
+            items={weekItems}
+            value={highlight}
+            from={fromWeek ? `week:${fromWeek}` : null}
+            onChange={(t, from) => {
+              setHighlight(t);
+              setFromWeek(chainSource(from?.key)?.ref ?? null);
+            }}
+            placeholder="Moved into the new flat"
+            heading="Or use one of the week highlights"
+          />
+        </>
+      );
+      footer = <Button title="Next" onPress={() => setStep(3)} />;
+    } else if (step === 3) {
+      body = (
+        <>
+          <StepHead title="Extreme incident" prompt="Which day will you remember for a long time?" />
+          {titled.length ? (
+            <Section flush>
+              {titled.map((d, i) => {
+                const f = feeling(d.feeling);
+                const selected = incident?.date === d.date;
+                return (
+                  <View key={d.date}>
+                    {i > 0 ? <Divider /> : null}
+                    <Press
+                      feedback="highlight"
+                      onPress={() => {
+                        haptic.select();
+                        setIncident({ date: d.date, title: d.title, mark: incident?.mark ?? 'positive' });
+                      }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={`${dayNumber(d.date)}: ${d.title}`}
+                      style={selected ? styles.selected : undefined}
+                    >
+                      <View style={styles.titleRow}>
+                        <View style={[styles.bar, f ? { backgroundColor: f.color } : styles.barEmpty]} />
+                        <T variant="headline" style={styles.dayNo}>
+                          {dayNumber(d.date)}
+                        </T>
+                        <T variant="body" weight={selected ? '600' : '400'} style={styles.flex} numberOfLines={2}>
+                          {d.title}
+                        </T>
+                        {selected ? <Icon name="checkmark.circle.fill" size={22} color={colors.accent} /> : null}
+                      </View>
+                    </Press>
+                  </View>
+                );
+              })}
+            </Section>
+          ) : (
+            <Section>
+              <T variant="subhead" tone="ink2">
+                No day has a title this month, so there is nothing to choose from.
+              </T>
+            </Section>
+          )}
+          {incident ? (
+            <>
+              <T variant="subhead" weight="600" tone="ink2">
+                This day was
+              </T>
+              <Segmented
+                options={[
+                  { value: 'positive', label: 'Positive' },
+                  { value: 'negative', label: 'Negative' },
+                ]}
+                value={incident.mark}
+                onChange={(v) => setIncident({ ...incident, mark: v })}
+              />
+            </>
+          ) : null}
+        </>
+      );
+      footer = <Button title="Save and continue" onPress={() => setStep(4)} />;
+    } else if (step === 4) {
+      body = (
+        <>
+          <StepHead title="Achievements" />
+          {earned.length ? (
+            <View style={styles.stickers}>
+              {earned.map((a) => (
+                <PeelSticker key={`${a.kind}-${a.bankId}-${a.hours ?? ''}`} a={a} />
+              ))}
+            </View>
+          ) : (
+            <Section>
+              <View style={styles.gapS}>
+                <T variant="body">No new achievement this month.</T>
+                <T variant="subhead" tone="ink2">
+                  An achievement comes after three months in a row with the same priority goal or skill, on more than
+                  80% of the days.
+                </T>
+              </View>
+            </Section>
+          )}
+        </>
+      );
+      footer = <Button title="Next" onPress={() => setStep(5)} />;
+    } else if (step === 5) {
+      body = (
+        <>
+          <StepHead title={`Before ${monthName(next)}`} />
+          <KeepCard
+            label={`Priority goal, to ${setup.priorityKind === 'build' ? 'build' : 'break'}`}
+            title={setup.goals[setup.priority].text}
+            detail={runInfo('priority')}
+            keep={keepPriority}
+            onChange={setKeepPriority}
+            changeLabel="Change"
+          />
+          <KeepCard
+            label="Skill hobby"
+            title={setup.hobbies[setup.skill].text}
+            detail={runInfo('skill')}
+            keep={keepSkill}
+            onChange={setKeepSkill}
+            changeLabel="Move on"
+          />
+          <T variant="footnote" tone="ink2" center>{`Keeping carries both into ${monthName(next)}’s setup.`}</T>
+        </>
+      );
+      footer = <Button title="Next" onPress={() => setStep(6)} />;
+    } else {
+      body = (
+        <>
+          <StepHead
+            title="Goals and hobbies"
+            prompt={`Start ${monthName(next)} with the same goals, hobbies and commitments, or choose again?`}
+          />
           <Section>
             <View style={styles.gapS}>
-              <T variant="body">No new achievement this month.</T>
-              <T variant="subhead" tone="ink2">
-                An achievement comes after three months in a row with the same priority goal or skill, on more than 80%
-                of the days.
-              </T>
+              {Object.values(setup.goals).map((c) => (
+                <T key={c.bankId} variant="body">
+                  {c.text}
+                </T>
+              ))}
+              <Divider inset={0} />
+              {Object.values(setup.hobbies).map((c) => (
+                <T key={c.bankId} variant="body">
+                  {c.text}
+                </T>
+              ))}
             </View>
           </Section>
-        )}
-      </>
-    );
-    footer = <Button title="Next" onPress={() => setStep(5)} />;
-  } else if (step === 5) {
-    body = (
-      <>
-        <StepHead overline={overline} title={`Before ${monthName(next)}`} step={5} total={TOTAL} />
-        <KeepCard
-          label={`Priority goal, to ${setup.priorityKind === 'build' ? 'build' : 'break'}`}
-          title={setup.goals[setup.priority].text}
-          detail={runInfo('priority')}
-          keep={keepPriority}
-          onChange={setKeepPriority}
-          changeLabel="Change"
-        />
-        <KeepCard
-          label="Skill hobby"
-          title={setup.hobbies[setup.skill].text}
-          detail={runInfo('skill')}
-          keep={keepSkill}
-          onChange={setKeepSkill}
-          changeLabel="Move on"
-        />
-        <T variant="footnote" tone="ink2" center>{`Keeping carries both into ${monthName(next)}’s setup.`}</T>
-      </>
-    );
-    footer = <Button title="Next" onPress={() => setStep(6)} />;
-  } else {
-    body = (
-      <>
-        <StepHead
-          overline={overline}
-          title="Goals and hobbies"
-          step={6}
-          total={TOTAL}
-          prompt={`Start ${monthName(next)} with the same goals, hobbies and commitments, or choose again?`}
-        />
-        <Section>
-          <View style={styles.gapS}>
-            {Object.values(setup.goals).map((c) => (
-              <T key={c.bankId} variant="body">
-                {c.text}
-              </T>
-            ))}
-            <Divider inset={0} />
-            {Object.values(setup.hobbies).map((c) => (
-              <T key={c.bankId} variant="body">
-                {c.text}
-              </T>
-            ))}
-          </View>
-        </Section>
-        <Segmented
-          options={[
-            { value: 'keep', label: 'Keep them' },
-            { value: 'change', label: 'Choose again' },
-          ]}
-          value={keepLineup ? 'keep' : 'change'}
-          onChange={(v) => setKeepLineup(v === 'keep')}
-        />
-      </>
-    );
-    footer = (
-      <View style={styles.gapS}>
-        <Button
-          title={months.get(next)?.setup ? 'Close the month' : `Continue to ${monthName(next)} setup`}
-          onPress={() => finish(true)}
-        />
-      </View>
-    );
-  }
+          <Segmented
+            options={[
+              { value: 'keep', label: 'Keep them' },
+              { value: 'change', label: 'Choose again' },
+            ]}
+            value={keepLineup ? 'keep' : 'change'}
+            onChange={(v) => setKeepLineup(v === 'keep')}
+          />
+        </>
+      );
+      footer = (
+        <View style={styles.gapS}>
+          <Button
+            title={months.get(next)?.setup ? 'Close the month' : `Continue to ${monthName(next)} setup`}
+            onPress={() => finish(true)}
+          />
+        </View>
+      );
+    }
+
+    return { body, footer };
+  };
 
   if (recap && slides.length > 1) {
     return (
@@ -406,24 +417,36 @@ export default function CloseMonth() {
   }
 
   return (
-    <Room style={styles.fill}>
-      <ModalHeader
-        title=""
-        onClose={() => (step > 1 ? setStep(step - 1) : router.back())}
-        closeIcon={step > 1 ? 'chevron.left' : 'xmark'}
-        fullScreen
-      />
-      <Screen footer={footer}>{body}</Screen>
-    </Room>
+    <Flow
+      header={
+        <ModalHeader
+          title=""
+          onClose={() => (tearing ? turned() : step > 1 ? setStep(step - 1) : router.back())}
+          closeIcon={step > 1 && !tearing ? 'chevron.left' : 'xmark'}
+          fullScreen
+        />
+      }
+      parts={tearing ? null : PARTS}
+      label={`Close ${name}, step ${step} of ${PARTS.length}`}
+      index={tearing ? PARTS.length : step - 1}
+      render={(i) => (
+        <Screen inFlow scrollEnabled={i < PARTS.length}>
+          {i < PARTS.length ? view(i + 1).body : <TearPage ref={page} month={month} onTorn={turned} />}
+        </Screen>
+      )}
+      footer={tearing ? <Button title="Tear it off" onPress={() => page.current?.tear()} /> : view(step).footer}
+    />
   );
 }
 
-const TOTAL = 6;
+/** Six questions, one page each. */
+const PARTS = [1, 1, 1, 1, 1, 1];
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   gapS: { gap: space.s },
+  stickers: { gap: space.xxxl, paddingTop: space.m },
   // The tick says which is chosen: no tinted band behind it.
   selected: {},
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingRight: space.l, minHeight: TARGET + 10 },
@@ -432,3 +455,5 @@ const styles = StyleSheet.create({
   dayNo: { width: 28, fontVariant: ['tabular-nums'] },
   seg: { marginTop: space.s },
 });
+
+export default whole(CloseMonth);

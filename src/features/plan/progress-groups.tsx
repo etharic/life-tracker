@@ -1,16 +1,17 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { monthDates, monthOf } from '@/domain/dates';
+import { monthDates, monthOf, addDays } from '@/domain/dates';
 import { checkRates, hobbyBalance } from '@/domain/progress';
 import { CATEGORY_LABEL, HOBBY_CATEGORIES } from '@/domain/types';
-import { useToday } from '@/features/hooks';
+import { useToday, useDayLookup } from '@/features/hooks';
 import { useJournal } from '@/state/journal';
 import { Bar } from '@/ui/bar';
 import { Ribbon } from '@/ui/ribbon';
 import { Divider } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
+import { useNeed } from '@/features/whole';
 
 /** Hobby bars wait for a few ticked days, so one tick never reads as a verdict. */
 export const HOBBY_MIN_DAYS = 3;
@@ -40,14 +41,16 @@ function Line({ name, value, share, label }: { name: string; value: string; shar
  */
 export function HowItsGoing() {
   const months = useJournal((s) => s.months);
-  const days = useJournal((s) => s.days);
+  const day = useDayLookup();
   const today = useToday();
   const month = monthOf(today);
+  // The last twelve weeks reach further back than the months that are always there.
+  useNeed([addDays(today, -98)]);
   const rates = useMemo(() => checkRates(Object.values(months), today), [months, today]);
-  const hours = useMemo(() => hobbyBalance(month, today, (d) => days[d]), [month, today, days]);
+  const hours = useMemo(() => hobbyBalance(month, today, day), [month, today, day]);
   const tickedDays = useMemo(
-    () => monthDates(month).filter((d) => d <= today && HOBBY_CATEGORIES.some((c) => days[d]?.hobbies[c])).length,
-    [month, today, days],
+    () => monthDates(month).filter((d) => d <= today && HOBBY_CATEGORIES.some((c) => day(d)?.hobbies[c])).length,
+    [month, today, day],
   );
   const max = Math.max(...HOBBY_CATEGORIES.map((c) => hours[c]));
   const showHobbies = tickedDays >= HOBBY_MIN_DAYS && max > 0;

@@ -1,17 +1,23 @@
 import { File, Paths } from 'expo-file-system';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import JSZip from 'jszip';
+import { Settings } from 'react-native';
 
-import type { DayEntry, MediaRef } from '../domain/types';
-import { mediaFile, README, VIEWER } from '../format/paths';
+import { monthName } from '../domain/dates';
+import { clockOf, daysOf } from '../domain/places';
+import type { MonthId } from '../domain/types';
+import { README, VIEWER } from '../format/paths';
 import { READABLE, readableMonth } from '../format/readable';
 import { readmeText } from '../format/readme';
-import { flushWrites, journalStore, useJournal } from '../state/journal';
+import { flushWrites, journalStore, readYear, settleNow, useJournal } from '../state/journal';
+import type { JournalData } from '../storage/load';
+import { isLargeMedia } from '../sync/units';
 import { bookNote } from '../domain/book-rules';
 import { misogiFor } from '../domain/misogi';
-import { bookHtml } from './book';
+import { needSide, useSide } from '../state/side';
+import { smallUri } from '../state/media';
+import { bookParts, type BookInput, type Edition, type Thumb } from './book';
 import { viewerHtml } from './viewer';
 
 const TEXT_EXT = /\.(md|txt|html|json|csv)$/i;
@@ -24,16 +30,44 @@ function cacheFile(name: string): File {
   return f;
 }
 
+/** The whole journal, every year of it. Held only while a copy is being made. */
+async function everything(): Promise<Pick<JournalData, 'days' | 'months'>> {
+  const s = useJournal.getState();
+  const out = { days: {} as JournalData['days'], months: {} as JournalData['months'] };
+  for (const y of [
+    ...new Set(
+      Object.keys(s.lines)
+        .concat(Object.keys(s.counts))
+        .map((m) => m.slice(0, 4)),
+    ),
+  ]) {
+    const got = await yearOf(y);
+    Object.assign(out.days, got.days);
+    Object.assign(out.months, got.months);
+  }
+  return out;
+}
+
+/** One year whole: its older months from the summary, and the newest from the store. */
+async function yearOf(year: string): Promise<Pick<JournalData, 'days' | 'months'>> {
+  await settleNow();
+  const got = await readYear(year);
+  const s = useJournal.getState();
+  for (const [d, v] of Object.entries(s.days)) if (d.startsWith(year)) got.days[d] = v;
+  for (const [m, v] of Object.entries(s.months)) if (m.startsWith(year) && !v.brief) got.months[m] = v;
+  return got;
+}
+
 /** Writes README.txt and viewer.html into the Journal folder, fresh. */
-export async function refreshReadmeAndViewer(): Promise<void> {
+export async function refreshReadmeAndViewer(all: Pick<JournalData, 'days' | 'months'>): Promise<void> {
   const s = useJournal.getState();
   const store = journalStore();
   await store.writeText(README, readmeText(s.settings.noteToReaders));
   await store.writeText(
     VIEWER,
     viewerHtml({
-      days: Object.values(s.days),
-      months: Object.values(s.months),
+      days: Object.values(all.days),
+      months: Object.values(all.months),
       years: Object.values(s.years),
       note: s.settings.noteToReaders,
       generated: s.today,
@@ -41,28 +75,23 @@ export async function refreshReadmeAndViewer(): Promise<void> {
   );
 }
 
-export type BackupKind = 'text' | 'full';
-
 /**
  * Records a backup the owner confirmed as saved somewhere off the phone. The share sheet closes the
  * same way whether a copy was saved, cancelled or kept on the phone, so it never counts by itself.
  */
-export function confirmBackup(kind: BackupKind) {
+export function confirmBackup() {
   const today = useJournal.getState().today;
   useJournal.getState().updateSettings((s) => {
     s.lastBackup = today;
-    if (kind === 'full') s.lastFullBackup = today;
   });
 }
 
 /**
- * One ZIP of the Journal folder, viewer.html and README.txt included, and a readable Markdown copy
- * of every month in Readable/. The text ZIP holds every
- * written file and leaves out photos, audio and video, so it stays small and never needs the
- * memory the media would.
+ * One ZIP of the journal: every record, thumbnail and document, viewer.html and README.txt, and a readable Markdown
+ * copy of every month in Readable/. The photos, videos and recordings themselves are in Google Photos.
  */
-export async function exportZip(kind: BackupKind, onProgress?: (pct: number) => void): Promise<void> {
-  const out = await buildZip(kind, onProgress);
+export async function exportZip(onProgress?: (pct: number) => void): Promise<void> {
+  const out = await buildZip(onProgress);
   await Sharing.shareAsync(out.uri, {
     mimeType: 'application/zip',
     UTI: 'public.zip-archive',
@@ -70,28 +99,20 @@ export async function exportZip(kind: BackupKind, onProgress?: (pct: number) => 
   });
 }
 
-/**
- * Builds the ZIP in the cache folder and returns it (the share sheet and the Drive backups both
- * use it). `skipArchive` leaves out Archive/, the pre-1.39 Markdown that never changes again.
- */
-export async function buildZip(
-  kind: BackupKind,
-  onProgress?: (pct: number) => void,
-  opts: { skipArchive?: boolean; name?: string } = {},
-): Promise<File> {
+/** Builds the ZIP in the cache folder. */
+async function buildZip(onProgress?: (pct: number) => void): Promise<File> {
   await flushWrites();
-  await refreshReadmeAndViewer();
+  const all = await everything();
+  await refreshReadmeAndViewer(all);
   const store = journalStore();
   const zip = new JSZip();
   const root = zip.folder('Journal')!;
   const files = await store.list();
   // A readable copy beside the JSON: one Markdown page per month, linking its photos and files.
-  const s = useJournal.getState();
-  for (const month of [...new Set(Object.keys(s.days).map((d) => d.slice(0, 7)))].sort())
-    root.file(`${READABLE}/${month}.md`, readableMonth(month, Object.values(s.days)));
+  for (const month of [...new Set(Object.keys(all.days).map((d) => d.slice(0, 7)))].sort())
+    root.file(`${READABLE}/${month}.md`, readableMonth(month, Object.values(all.days)));
   for (const f of files) {
-    if (opts.skipArchive && f.path.startsWith('Archive/')) continue;
-    if (kind === 'text' && !TEXT.test(f.path)) continue;
+    if (isLargeMedia(f.path)) continue;
     if (TEXT.test(f.path)) {
       root.file(f.path, (await store.readText(f.path)) ?? '');
     } else {
@@ -103,155 +124,101 @@ export async function buildZip(
     { type: 'base64', compression: 'DEFLATE', compressionOptions: { level: 6 } },
     (m) => onProgress?.(m.percent),
   );
-  const out = cacheFile(opts.name ?? `Journal-${kind === 'text' ? 'writing-' : ''}${useJournal.getState().today}.zip`);
+  const out = cacheFile(`Journal-${useJournal.getState().today}.zip`);
   out.create();
   await out.write(b64, { encoding: 'base64' });
   return out;
 }
 
-/** Every photo of the year as a small inline JPEG, keyed by day and path. */
-async function bookPhotos(year: string): Promise<Map<string, string>> {
-  const s = useJournal.getState();
-  const store = journalStore();
-  const photos = new Map<string, string>();
-  for (const d of Object.values(s.days)) {
-    if (!d.date.startsWith(year)) continue;
-    for (const m of d.media) {
-      if (m.kind !== 'photo') continue;
-      try {
-        // Small enough that a year of photos stays light for the page that draws the PDF.
-        const img = await ImageManipulator.manipulate(store.uri(mediaFile(d.date, m.path)))
-          .resize({ width: 800, height: null })
-          .renderAsync();
-        const saved = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.65, base64: true });
-        if (saved.base64) photos.set(`${d.date}/${m.path}`, `data:image/jpeg;base64,${saved.base64}`);
-      } catch {
-        // A photo that cannot be read is left out of the book; the file itself is untouched.
-      }
-    }
-  }
-  return photos;
+/** Whose journal it is, for "…’s 2026". Clearline says so in the finished app; empty anywhere else. */
+export function bookTitle(year: string): string {
+  const owner: unknown = Settings.get('LTOwner');
+  return typeof owner === 'string' && owner.trim() ? `${owner.trim()}’s ${year}` : year;
 }
 
-function bookInput(year: string, photos: Map<string, string>) {
+const small: Thumb = (owner, m) => {
+  const uri = smallUri(owner, m);
+  if (!uri) return undefined;
+  try {
+    return `data:image/jpeg;base64,${new File(uri).base64Sync()}`;
+  } catch {
+    // A picture that cannot be read is named instead; the file itself is untouched.
+    return undefined;
+  }
+};
+
+async function bookInput(year: string): Promise<BookInput> {
+  await flushWrites();
+  const next = `${Number(year) + 1}-01`;
+  const [own, after] = [await yearOf(year), await yearOf(next.slice(0, 4))];
+  await needSide(Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`));
   const s = useJournal.getState();
+  const { health, visits } = useSide.getState();
+  const dayStart = s.settings.dayStartHour;
+  const there = new Map<string, { lat: number; lon: number; at: string }[]>();
+  for (const [m, list] of Object.entries(visits))
+    if (m.startsWith(year))
+      for (const v of list)
+        for (const d of daysOf(v, dayStart))
+          there.set(d, [...(there.get(d) ?? []), { lat: v.lat, lon: v.lon, at: clockOf(v, 'at') }]);
   return {
     year,
-    misogi: misogiFor(s.years, year),
-    openedNote: bookNote(s.years, year, s.today),
-    days: Object.values(s.days),
-    months: Object.values(s.months),
+    title: bookTitle(year),
+    today: s.today,
+    days: own.days,
+    months: { ...own.months, ...(after.months[next] ? { [next]: after.months[next] } : {}) },
     yearRec: s.years[year],
     note: s.settings.noteToReaders,
-    photo: (d: DayEntry, path: string) => photos.get(`${d.date}/${path}`),
+    misogi: misogiFor(s.years, year),
+    openedNote: bookNote(s.years, year, s.today),
+    achievements: s.achievements,
+    finished: Object.values(s.challenges).flat(),
+    health: Object.assign({}, ...Object.entries(health).flatMap(([m, h]) => (m.startsWith(year) ? [h] : []))),
+    placesOf: (d) => there.get(d) ?? [],
   };
 }
 
-const MIME: Record<string, string> = {
-  m4a: 'audio/mp4',
-  mp3: 'audio/mpeg',
-  aac: 'audio/aac',
-  wav: 'audio/wav',
-  caf: 'audio/x-caf',
-  aif: 'audio/aiff',
-  aiff: 'audio/aiff',
-  ogg: 'audio/ogg',
-  opus: 'audio/ogg',
-  flac: 'audio/flac',
-  mov: 'video/quicktime',
-  m4v: 'video/x-m4v',
-};
-
-function mimeOf(m: MediaRef): string {
-  const ext = (/\.([a-z0-9]+)$/i.exec(m.path)?.[1] ?? '').toLowerCase();
-  if (ext === 'mp4') return m.kind === 'video' ? 'video/mp4' : 'audio/mp4';
-  return MIME[ext] ?? (m.kind === 'video' ? 'video/mp4' : 'audio/mp4');
-}
-
-/** One file larger than this is left out of the book with sound (the phone builds it in memory). */
-const MAX_FILE = 80 * 1024 * 1024;
-/** And the whole book stops taking more past this. */
-const MAX_TOTAL = 300 * 1024 * 1024;
-
 /**
- * The yearly book with sound and video: the same pages as one HTML file that opens in any browser
- * and plays each voice note and video in place. A file too large to carry is named instead.
+ * Makes the yearbook into the cache: a PDF to print, or one page for any browser with the small pictures in it.
+ * `tell` hears each month as it is added.
  */
-export async function exportBookWithSound(year: string): Promise<void> {
-  await flushWrites();
-  const store = journalStore();
-  const photos = await bookPhotos(year);
-  const sounds = new Map<string, string>();
-  let total = 0;
-  for (const d of Object.values(useJournal.getState().days)) {
-    if (!d.date.startsWith(year)) continue;
-    for (const m of d.media) {
-      if (m.kind !== 'audio' && m.kind !== 'video') continue;
-      const path = mediaFile(d.date, m.path);
-      const size = new File(store.uri(path)).size ?? 0;
-      if (!size || size > MAX_FILE || total + size > MAX_TOTAL) continue;
-      const b64 = await store.readBase64(path);
-      if (!b64) continue;
-      total += size;
-      sounds.set(`${d.date}/${m.path}`, `data:${mimeOf(m)};base64,${b64}`);
-    }
+export async function makeBook(
+  year: string,
+  edition: Edition,
+  tell?: (month: MonthId | null, doing: string) => void,
+): Promise<File> {
+  const input = await bookInput(year);
+  const html: string[] = [];
+  const page = edition === 'digital' ? cacheFile(`${input.title}.html`) : null;
+  page?.create();
+  for (const part of bookParts(input, edition, small)) {
+    // A year of small pictures is never held at once: each month goes to the file as it is made.
+    if (page) await page.write(part.html, { append: true });
+    else html.push(part.html);
+    if (part.month) tell?.(part.month, `Adding ${monthName(part.month)}`);
+    await new Promise((r) => setTimeout(r, 0));
   }
-  // The note sealed a year ago, only in the book of the year it opens, and only from that day.
-  const opened = bookNote(useJournal.getState().years, year, useJournal.getState().today);
-  let noteSound: string | undefined;
-  if (opened) {
-    const path = mediaFile(opened.from, opened.path);
-    const size = store.exists(path) ? (new File(store.uri(path)).size ?? 0) : 0;
-    if (size && size <= MAX_FILE) {
-      const b64 = await store.readBase64(path);
-      if (b64) noteSound = `data:audio/mp4;base64,${b64}`;
-    }
-  }
-  const html = bookHtml({
-    ...bookInput(year, photos),
-    mode: 'player',
-    sound: (d, m) => sounds.get(`${d.date}/${m.path}`),
-    noteSound,
-  });
-  const out = cacheFile(`The ${year} book.html`);
-  out.create();
-  out.write(html);
-  await Sharing.shareAsync(out.uri, {
-    mimeType: 'text/html',
-    UTI: 'public.html',
-    dialogTitle: `The ${year} book with sound and video`,
-  });
-}
-
-/** The yearly book as a printable PDF. Photos are embedded at a reduced size. */
-export async function exportBook(year: string): Promise<void> {
-  const out = await makeBookPdf(year);
-  await Sharing.shareAsync(out.uri, {
-    mimeType: 'application/pdf',
-    UTI: 'com.adobe.pdf',
-    dialogTitle: `The ${year} book`,
-  });
-}
-
-/** Makes the PDF into the cache and returns it (the simulator check saves it instead of sharing). */
-export async function makeBookPdf(year: string, note?: (step: string) => void): Promise<File> {
-  await flushWrites();
-  note?.('flushed');
-  const photos = await bookPhotos(year);
-  note?.(`photos ${photos.size}`);
-  const html = bookHtml(bookInput(year, photos));
-  note?.(`html ${html.length}`);
+  if (page) return page;
+  tell?.(null, 'Laying out the pages');
   // A4 at 72 points per inch.
   const { uri } = await Print.printToFileAsync({
-    html,
+    html: html.join('\n'),
     width: 595,
     height: 842,
     margins: { top: 36, bottom: 36, left: 36, right: 36 },
   });
-  note?.('printed');
-  const out = cacheFile(`Journal ${year}.pdf`);
+  const out = cacheFile(`${input.title}.pdf`);
   await new File(uri).move(out);
   return out;
+}
+
+export async function shareBook(book: File, edition: Edition): Promise<void> {
+  await Sharing.shareAsync(
+    book.uri,
+    edition === 'print'
+      ? { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' }
+      : { mimeType: 'text/html', UTI: 'public.html' },
+  );
 }
 
 export interface RestoreReport {

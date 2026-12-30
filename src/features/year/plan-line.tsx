@@ -6,7 +6,7 @@ import { misogiOf } from '@/domain/names';
 import { useToday } from '@/features/hooks';
 import { useJournal } from '@/state/journal';
 import { AddButton } from '@/ui/controls';
-import { haptic } from '@/ui/haptics';
+import { HoldRow } from '@/ui/hold-row';
 import { Icon } from '@/ui/icon';
 import { Divider } from '@/ui/layout';
 import { Press } from '@/ui/press';
@@ -53,9 +53,7 @@ export function MisogiRibbon() {
     if (!cur) return;
     if (done) {
       useJournal.getState().recordMisogi(Y, null);
-      haptic.select();
     } else {
-      haptic.success();
       void judgeMisogi(Y, true, today);
     }
   };
@@ -82,20 +80,13 @@ export function MisogiRibbon() {
   return (
     <Ribbon label="Misogi" tint={colors.accent}>
       {cur ? (
-        <Press
-          feedback="highlight"
+        <HoldRow
+          done={done}
+          onHeld={toggleDone}
           onPress={open}
-          onLongPress={toggleDone}
-          delayLongPress={400}
           containerStyle={last || upcoming || toSet ? undefined : styles.grow}
-          accessibilityLabel={`${misogiOf(Y)}: ${cur.text}. ${status}`}
-          accessibilityHint={
-            done
-              ? 'Hold to mark not done. Tap to change it or open the year'
-              : 'Hold to mark done. Tap to change it or open the year'
-          }
-          accessibilityActions={[{ name: 'longpress', label: done ? 'Mark not done' : 'Mark done' }]}
-          onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && toggleDone()}
+          label={`${misogiOf(Y)}: ${cur.text}. ${status}`}
+          tapHint="Tap to change it or open the year"
           style={[styles.line, !last && !upcoming && !toSet && styles.grow]}
         >
           <View style={styles.flex}>
@@ -108,7 +99,7 @@ export function MisogiRibbon() {
             {done ? <DoneStamp date={doneOn} fresh={doneOn === today} /> : null}
           </View>
           <Icon name="chevron.right" size={13} color={colors.ink3} weight="semibold" />
-        </Press>
+        </HoldRow>
       ) : (
         <View style={styles.line}>
           <T variant="body" tone="ink2" style={styles.flex}>

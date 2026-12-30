@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export LT_EMBED=1 RNS_GAMMA_ENABLED=1 CI=1
 cp embed/metro.config.js metro.config.js
+cp -R modules/. embed/modules/
 # Leave out the libraries that act on the whole app; add the small bridge that replaces them (this checkout only).
 node -e '
 const fs = require("fs"), p = JSON.parse(fs.readFileSync("package.json"));

@@ -6,7 +6,7 @@ import { barNeedsOutline, contrastRatio } from '../src/domain/contrast';
 import { FEELINGS } from '../src/domain/feelings';
 import { palette } from '../src/ui/theme';
 import { buildIndex, fold, searchIndex, searchJournal, type Searchable } from '../src/domain/search';
-import { bestWeekdaySentence, weekdayFeelings, wordCount, wordsInYear, writingStats } from '../src/domain/stats';
+import { bestWeekdaySentence, weekdayFeelings, wordCount, wordsInYear } from '../src/domain/stats';
 import {
   DEFAULT_SETTINGS,
   emptyDay,
@@ -21,7 +21,6 @@ import {
 } from '../src/domain/types';
 import { parseSettings, serializeSettings } from '../src/format/records';
 import { serialQueue } from '../src/reminders/queue';
-import { cacheEntries, cacheHeader } from '../src/storage/cache-key';
 import { appendTrimmed, formatError } from '../src/storage/error-format';
 
 const day = (date: ISODate, patch: Partial<DayEntry> = {}): DayEntry => ({ ...emptyDay(date), ...patch });
@@ -41,25 +40,6 @@ function setup(checks: [string, string, string]): MonthSetup {
     extremeThing: '',
   };
 }
-
-// ---------- E2: the launch cache belongs to one build ----------
-
-describe('launch cache key', () => {
-  it('uses a cache only when the same build wrote it', () => {
-    const e = { 'x.md': { m: 1, s: 2, p: null } };
-    const json = JSON.parse(JSON.stringify(cacheHeader('1.18.0+120', e)));
-    expect(cacheEntries(json, '1.18.0+120')).toEqual(e);
-    expect(cacheEntries(json, '1.18.0+121')).toEqual({});
-    expect(cacheEntries(json, '1.19.0+120')).toEqual({});
-  });
-
-  it('ignores a 1.17 cache (version 2, no build) and anything malformed', () => {
-    expect(cacheEntries({ v: 2, e: { a: 1 } }, '1.18.0+1')).toEqual({});
-    expect(cacheEntries(null, 'b')).toEqual({});
-    expect(cacheEntries('text', 'b')).toEqual({});
-    expect(cacheEntries({ v: 3, b: 'b', e: 'nope' }, 'b')).toEqual({});
-  });
-});
 
 // ---------- E1: errors.log ----------
 
@@ -100,42 +80,30 @@ describe('error log', () => {
 // ---------- E3: backups ----------
 
 describe('backup prompt', () => {
-  const input = (today: ISODate, s: Partial<Settings>, driveSync: ISODate | null = null): PromptInput => ({
+  const input = (today: ISODate, s: Partial<Settings>, copy: PromptInput['copy'] = null): PromptInput => ({
     today,
     months: new Map(),
     years: new Map(),
     settings: settings({ firstUse: '2026-01-01', ...s }),
-    driveSync,
+    copy,
   });
 
-  it('asks for the writing ZIP 30 days after the last confirmed backup', () => {
+  it('without Drive, asks for a ZIP 30 days after the last one, or after first use', () => {
     expect(backupDue(input('2026-11-29', { lastBackup: '2026-10-31', lastFullBackup: '2026-06-01' }))).toBeNull();
     expect(backupDue(input('2026-11-30', { lastBackup: '2026-10-31', lastFullBackup: '2026-06-01' }))).toBe('2026-11');
-  });
-
-  it('asks for the full ZIP a year after the last full one, before the monthly one', () => {
-    expect(backupDue(input('2026-11-30', { lastBackup: '2026-11-20', lastFullBackup: '2025-11-30' }))).toBe('full');
-  });
-
-  it('never backed up: the first card comes 30 days after first use', () => {
     expect(backupDue(input('2026-01-30', {}))).toBeNull();
     expect(backupDue(input('2026-01-31', {}))).toBe('2026-01');
   });
 
-  it('stays away while Drive has synced in the last 30 days, and comes back when it goes stale', () => {
-    const s = { lastBackup: '2026-09-01', lastFullBackup: '2026-01-01' };
-    expect(backupDue(input('2026-11-24', s, '2026-11-21'))).toBeNull();
-    expect(backupDue(input('2026-11-24', s, '2026-10-24'))).toBe('2026-11');
+  it('stays away while the copy in Drive works, and speaks up once it has failed for a week', () => {
+    expect(backupDue(input('2027-11-24', {}, 'fine'))).toBeNull();
+    expect(backupDue(input('2027-11-24', {}, 'late'))).toBe('copy');
   });
 
-  it('reads the newer of a backup and a Drive sync', () => {
-    expect(backupLine(settings(), null, '2026-11-24')).toBe('No backup yet');
-    expect(backupLine(settings({ lastBackup: '2026-11-12' }), null, '2026-11-24')).toBe('Last backup 12 days ago');
-    expect(backupLine(settings({ lastBackup: '2026-11-12' }), '2026-11-22', '2026-11-24')).toBe(
-      'Synced to Drive 2 days ago',
-    );
-    expect(backupLine(settings({ lastBackup: '2026-11-24' }), '2026-11-22', '2026-11-24')).toBe('Last backup today');
-    expect(backupLine(settings({ lastBackup: '2026-11-23' }), null, '2026-11-24')).toBe('Last backup yesterday');
+  it('says when the last ZIP was saved', () => {
+    expect(backupLine(settings(), '2026-11-24')).toBe('No ZIP saved yet');
+    expect(backupLine(settings({ lastBackup: '2026-11-12' }), '2026-11-24')).toBe('Last ZIP 12 days ago');
+    expect(backupLine(settings({ lastBackup: '2026-11-23' }), '2026-11-24')).toBe('Last ZIP yesterday');
   });
 });
 
@@ -186,7 +154,7 @@ describe('search', () => {
       '2025': {
         ...emptyYear('2025'),
         defining: { text: 'Moved to Munich', source: 'custom', month: null, date: '2025-04-01' },
-        nextMisogi: { text: 'Walk the Camino to Lisbon', link: null, done: null, doneOn: null },
+        nextMisogi: { id: 'm1', text: 'Walk the Camino to Lisbon', link: null, done: null, doneOn: null },
       },
     },
   };
@@ -335,6 +303,10 @@ describe('reminder queue', () => {
 // ---------- E6: weekdays and writing ----------
 
 describe('weekday feelings', () => {
+  const lookup = (list: DayEntry[]) => {
+    const by = byDate(list);
+    return (d: string) => by[d];
+  };
   const today = '2026-11-22'; // a Sunday
   const days: DayEntry[] = [];
   for (let i = 0; i < 70; i++) {
@@ -344,7 +316,7 @@ describe('weekday feelings', () => {
   }
 
   it('averages each weekday over the last 180 days, from 8 rated days', () => {
-    const rows = weekdayFeelings(byDate(days), today);
+    const rows = weekdayFeelings(lookup(days), today);
     expect(rows).toHaveLength(7);
     expect(rows.find((r) => r.name === 'Saturday')!.avg).toBe(9);
     expect(rows.find((r) => r.name === 'Monday')!.avg).toBe(6);
@@ -352,9 +324,9 @@ describe('weekday feelings', () => {
   });
 
   it('hides a weekday with fewer than 8 rated days, and says nothing without a clear lead', () => {
-    const few = weekdayFeelings(byDate(days.slice(0, 20)), today);
+    const few = weekdayFeelings(lookup(days.slice(0, 20)), today);
     expect(few.every((r) => r.avg == null)).toBe(true);
-    const flat = weekdayFeelings(byDate(days.map((d) => ({ ...d, feeling: 7 }))), today);
+    const flat = weekdayFeelings(lookup(days.map((d) => ({ ...d, feeling: 7 }))), today);
     expect(bestWeekdaySentence(flat)).toBeNull();
   });
 });
@@ -372,18 +344,8 @@ describe('writing stats', () => {
     expect(wordCount('')).toBe(0);
   });
 
-  it('totals months, years and the longest entry', () => {
-    const st = writingStats(days, '2026');
-    expect(st.months[0].words).toBe(3);
-    expect(st.months[2].words).toBe(5);
-    expect(st.years).toEqual([
-      { year: '2025', words: 7 },
-      { year: '2026', words: 8 },
-    ]);
-    expect(st.longest).toEqual({ date: '2025-07-01', words: 7 });
-    expect(st.total).toBe(15);
+  it('adds up one year', () => {
     expect(wordsInYear(Object.values(days), '2026')).toBe(8);
-    expect(writingStats({}, '2026').longest).toBeNull();
   });
 });
 

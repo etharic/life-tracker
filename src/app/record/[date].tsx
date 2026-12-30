@@ -11,12 +11,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ActionSheetIOS, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
-  cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withRepeat,
-  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -38,10 +35,11 @@ import { ModalHeader } from '@/ui/modal';
 import { enterSoft, SETTLE } from '@/ui/motion';
 import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
-import { colors, GUTTER, radius, space } from '@/ui/theme';
+import { BIG, colors, GUTTER, radius, space } from '@/ui/theme';
 import { levelFromDb, Waveform } from '@/ui/waveform';
 import { NAMES } from '@/domain/names';
 import { Room } from '@/ui/backdrop';
+import { whole } from '@/features/whole';
 
 type Phase = 'idle' | 'recording' | 'paused' | 'preview' | 'saving';
 
@@ -50,29 +48,26 @@ function clock(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** The record control: a dot that becomes a stop square, with a slow breathing ring while recording. */
-function RecordButton({ phase, onPress }: { phase: Phase; onPress: () => void }) {
+/** The record control: a dot that becomes a stop square, with a ring around it that moves with the voice. */
+function RecordButton({ phase, level, onPress }: { phase: Phase; level: number; onPress: () => void }) {
   const reduced = useReducedMotion();
   const active = phase === 'recording' || phase === 'paused';
   const shape = useSharedValue(active ? 1 : 0);
-  const breathe = useSharedValue(0);
+  const loud = useSharedValue(0);
+  useEffect(() => shape.set(withSpring(active ? 1 : 0, SETTLE)), [active, shape]);
+  // Out at once with a loud word, back a little slower, so it follows speech without flickering.
   useEffect(() => {
-    shape.set(withSpring(active ? 1 : 0, SETTLE));
-    if (phase === 'recording' && !reduced) {
-      breathe.set(withRepeat(withSequence(withTiming(1, { duration: 900 }), withTiming(0, { duration: 900 })), -1));
-    } else {
-      cancelAnimation(breathe);
-      breathe.set(withTiming(0, { duration: 200 }));
-    }
-  }, [active, phase, reduced, shape, breathe]);
+    const to = phase === 'recording' ? level : 0;
+    loud.set(withTiming(to, { duration: to > loud.get() ? 70 : 240 }));
+  }, [level, phase, loud]);
   const inner = useAnimatedStyle(() => {
     const v = shape.get();
     const size = 58 - v * 26;
     return { width: size, height: size, borderRadius: 29 - v * 22 };
   });
   const ring = useAnimatedStyle(() => ({
-    opacity: 0.35 * breathe.get(),
-    transform: [{ scale: 1 + breathe.get() * 0.12 }],
+    opacity: active ? 0.18 + 0.3 * loud.get() : 0,
+    transform: [{ scale: reduced ? 1 : 1 + loud.get() * 0.42 }],
   }));
   return (
     <Press
@@ -112,7 +107,7 @@ function RoundButton({
  * record again, or save. Nothing is lost: closing asks first, and a take left behind by a crash
  * is attached to its day at the next launch.
  */
-export default function RecordSheet() {
+function RecordSheet() {
   const params = useLocalSearchParams<{ date: string }>();
   const today = useToday();
   // A day (2026-11-19), a year (2026) when recording for that year's defining moment, or
@@ -335,7 +330,7 @@ export default function RecordSheet() {
         {denied ? (
           <View style={styles.notice}>
             <T variant="subhead" center>
-              Life-Tracker needs the microphone to record. You can allow it in Settings.
+              Life Tracker needs the microphone to record. You can allow it in Settings, under Clearline.
             </T>
             <Button title="Open Settings" kind="secondary" compact onPress={() => void Linking.openSettings()} />
           </View>
@@ -352,7 +347,11 @@ export default function RecordSheet() {
               <RoundButton icon="trash" label="Delete and record again" onPress={deleteTake} />
             ) : null}
           </View>
-          <RecordButton phase={phase} onPress={() => void (phase === 'idle' ? start() : stop())} />
+          <RecordButton
+            phase={phase}
+            level={levels[levels.length - 1] ?? 0}
+            onPress={() => void (phase === 'idle' ? start() : stop())}
+          />
           <View style={styles.side}>
             {phase === 'recording' || phase === 'paused' ? (
               <RoundButton
@@ -394,7 +393,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1, justifyContent: 'center', paddingHorizontal: GUTTER, gap: space.xxl },
   center: { alignItems: 'center', gap: space.xs },
-  time: { fontSize: 54, lineHeight: 62, fontWeight: '300', fontVariant: ['tabular-nums'] },
+  time: { ...BIG, fontWeight: '300', fontVariant: ['tabular-nums'] },
   wave: { paddingHorizontal: space.s },
   notice: { alignItems: 'center', gap: space.m },
   controls: {
@@ -428,3 +427,5 @@ const styles = StyleSheet.create({
   recordInner: { backgroundColor: colors.accent },
   footer: { paddingHorizontal: GUTTER, paddingTop: space.m },
 });
+
+export default whole(RecordSheet);

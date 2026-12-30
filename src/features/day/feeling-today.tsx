@@ -1,5 +1,6 @@
 import type { ISODate } from '@/domain/types';
 import { useDay } from '@/features/hooks';
+import { clearFeeling } from '@/state/deletions';
 import { useJournal } from '@/state/journal';
 import { FeelingDial } from '@/ui/feeling-dial';
 
@@ -10,7 +11,9 @@ export function FeelingToday({ date }: { date: ISODate }) {
     <FeelingDial
       question="How did today feel?"
       value={value}
-      onChange={(v) => useJournal.getState().updateDay(date, (d) => void (d.feeling = v))}
+      onChange={(v) =>
+        v == null ? clearFeeling(date) : useJournal.getState().updateDay(date, (d) => void (d.feeling = v))
+      }
     />
   );
 }

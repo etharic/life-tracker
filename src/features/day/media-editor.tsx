@@ -12,6 +12,7 @@ import { T } from '@/ui/text';
 import { colors, radius, space } from '@/ui/theme';
 
 import { MediaStrip } from './media';
+import { developing } from './polaroid';
 
 /**
  * The photos and voice notes of a day (or of a year's defining moment), with three round
@@ -93,7 +94,7 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
   const shoot = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      setError('The camera is off for Life-Tracker. Turn it on in Settings to take photos and videos here.');
+      setError('The camera is off. Turn it on in Settings, under Clearline, to take photos and videos here.');
       return;
     }
     const res = await ImagePicker.launchCameraAsync({
@@ -106,7 +107,11 @@ export function MediaEditor({ owner, media }: { owner: MediaOwner; media: MediaR
     await run('photo or video', async () => {
       for (const a of res.assets) {
         if (a.type === 'video') await addVideo(owner, { ...videoOf(a), justTaken: true });
-        else await addPhoto(owner, { ...photoOf(a), justTaken: true });
+        else {
+          // Saved first; then it develops in its place.
+          const m = await addPhoto(owner, { ...photoOf(a), justTaken: true });
+          developing.add(m.path);
+        }
       }
     });
   };

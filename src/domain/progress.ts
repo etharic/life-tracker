@@ -77,6 +77,8 @@ export function ringStat(month: MonthId, category: Category, today: ISODate, day
  */
 export function isActive(day: DayEntry | undefined): boolean {
   if (!day) return false;
+  // A month's line has only days that were filled in.
+  if (day.brief) return true;
   return (
     day.title.trim() !== '' ||
     day.feeling != null ||
@@ -147,8 +149,8 @@ export function weekScore(
   const parts = [goals, hobbies];
   const priorities = rec?.priorities ?? [];
   if (priorities.length) {
-    const done = new Set(dates.flatMap((d) => day(d)?.prioritiesDone ?? []));
-    parts.push(priorities.filter((p) => done.has(p.text)).length / priorities.length);
+    const done = new Set(dates.flatMap((d) => day(d)?.prioritiesDone.map((p) => p.id) ?? []));
+    parts.push(priorities.filter((p) => done.has(p.id)).length / priorities.length);
   }
   parts.push(rec ? CHECK_KEYS.filter((k) => rec.checks[k]).length / CHECK_KEYS.length : 0);
   return Math.round((parts.reduce((a, b) => a + Math.min(1, b), 0) / parts.length) * 100);

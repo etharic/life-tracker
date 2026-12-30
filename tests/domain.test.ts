@@ -288,12 +288,12 @@ describe('weekScore', () => {
     d.hobbies.social = true;
     return d;
   };
-  const week = { ...emptyWeek(), priorities: [{ text: 'Ship it', done: false }] };
+  const week = { ...emptyWeek(), priorities: [{ id: 'p1', text: 'Ship it', done: false }] };
   week.checks = { check_1: true, check_2: true, check_3: true };
 
   it('is 100 when the minimum is met, and stays 100 with more', () => {
     const days = new Map(['2026-11-16', '2026-11-17'].map((d) => [d, full(d)]));
-    days.get('2026-11-16')!.prioritiesDone.push('Ship it');
+    days.get('2026-11-16')!.prioritiesDone.push({ id: 'p1', text: 'Ship it' });
     days.get('2026-11-17')!.hobbies.physical = true;
     expect(weekScore('2026-W47', '2026-11-17', (d) => days.get(d), week, 'creative')).toBe(100);
   });
@@ -343,8 +343,8 @@ describe('hobby hours', () => {
       d.hobbyHours.creative = 24;
       return d;
     };
-    const first = hourAchievements(months, allDay, '2026-11-11', []); // 11 days x 24 h = 264 h
+    const first = hourAchievements(hobbyTotals(months, allDay, '2026-11-11'), '2026-11-11', []); // 11 days x 24 h = 264 h
     expect(first.map((a) => a.hours)).toEqual([100, 250]);
-    expect(hourAchievements(months, allDay, '2026-11-11', first)).toEqual([]);
+    expect(hourAchievements(hobbyTotals(months, allDay, '2026-11-11'), '2026-11-11', first)).toEqual([]);
   });
 });

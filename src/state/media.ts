@@ -1,12 +1,12 @@
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-
 import { File } from 'expo-file-system';
 
+import { currentZone } from '../domain/dates';
 import { mediaTime, type MediaRef } from '../domain/types';
 import { mediaFile } from '../format/paths';
+import { hasThumb, PREFIX, stemOf, thumbFile } from '../photos/names';
+import { makeThumbnail, mediaAdded, mediaRemoved } from '../photos/service';
 import { journalStore, useJournal } from './journal';
-
-export const PHOTO_LONG_EDGE = 2000;
+import { offerUndo } from './undo';
 
 /**
  * What a photo or recording belongs to: a day (its date, 2026-11-19) or a year's defining moment
@@ -42,6 +42,12 @@ export function exifTime(exif: Record<string, unknown> | null | undefined): stri
   return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}` : undefined;
 }
 
+/** Where the photo was taken, as its EXIF offset from UTC ("+09:00"), or undefined. */
+export function exifOffset(exif: Record<string, unknown> | null | undefined): string | undefined {
+  const raw = exif?.OffsetTimeOriginal ?? exif?.OffsetTimeDigitized ?? exif?.OffsetTime;
+  return typeof raw === 'string' && /^[+-]\d{2}:\d{2}$/.test(raw.trim()) ? raw.trim() : undefined;
+}
+
 /** A document's own name, safe as part of a file name. */
 function safeName(name: string): string {
   return name
@@ -53,24 +59,26 @@ function safeName(name: string): string {
 }
 
 /**
- * media/2026-11-19_14-32-05.jpg: named by when it was taken, so the media folder reads in order
- * in Files, as a camera roll does. A document keeps its own name after the time. Never reuses a
- * name: a second file in the same second gets -2.
+ * media/LifeTracker_2026-11-19_14-32-05.jpg: named by when it was taken, and as it will be named in Google Photos. A
+ * document keeps its own name after the time. Never reuses a name: a second file in the same second gets -2.
  */
-export function mediaName(owner: MediaOwner, when: string, ext: string, label = ''): string {
-  const used = new Set(mediaOf(owner).map((m) => m.path));
-  const stem = `${when.replace('T', '_').replace(/:/g, '-')}${label ? ` ${label}` : ''}`;
+export function mediaName(owner: MediaOwner, when: string, ext: string, label?: string): string {
+  const used = new Set(mediaOf(owner).map((m) => stemOf(m.path)));
+  const stem = `${label == null ? PREFIX : ''}${when.replace('T', '_').replace(/:/g, '-')}${label ? ` ${label}` : ''}`;
   for (let n = 1; ; n++) {
-    const rel = `media/${stem}${n > 1 ? `-${n}` : ''}.${ext}`;
-    if (!used.has(rel) && !journalStore().exists(mediaFile(owner, rel))) return rel;
+    const name = `${stem}${n > 1 ? `-${n}` : ''}`;
+    const taken = ['jpg', 'heic', 'mov', 'mp4', 'm4a', ext].some((e) =>
+      journalStore().exists(mediaFile(owner, `media/${name}.${e}`)),
+    );
+    if (!used.has(name) && !taken) return `media/${name}.${ext}`;
   }
 }
 
 /** Adds an attachment in its place in time: a day's attachments are kept oldest first. */
-function attach(owner: MediaOwner, ref: MediaRef): MediaRef {
-  setMedia(owner, (list) =>
-    [...list, ref].sort((a, b) => (mediaTime(a) < mediaTime(b) ? -1 : mediaTime(a) > mediaTime(b) ? 1 : 0)),
-  );
+async function attach(owner: MediaOwner, ref: MediaRef): Promise<MediaRef> {
+  await makeThumbnail(owner, ref);
+  setMedia(owner, (list) => [...list, ref].sort(byTime));
+  mediaAdded(owner, ref);
   return ref;
 }
 
@@ -96,29 +104,24 @@ export interface PickedPhoto {
   justTaken?: boolean;
 }
 
-/** Resizes (long edge 2000 px), stores as JPEG next to its day or year file, and links it. */
+/** Keeps the photo exactly as it is, in full quality, next to its day or year file, and links it. */
 export async function addPhoto(owner: MediaOwner, photo: PickedPhoto): Promise<MediaRef> {
-  const ctx = ImageManipulator.manipulate(photo.uri);
-  if (Math.max(photo.width, photo.height) > PHOTO_LONG_EDGE) {
-    ctx.resize(
-      photo.width >= photo.height ? { width: PHOTO_LONG_EDGE, height: null } : { width: null, height: PHOTO_LONG_EDGE },
-    );
-  }
-  const image = await ctx.renderAsync();
-  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.85 });
   const added = localStamp();
   const taken = exifTime(photo.exif) ?? (photo.justTaken ? added : undefined);
-  const rel = mediaName(owner, taken ?? added, 'jpg');
-  await journalStore().importFile(saved.uri, mediaFile(owner, rel));
+  const offset = exifOffset(photo.exif);
+  const rel = mediaName(owner, taken ?? added, extOf(photo.uri, 'jpg'));
+  await journalStore().importFile(photo.uri, mediaFile(owner, rel));
   return attach(owner, {
     kind: 'photo',
     path: rel,
     ...(taken ? { takenAt: taken } : {}),
     addedAt: added,
+    zone: currentZone(),
+    ...(offset ? { takenOffset: offset } : {}),
     ...(photo.fileName ? { name: photo.fileName } : {}),
-    size: sizeOf(saved.uri),
-    width: saved.width,
-    height: saved.height,
+    size: sizeOf(photo.uri),
+    width: photo.width,
+    height: photo.height,
   });
 }
 
@@ -136,6 +139,7 @@ export async function addAudio(
     path: rel,
     ...(file.recorded ? { takenAt: added } : { name: file.name }),
     addedAt: added,
+    zone: currentZone(),
     ...(size != null ? { size } : {}),
     ...(file.duration ? { duration: Math.round(file.duration * 10) / 10 } : {}),
   });
@@ -165,6 +169,7 @@ export async function addVideo(
     path: rel,
     ...(taken ? { takenAt: taken } : {}),
     addedAt: added,
+    zone: currentZone(),
     ...(file.fileName ? { name: file.fileName } : {}),
     ...(size != null ? { size } : {}),
     ...(file.width ? { width: file.width, height: file.height } : {}),
@@ -184,16 +189,110 @@ export async function addDocument(
     kind: 'document',
     path: rel,
     addedAt: added,
+    zone: currentZone(),
     name: file.name,
     ...(file.size ? { size: file.size } : {}),
   });
 }
 
+const byTime = (a: MediaRef, b: MediaRef) => (mediaTime(a) < mediaTime(b) ? -1 : mediaTime(a) > mediaTime(b) ? 1 : 0);
+const WORD: Record<MediaRef['kind'], string> = {
+  photo: 'Photo',
+  video: 'Video',
+  audio: 'Recording',
+  document: 'Document',
+};
+
+/** Taken off its day at once; its files only go when it can no longer be taken back. */
 export async function removeMedia(owner: MediaOwner, ref: MediaRef): Promise<void> {
   setMedia(owner, (m) => m.filter((x) => x.path !== ref.path));
-  await journalStore().remove(mediaFile(owner, ref.path));
+  const files = [mediaFile(owner, ref.path), ...(hasThumb(ref) ? [thumbFile(owner, ref)] : [])];
+  await noteGoing(owner, ref.path, files);
+  offerUndo(
+    `${WORD[ref.kind]} removed`,
+    () => {
+      setMedia(owner, (m) => (m.some((x) => x.path === ref.path) ? m : [...m, ref].sort(byTime)));
+      void forgetGoing(files);
+    },
+    () => {
+      mediaRemoved(owner, ref.path);
+      void letGo(files);
+    },
+  );
 }
 
-export function mediaUri(owner: MediaOwner, ref: MediaRef): string {
+/**
+ * Files on their way out, noted on the phone: with the app gone before the few seconds are over,
+ * the next start finishes the removal.
+ */
+const GOING = '.removed.json';
+type Going = Record<string, { owner: MediaOwner; path: string }>;
+let going: Going = {};
+let noting: Promise<void> = Promise.resolve();
+const saveGoing = () =>
+  (noting = noting.then(() => journalStore().writeText(GOING, JSON.stringify(going))).catch(() => undefined));
+
+function noteGoing(owner: MediaOwner, path: string, files: string[]): Promise<void> {
+  going = { ...going, ...Object.fromEntries(files.map((f) => [f, { owner, path }])) };
+  return saveGoing();
+}
+function forgetGoing(files: string[]): Promise<void> {
+  going = Object.fromEntries(Object.entries(going).filter(([f]) => !files.includes(f)));
+  return saveGoing();
+}
+async function letGo(files: string[]): Promise<void> {
+  for (const f of files) await journalStore().remove(f);
+  await forgetGoing(files);
+}
+
+/** At the start: what was removed just before the app was closed. A file its day still names stays. */
+export async function finishRemovals(): Promise<void> {
+  let left: Going = {};
+  try {
+    left = JSON.parse((await journalStore().readText(GOING)) ?? '{}') as Going;
+  } catch {
+    return;
+  }
+  for (const [file, { owner, path }] of Object.entries(left)) {
+    if (!isYearOwner(owner)) await useJournal.getState().need(owner);
+    const named = mediaOf(owner).some((m) => m.path === path) || sealedPath(owner) === path;
+    if (!named) {
+      mediaRemoved(owner, path);
+      await journalStore().remove(file);
+    }
+  }
+  if (Object.keys(left).length) await saveGoing();
+}
+const sealedPath = (owner: MediaOwner) => useJournal.getState().years[owner]?.sealedNote?.path;
+
+/** The same for the sealed voice note of a year. */
+export async function removeSealedNote(year: string): Promise<void> {
+  const note = useJournal.getState().years[year]?.sealedNote;
+  if (!note) return;
+  useJournal.getState().updateYear(year, (y) => void (y.sealedNote = null));
+  const files = [mediaFile(year, note.path)];
+  await noteGoing(year, note.path, files);
+  offerUndo(
+    'Sealed note removed',
+    () => {
+      useJournal.getState().updateYear(year, (y) => void (y.sealedNote ??= note));
+      void forgetGoing(files);
+    },
+    // A new one recorded meanwhile has the same file name: that one stays.
+    () => (sealedPath(year) === note.path ? void forgetGoing(files) : void letGo(files)),
+  );
+}
+
+export function mediaUri(owner: MediaOwner, ref: Pick<MediaRef, 'path'>): string {
   return journalStore().uri(mediaFile(owner, ref.path));
+}
+/** Whether the large file is still on this phone. */
+export function isHere(owner: MediaOwner, ref: Pick<MediaRef, 'path'>): boolean {
+  return journalStore().exists(mediaFile(owner, ref.path));
+}
+/** The small picture, or the large one while there is no small one yet. Null when there is neither. */
+export function smallUri(owner: MediaOwner, ref: MediaRef): string | null {
+  const thumb = thumbFile(owner, ref);
+  if (journalStore().exists(thumb)) return journalStore().uri(thumb);
+  return ref.kind === 'photo' && isHere(owner, ref) ? mediaUri(owner, ref) : null;
 }
