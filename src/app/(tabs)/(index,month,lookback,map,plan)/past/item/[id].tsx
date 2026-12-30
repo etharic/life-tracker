@@ -4,10 +4,11 @@ import { StyleSheet, View } from 'react-native';
 import { Boxed } from '@/ui/boxed';
 
 import { monthName, monthShort } from '@/domain/dates';
-import { hobbyTotals } from '@/domain/achievements';
+import { HOUR_MILESTONES, hobbyTotals } from '@/domain/achievements';
 import { CATEGORY_LABEL, formatHours, isGoalCategory } from '@/domain/types';
 import { AchievementBanner } from '@/features/achievements';
 import { useDayLookup, useToday } from '@/features/hooks';
+import { Jar } from '@/features/moments/jar';
 import { TappableStrip } from '@/features/month/rings';
 import { usesOf } from '@/features/past/archive';
 import { useJournal } from '@/state/journal';
@@ -63,6 +64,9 @@ function ItemHistoryPage() {
         <T variant="subhead" tone="ink2">
           {`${CATEGORY_LABEL[cat]} ${isGoalCategory(cat) ? 'goal' : 'hobby'}, on your list for ${uses.length} ${uses.length === 1 ? 'month' : 'months'}${hours != null && !isGoalCategory(cat) ? `, ${formatHours(hours)} in all` : ''}`}
         </T>
+      ) : null}
+      {hours != null && cat && !isGoalCategory(cat) ? (
+        <Jar id={String(id)} value={hours} marks={HOUR_MILESTONES} unit={(n) => `${formatHours(n)}`} />
       ) : null}
       {earned.map((a) => (
         <AchievementBanner key={`${a.kind}-${a.earned}`} a={a} showText={false} />

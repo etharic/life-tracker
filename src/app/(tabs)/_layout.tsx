@@ -6,7 +6,7 @@ import { useQuickSearch } from '@/state/quick-search';
 import { colors } from '@/ui/theme';
 
 /**
- * Four places: Today (do), Month (see), Look back (remember), Plan (set up).
+ * Five places: Today (do), Month (see), Look back (remember), Map (where), Plan (set up).
  * Scrolling down shrinks the bar to one circle holding the current tab (iOS 26), everywhere;
  * scrolling back up brings it back. On Look back, once it has shrunk, "Quick search" sits beside it.
  */
@@ -31,6 +31,10 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="(lookback)">
         <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' }} />
         <NativeTabs.Trigger.Label>Look back</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="(map)">
+        <NativeTabs.Trigger.Icon sf={{ default: 'map', selected: 'map.fill' }} />
+        <NativeTabs.Trigger.Label>Map</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(plan)">
         <NativeTabs.Trigger.Icon sf={{ default: 'square.and.pencil', selected: 'square.and.pencil' }} />

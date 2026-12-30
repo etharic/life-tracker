@@ -6,8 +6,10 @@ import Animated, {
   Extrapolation,
   interpolate,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withSpring,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -83,6 +85,7 @@ export function SwipeRow({
   onPaper,
   round,
   enabled = true,
+  tears,
 }: {
   children: ReactNode;
   /** Revealed when dragging to the right. */
@@ -97,6 +100,11 @@ export function SwipeRow({
   /** A card of its own: the strip under it has the card's corners. */
   round?: boolean;
   enabled?: boolean;
+  /**
+   * To the right the row stays where it is and only this value follows: a ticket's stub that is torn off (the
+   * row draws it). The swipe counts once the stub is away.
+   */
+  tears?: SharedValue<number>;
 }) {
   const inBox = useBoxed();
   const { width } = useWindowDimensions();
@@ -152,6 +160,16 @@ export function SwipeRow({
         scheduleOnRN(onSwipe, d === 1 ? 'right' : 'left');
         return;
       }
+      if (d === 1 && tears) {
+        gone.set(true);
+        x.set(
+          withSpring(width * 0.9, { ...LEAVE, velocity: Math.max(400, e.velocityX), overshootClamping: true }, () => {
+            gone.set(false);
+            scheduleOnRN(onSwipe, 'right');
+          }),
+        );
+        return;
+      }
       if (d === 1 && canRight) scheduleOnRN(onSwipe, 'right');
       else if (d === -1 && canLeft) scheduleOnRN(onSwipe, 'left');
       if (x.get() !== 0)
@@ -164,7 +182,10 @@ export function SwipeRow({
     },
   });
 
-  const rowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+  useDerivedValue(() => tears?.set(Math.max(0, x.get())));
+  const rowStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: tears ? Math.min(0, x.get()) : x.get() }],
+  }));
   const rightStyle = useAnimatedStyle(() => {
     const v = x.get();
     return {
@@ -188,8 +209,8 @@ export function SwipeRow({
   }));
 
   return (
-    <View style={[styles.wrap, round && styles.round]}>
-      {right ? (
+    <View style={[!tears && styles.wrap, round && styles.round]}>
+      {right && !tears ? (
         <Animated.View style={[styles.under, styles.underRight, { backgroundColor: right.color }, rightStyle]}>
           <Animated.View style={[styles.sign, sign]}>
             <Icon name={right.icon} size={18} color={colors.onAccent} weight="bold" />

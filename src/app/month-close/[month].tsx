@@ -1,15 +1,25 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { newAchievements, runEndingAt, slotOf, tickedInMonth } from '@/domain/achievements';
-import { addDays, addMonths, daysInMonth, dayNumber, lastOfMonth, monthDates, monthName } from '@/domain/dates';
+import {
+  addDays,
+  addMonths,
+  daysInMonth,
+  dayNumber,
+  lastOfMonth,
+  monthDates,
+  monthName,
+  monthOf,
+} from '@/domain/dates';
 import { chainSource, monthSuggestions } from '@/domain/chain';
 import { feeling } from '@/domain/feelings';
 import { outcomeQuestion } from '@/domain/misogi';
 import { NAMES } from '@/domain/names';
 import type { ExtremeIncident, MonthId } from '@/domain/types';
-import { AchievementBanner } from '@/features/achievements';
+import { PeelSticker } from '@/features/moments/sticker';
+import { TearPage, type Tear } from '@/features/moments/tear-page';
 import { askList } from '@/features/list-question';
 import { useDayLookup, useMonth, useMonthsMap, useToday } from '@/features/hooks';
 import { draftOf, dropDraft, useKept } from '@/state/drafts';
@@ -85,6 +95,8 @@ function CloseMonth() {
   const form = `month-close:${month}`;
   const [step, setStep] = useKept(form, 'step', () => launchStep() ?? 1);
   // The month in a few cards first; the questions come after.
+  const [tearing, setTearing] = useState<'setup' | 'back' | null>(null);
+  const page = useRef<Tear>(null);
   const [recap, setRecap] = useState(() => launchStep() == null && !draftOf(form));
   const challenges = useJournal((s) => s.challenges);
   const allDays = useJournal((s) => s.days);
@@ -121,9 +133,11 @@ function CloseMonth() {
     const closed = new Map(months);
     const r = closed.get(month);
     if (r) closed.set(month, { ...r, close: { closedOn: today, keepPriority, keepSkill, keepLineup } });
-    return newAchievements(closed, lookup, addDays(lastOfMonth(month), 1), existing).filter(
+    const now = newAchievements(closed, lookup, addDays(lastOfMonth(month), 1), existing).filter(
       (a) => a.months[a.months.length - 1] === month,
     );
+    // The hours reached during the month were added the day they were reached; here they are shown.
+    return [...existing.filter((a) => a.kind === 'hours' && monthOf(a.earned) === month), ...now];
   }, [months, month, lookup, existing, today, keepPriority, keepSkill, keepLineup]);
 
   if (!month || !rec.setup) {
@@ -155,8 +169,11 @@ function CloseMonth() {
     });
     useJournal.getState().checkAchievements();
     dropDraft(form);
-    haptic.success();
-    if (thenSetup && !months.get(next)?.setup) router.replace(`/setup/${next}`);
+    // Everything is saved; what is left is to turn the page.
+    setTearing(thenSetup && !months.get(next)?.setup ? 'setup' : 'back');
+  };
+  const turned = () => {
+    if (tearing === 'setup') router.replace(`/setup/${next}`);
     else router.back();
   };
 
@@ -300,7 +317,11 @@ function CloseMonth() {
         <>
           <StepHead title="Achievements" />
           {earned.length ? (
-            earned.map((a) => <AchievementBanner key={`${a.kind}-${a.bankId}`} a={a} fresh />)
+            <View style={styles.stickers}>
+              {earned.map((a) => (
+                <PeelSticker key={`${a.kind}-${a.bankId}-${a.hours ?? ''}`} a={a} />
+              ))}
+            </View>
           ) : (
             <Section>
               <View style={styles.gapS}>
@@ -400,16 +421,20 @@ function CloseMonth() {
       header={
         <ModalHeader
           title=""
-          onClose={() => (step > 1 ? setStep(step - 1) : router.back())}
-          closeIcon={step > 1 ? 'chevron.left' : 'xmark'}
+          onClose={() => (tearing ? turned() : step > 1 ? setStep(step - 1) : router.back())}
+          closeIcon={step > 1 && !tearing ? 'chevron.left' : 'xmark'}
           fullScreen
         />
       }
-      parts={PARTS}
+      parts={tearing ? null : PARTS}
       label={`Close ${name}, step ${step} of ${PARTS.length}`}
-      index={step - 1}
-      render={(i) => <Screen inFlow>{view(i + 1).body}</Screen>}
-      footer={view(step).footer}
+      index={tearing ? PARTS.length : step - 1}
+      render={(i) => (
+        <Screen inFlow scrollEnabled={i < PARTS.length}>
+          {i < PARTS.length ? view(i + 1).body : <TearPage ref={page} month={month} onTorn={turned} />}
+        </Screen>
+      )}
+      footer={tearing ? <Button title="Tear it off" onPress={() => page.current?.tear()} /> : view(step).footer}
     />
   );
 }
@@ -421,6 +446,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   gapS: { gap: space.s },
+  stickers: { gap: space.xxxl, paddingTop: space.m },
   // The tick says which is chosen: no tinted band behind it.
   selected: {},
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingRight: space.l, minHeight: TARGET + 10 },

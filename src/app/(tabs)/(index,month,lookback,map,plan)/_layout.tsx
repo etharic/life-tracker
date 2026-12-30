@@ -7,10 +7,17 @@ export const unstable_settings = {
   index: { anchor: 'index' },
   month: { anchor: 'month' },
   lookback: { anchor: 'lookback' },
+  map: { anchor: 'map' },
   plan: { anchor: 'plan' },
 };
 
-const TITLES: Record<string, string> = { index: 'Today', month: 'Month', lookback: 'Look back', plan: 'Plan' };
+const TITLES: Record<string, string> = {
+  index: 'Today',
+  month: 'Month',
+  lookback: 'Look back',
+  map: 'Map',
+  plan: 'Plan',
+};
 
 /**
  * One stack per tab, sharing the pushed screens (any day, any month, Look back lists),

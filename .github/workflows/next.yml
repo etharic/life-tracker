@@ -39,6 +39,13 @@ jobs:
       - run: |
           set -a; [ -f tests/sim/ENV ] && . tests/sim/ENV; set +a
           bash tests/sim/run.sh "$(ls -d native/*.app)" out
+      - name: What Shortcuts calls the readings of Apple Health
+        if: always()
+        run: |
+          R=$(ls -d /Library/Developer/CoreSimulator/Volumes/*/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS*.simruntime | tail -1)
+          mkdir -p out
+          for f in $(find "$R" -iname '*HealthKitConstants*' 2>/dev/null | head -3); do plutil -convert xml1 -o - "$f"; done > out/health-names.xml || true
+          grep -ioE 'daylight|exercise (time|minutes)|resting heart rate|vo2 max|heart rate variability' out/health-names.xml | sort -u || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: out, path: out, if-no-files-found: ignore }

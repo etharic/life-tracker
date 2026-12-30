@@ -11,12 +11,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ActionSheetIOS, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
-  cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withRepeat,
-  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -51,29 +48,26 @@ function clock(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** The record control: a dot that becomes a stop square, with a slow breathing ring while recording. */
-function RecordButton({ phase, onPress }: { phase: Phase; onPress: () => void }) {
+/** The record control: a dot that becomes a stop square, with a ring around it that moves with the voice. */
+function RecordButton({ phase, level, onPress }: { phase: Phase; level: number; onPress: () => void }) {
   const reduced = useReducedMotion();
   const active = phase === 'recording' || phase === 'paused';
   const shape = useSharedValue(active ? 1 : 0);
-  const breathe = useSharedValue(0);
+  const loud = useSharedValue(0);
+  useEffect(() => shape.set(withSpring(active ? 1 : 0, SETTLE)), [active, shape]);
+  // Out at once with a loud word, back a little slower, so it follows speech without flickering.
   useEffect(() => {
-    shape.set(withSpring(active ? 1 : 0, SETTLE));
-    if (phase === 'recording' && !reduced) {
-      breathe.set(withRepeat(withSequence(withTiming(1, { duration: 900 }), withTiming(0, { duration: 900 })), -1));
-    } else {
-      cancelAnimation(breathe);
-      breathe.set(withTiming(0, { duration: 200 }));
-    }
-  }, [active, phase, reduced, shape, breathe]);
+    const to = phase === 'recording' ? level : 0;
+    loud.set(withTiming(to, { duration: to > loud.get() ? 70 : 240 }));
+  }, [level, phase, loud]);
   const inner = useAnimatedStyle(() => {
     const v = shape.get();
     const size = 58 - v * 26;
     return { width: size, height: size, borderRadius: 29 - v * 22 };
   });
   const ring = useAnimatedStyle(() => ({
-    opacity: 0.35 * breathe.get(),
-    transform: [{ scale: 1 + breathe.get() * 0.12 }],
+    opacity: active ? 0.18 + 0.3 * loud.get() : 0,
+    transform: [{ scale: reduced ? 1 : 1 + loud.get() * 0.42 }],
   }));
   return (
     <Press
@@ -353,7 +347,11 @@ function RecordSheet() {
               <RoundButton icon="trash" label="Delete and record again" onPress={deleteTake} />
             ) : null}
           </View>
-          <RecordButton phase={phase} onPress={() => void (phase === 'idle' ? start() : stop())} />
+          <RecordButton
+            phase={phase}
+            level={levels[levels.length - 1] ?? 0}
+            onPress={() => void (phase === 'idle' ? start() : stop())}
+          />
           <View style={styles.side}>
             {phase === 'recording' || phase === 'paused' ? (
               <RoundButton

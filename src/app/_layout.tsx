@@ -18,6 +18,7 @@ import { makeBookPdf } from '@/export/run';
 import { loadDrafts, startDrafts } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { finishRemovals } from '@/state/media';
+import { startSide } from '@/state/side';
 import { Empty } from '@/ui/layout';
 import { colors } from '@/ui/theme';
 
@@ -50,7 +51,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (status === 'ready') {
       void finishRemovals();
-      const stop = [startSync(), startPhotos()];
+      const stop = [startSync(), startPhotos(), startSide()];
       return () => stop.forEach((f) => f());
     }
   }, [status]);

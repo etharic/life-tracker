@@ -46,6 +46,7 @@ import { GroupHeader } from '@/ui/group';
 import { RibbonReach } from '@/ui/ribbon';
 
 import { AllDone } from './all-done';
+import { Around } from './around';
 import { MediaStrip } from './media';
 import { DotStrip, HoldDot, type ActiveChallenge } from './today-board';
 import { TodayCard } from './today-card';
@@ -382,6 +383,8 @@ export function JournalGroup({
               </View>
             </Press>
           ) : null}
+          {/* Today shows neither of these: they belong to a day looked back on. */}
+          {full && !isToday ? <Around date={date} /> : null}
           {f || locked ? <Divider /> : null}
           {/* The entry: its line in the serif face, a glimpse of the writing, the photos. */}
           <LayoutAnimationConfig skipEntering>

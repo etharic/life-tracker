@@ -88,6 +88,13 @@ export function onLocalWrite(cb: (path: string) => void): () => void {
   return () => writeListeners.delete(cb);
 }
 
+const reloaded = new Set<() => void>();
+/** Called after the journal was read again because files came from elsewhere. */
+export function onReload(cb: () => void): () => void {
+  reloaded.add(cb);
+  return () => reloaded.delete(cb);
+}
+
 let sums: Summaries | null = null;
 export function summaries(): Summaries {
   sums ??= new Summaries(journalStore());
@@ -360,6 +367,7 @@ export const useJournal = create<JournalState>()((set, get) => ({
       error: null,
       today: logicalDate(new Date(), data.settings.dayStartHour),
     });
+    if (again) reloaded.forEach((cb) => cb());
   },
 
   refreshToday() {

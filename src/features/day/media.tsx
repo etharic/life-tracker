@@ -16,6 +16,8 @@ import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, radius, space } from '@/ui/theme';
 
+import { Developing } from './polaroid';
+
 function clock(sec: number): string {
   const s = Math.max(0, Math.round(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -114,7 +116,7 @@ export function PhotoThumb({
         accessibilityHint={uri ? (onRemove ? 'Shows it whole. Long press to remove' : 'Shows it whole') : IN_GOOGLE}
       >
         {/* Its place stays empty while the picture itself is on the screen. */}
-        <View ref={thumb} collapsable={false} style={open ? styles.away : undefined}>
+        <View ref={thumb} collapsable={false} pointerEvents="box-none" style={open ? styles.away : undefined}>
           <Image
             source={{ uri: small }}
             style={[styles.photo, { width: size, height: size }]}
@@ -123,6 +125,9 @@ export function PhotoThumb({
             transition={120}
             onLoad={(e) => e.source.height > 0 && setRatio(e.source.width / e.source.height)}
           />
+          <View style={[StyleSheet.absoluteFill, styles.over]}>
+            <Developing path={media.path} uri={small} />
+          </View>
         </View>
       </Press>
       {open && uri ? (
@@ -222,6 +227,7 @@ export function MediaStrip({ date, media, editable }: { date: ISODate; media: Me
 
 const styles = StyleSheet.create({
   away: { opacity: 0 },
+  over: { borderRadius: radius.control, overflow: 'hidden', pointerEvents: 'box-none' },
   strip: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, alignItems: 'center' },
   photo: { borderRadius: radius.control, backgroundColor: colors.fill },
   audio: {

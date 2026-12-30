@@ -3,6 +3,7 @@ import { create } from 'zustand';
 
 import { FileStore } from '../storage/file-store';
 import { beforeEveryWrite, flushWrites, settleNow, summaries, useJournal } from '../state/journal';
+import { sideDamaged } from '../state/side';
 import { googleDrive } from './api';
 import { AuthLostError, builtInClientId, connectedAccount, isConnected, signIn, signOut } from './auth';
 import { scheduleBackgroundSync, stopBackgroundSync } from './background';
@@ -79,7 +80,7 @@ async function work(): Promise<void> {
   set({ syncing: true });
   try {
     await flushWrites();
-    const r = await copy.run(useJournal.getState().unreadable, (done, all) =>
+    const r = await copy.run([...useJournal.getState().unreadable, ...sideDamaged()], (done, all) =>
       set({ restoring: { done, all, stopped: false } }),
     );
     if (r.brought) {

@@ -6,6 +6,7 @@ import { formatFull } from '@/domain/dates';
 import { feeling } from '@/domain/feelings';
 import { goodDayPatterns } from '@/domain/patterns';
 import { useDayLookup, useToday } from '@/features/hooks';
+import { useRecentHealth } from '@/features/past/health';
 import { summaries, useJournal } from '@/state/journal';
 import { logError } from '@/storage/error-log';
 import type { OnDay } from '@/storage/summary';
@@ -75,7 +76,8 @@ export function OnThisDay() {
 export function GoodDays() {
   const today = useToday();
   const day = useDayLookup();
-  const patterns = useMemo(() => goodDayPatterns(day, today), [day, today]);
+  const health = useRecentHealth();
+  const patterns = useMemo(() => goodDayPatterns(day, today, health), [day, today, health]);
   if (!patterns.length) return null;
   return (
     <Group title="Your good days">

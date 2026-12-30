@@ -96,6 +96,30 @@ for (const [m, v] of Object.entries(months)) {
   }
   write(`${m.slice(0, 4)}/${m}/month.json`, v);
 }
+// Health of every day before yesterday, and where the days were spent: home, the library, two trips.
+const byMonth = {};
+const SPOTS = [[50.1109, 8.6821], [50.1203, 8.6512], [52.52, 13.405], [48.8566, 2.3522]];
+let k = 0;
+for (let d = start; d < add(today, -1); d = add(d, 1), k++) {
+  const m = (byMonth[d.slice(0, 7)] ??= { days: {}, visits: [] });
+  if (rnd() < 0.93) m.days[d] = { asleep_minutes: 380 + Math.floor(rnd() * 120), bedtime: `23:${pad(Math.floor(rnd() * 60))}`, wake_time: `07:${pad(Math.floor(rnd() * 60))}`,
+    resting_heart_rate: 52 + Math.floor(rnd() * 8), heart_rate_variability_ms: 40 + Math.floor(rnd() * 25), steps: 3000 + Math.floor(rnd() * 9000), exercise_minutes: 5 + Math.floor(rnd() * 60),
+    daylight_minutes: 10 + Math.floor(rnd() * 90), ...(k % 7 === 0 ? { weight_kg: 71 + Math.round(rnd() * 20) / 10 } : {}) };
+  const s = k % 60 > 56 ? 2 + (Math.floor(k / 60) % 2) : rnd() < 0.6 ? 1 : 0;
+  m.visits.push({ place_id: `spot${s}`, latitude: SPOTS[s][0], longitude: SPOTS[s][1], arrived: `${d}T09:10:00+01:00`, left: `${d}T17:20:00+01:00`, time_zone: 'Europe/Berlin' });
+}
+for (const [m, v] of Object.entries(byMonth)) {
+  write(`${m.slice(0, 4)}/${m}/health.json`, { format: 'journal-v2', type: 'health', month: m, days: v.days });
+  write(`${m.slice(0, 4)}/${m}/places.json`, { format: 'journal-v2', type: 'places', month: m, visits: v.visits });
+}
+// Yesterday's is still in the inbox, as the shortcut and the recorder leave it.
+const y = add(today, -1);
+const line = (label, value, unit) => `day\t${label}\t${y} 00:00:00 +0100\t${y} 23:59:59 +0100\t${value}\t${unit}`;
+write(`../Inbox/health-${Date.now()}.txt`, [line('Steps', '9,876', 'count'), line('Exercise Minutes', '41', 'min'),
+  `sample\tSleep\t${add(y, -1)} 23:05:00 +0100\t${y} 06:35:00 +0100\tCore\t`].join('\n'));
+const sec = (t) => Date.parse(`${y}T${t}:00+01:00`) / 1000;
+write('../Inbox/places.jsonl', [{ k: 'visit', a: sec('10:00'), d: sec('12:30'), la: 50.1203, lo: 8.6512, o: 60, z: 'Europe/Berlin' },
+  { k: 'visit', a: sec('14:00'), d: sec('16:00'), la: 50.0379, lo: 8.5622, o: 60, z: 'Europe/Berlin' }].map((x) => JSON.stringify(x) + '\n').join(''));
 const items = (l, p) => ({ format: 'journal-v2', items: l.map(([title, started, outcome], i) => ({ id: `${p}${i}`, title, started, outcome, added: add(today, -9 - i), ...(outcome === 'open' ? {} : { date: add(today, -5 - i) }) })) });
 write('challenges/bucket-list.json', items([['Run a marathon', true, 'open'], ['See the northern lights', false, 'open'], ['Climb a 4,000 m peak', true, 'succeeded']], 'b'));
 write('challenges/rejections.json', items([['Ask for a later deadline', true, 'open'], ['Pitch a column', true, 'failed'], ['Ask for a discount', true, 'failed']], 'r'));

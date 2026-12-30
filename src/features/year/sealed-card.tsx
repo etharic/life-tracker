@@ -1,11 +1,13 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ActionSheetIOS, StyleSheet, View } from 'react-native';
 
 import { daysBetween, formatFull } from '@/domain/dates';
 import { isSealed } from '@/domain/misogi';
 import type { ISODate, SealedNote } from '@/domain/types';
+import { Safe } from '@/features/moments/safe';
+import { lastSeen, setSeen } from '@/features/moments/seen-once';
 import { removeSealedNote } from '@/state/media';
 import { sealedNoteUri } from '@/state/recordings';
 import { TextAction } from '@/ui/controls';
@@ -19,8 +21,6 @@ function clock(sec: number): string {
   const s = Math.max(0, Math.round(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
-
-const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 /**
  * The voice note sealed at a year's review (`year`). Its own card, in the ember wash:
@@ -42,6 +42,12 @@ export function SealedCard({
 }) {
   const uri = sealedNoteUri(year, note.path);
   const locked = isSealed(note, today) && !editable;
+  const [opened, setOpened] = useState(() => lastSeen(`safe:${year}`) === 1);
+  // Just recorded: the door shuts on it, once for each recording.
+  const [shuts] = useState(() => !!editable && lastSeen(`shut:${note.path}`) !== 1);
+  useEffect(() => {
+    if (editable) setSeen(`shut:${note.path}`, 1);
+  }, [editable, note.path]);
   const player = useAudioPlayer(uri);
   const status = useAudioPlayerStatus(player);
   useEffect(() => {
@@ -78,26 +84,35 @@ export function SealedCard({
   if (locked) {
     const left = Math.max(0, daysBetween(today, note.sealedUntil));
     return (
-      <Press
-        feedback="highlight"
-        onPress={() => {
-          haptic.select();
-          ActionSheetIOS.showActionSheetWithOptions(
-            { title: 'Sealed', message: `This note opens on ${opens}.`, options: ['OK'], cancelButtonIndex: 0 },
-            () => undefined,
-          );
+      <View style={styles.safe}>
+        <Safe
+          days={left}
+          canOpen={false}
+          onLocked={() => {
+            haptic.select();
+            ActionSheetIOS.showActionSheetWithOptions(
+              { title: 'Sealed', message: `This note opens on ${opens}.`, options: ['OK'], cancelButtonIndex: 0 },
+              () => undefined,
+            );
+          }}
+        />
+        <T variant="footnote" tone="ink2" center>
+          {`${made}. ${status.duration > 0 ? `${clock(status.duration)}, opens` : 'Opens'} ${opens}`}
+        </T>
+      </View>
+    );
+  }
+  // Its day has come: the door is opened once by hand. After that it is an ordinary recording.
+  if (!editable && !opened) {
+    return (
+      <Safe
+        days={0}
+        canOpen
+        onOpen={() => {
+          setSeen(`safe:${year}`, 1);
+          setOpened(true);
         }}
-        accessibilityLabel={`Sealed voice note, ${clock(status.duration)}, opens ${opens}`}
-        style={styles.card}
-      >
-        <Icon name="lock.fill" size={18} color={colors.accent} />
-        <View style={styles.flex}>
-          <T variant="journalTitle">{made}</T>
-          <T variant="footnote" tone="ink2">
-            {`${status.duration > 0 ? `${clock(status.duration)}, opens` : 'Opens'} in ${days(left)}`}
-          </T>
-        </View>
-      </Press>
+      />
     );
   }
 
@@ -113,6 +128,9 @@ export function SealedCard({
 
   return (
     <View style={styles.cardCol}>
+      {editable ? (
+        <Safe days={Math.max(0, daysBetween(today, note.sealedUntil))} canOpen={false} shuts={shuts} />
+      ) : null}
       <View style={styles.rowTop}>
         <Press
           onPress={toggle}
@@ -154,6 +172,7 @@ export function SealedCard({
 
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
+  safe: { gap: space.s },
   card: {
     flexDirection: 'row',
     alignItems: 'center',

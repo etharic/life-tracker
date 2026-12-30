@@ -84,6 +84,7 @@ function useArchive(): { title: string; items: Item[] }[] {
             icon: 'square.grid.3x3',
             value: avg == null ? '' : `${avg.toFixed(1)} this month`,
           },
+          { title: 'Health', href: '/past/health', icon: 'heart', value: '' },
         ],
       },
       {

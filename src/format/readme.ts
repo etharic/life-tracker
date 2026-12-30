@@ -27,6 +27,8 @@ HOW THE FOLDER IS ORGANISED
       2026-11/          one folder per month
         month.json      the month's plan and how it went
         2026-11-19.json one file per day
+        health.json     from Apple Health, one value per day: sleep, heart, steps ...
+        places.json     where the days were spent: coordinates, arriving, leaving
         media/          the photos, videos, voice notes and documents of the
                         month, each named by when it was taken, so the folder
                         reads in order: 2026-11-19_14-32-05.jpg
@@ -53,6 +55,8 @@ do. Each link is written down once, on one side:
                                     month.json; one that carries over keeps its id
     Kevin's Rule, the misogi        "bucket_id" or "rejection_id" is an item in
                                     challenges/
+    a visit                         "place_id" is the same for every visit to a place;
+                                    its times say which day it belongs to
     a week's, month's, year's       "week_highlight_from", "highlight_from_week"
     highlight                       and "defining_from" name the day, week or month
     an achievement                  "bank_id", and the months it was earned in

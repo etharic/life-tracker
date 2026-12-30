@@ -9,6 +9,7 @@ import { useItemStreak } from '@/features/hooks';
 import { Bar, DayStrip, Ring } from '@/ui/charts';
 import { StarBadge } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
+import { Icon } from '@/ui/icon';
 import { Section } from '@/ui/layout';
 import { Ribbon } from '@/ui/ribbon';
 import { Press } from '@/ui/press';
@@ -64,9 +65,16 @@ function RingDetail({ setup, stat }: { setup: MonthSetup; stat: RingStat }) {
             <T variant="overline" tone={starred ? 'accent' : 'ink2'}>
               {tag}
             </T>
-            <T variant="headline" numberOfLines={2}>
-              {choice.text}
-            </T>
+            <Press
+              onPress={() => router.push(`/past/item/${choice.bankId}`)}
+              accessibilityHint="Opens its history"
+              style={styles.name}
+            >
+              <T variant="headline" numberOfLines={2} style={styles.shrink}>
+                {choice.text}
+              </T>
+              <Icon name="chevron.right" size={12} color={colors.ink3} weight="semibold" />
+            </Press>
           </View>
           <T variant="largeTitle" style={styles.tabular}>
             {stat.hours != null ? formatHours(stat.hours) : `${stat.percent}%`}
@@ -194,6 +202,7 @@ const RING_GAP = space.xs;
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   shrink: { flexShrink: 1 },
+  name: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start' },
   tabular: { fontVariant: ['tabular-nums'] },
   group: { gap: space.m },
   rings: { flex: 1, flexDirection: 'row', gap: RING_GAP },
