@@ -64,3 +64,4 @@ metro.config.js
 !embed/metro.config.js
 tests/ideas-ui/*.xcodeproj
 tests/ideas-ui/derived
+tests/sim/RUN

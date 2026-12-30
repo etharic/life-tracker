@@ -46,8 +46,10 @@ function EditLine({
       autoFocus
       value={text}
       onChangeText={setText}
-      onSubmitEditing={() => onDone(text)}
-      onBlur={() => onDone(text)}
+      onDone={onDone}
+      doneOnBlur
+      // Left as it was: the row closes again.
+      onBlur={() => onDone(initial)}
       returnKeyType="done"
       placeholder={placeholder}
       placeholderTextColor={colors.ink3}
@@ -264,10 +266,10 @@ function NewIdea({
 }) {
   const [text, setText] = useState('');
   const [category, setCategory] = useState<Category>(categories[0]);
-  const save = () => {
-    if (text.trim()) {
+  const save = (written: string) => {
+    if (written.trim()) {
       haptic.success();
-      useJournal.getState().addBankEntry(kind, category, text);
+      useJournal.getState().addBankEntry(kind, category, written);
     }
     setText('');
     onClose();
@@ -279,7 +281,7 @@ function NewIdea({
           autoFocus
           value={text}
           onChangeText={setText}
-          onSubmitEditing={save}
+          onDone={save}
           returnKeyType="done"
           placeholder={kind === 'goals' ? 'A new goal idea' : 'A new hobby idea'}
           placeholderTextColor={colors.ink3}

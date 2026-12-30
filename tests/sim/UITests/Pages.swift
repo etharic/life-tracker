@@ -5,7 +5,7 @@ final class Pages: Sim {
     func test0Opening() { for _ in 0..<6 { open(nil, ["-LTTime", "1"]) } }
     func test1Tabs() {
         open(); shot("today"); app.swipeUp(); sleep(1); shot("today below")
-        for r in ["month", "lookback", "plan"] { open("/(tabs)/(\(r))/\(r)"); shot(r); app.swipeUp(); app.swipeUp(); sleep(1); shot(r + " below") }
+        for r in ["month", "lookback", "map", "plan"] { open("/(tabs)/(\(r))/\(r)"); shot(r); app.swipeUp(); app.swipeUp(); sleep(1); shot(r + " below") }
     }
     func test2Old() {
         let y = Calendar.current.component(.year, from: Date()) - 1

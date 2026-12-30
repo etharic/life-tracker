@@ -106,8 +106,8 @@ function StartWeek() {
     ...(star ? {} : { plain: true }),
   });
 
-  const addDraft = () => {
-    const text = draft.trim();
+  const addDraft = (written: string) => {
+    const text = written.trim();
     if (text && !list.some((p) => p.text === text)) setList((l) => [...l, make(text, draftStar)]);
     setDraft('');
     setDraftStar(false);
@@ -281,7 +281,7 @@ function StartWeek() {
               <TextField
                 value={draft}
                 onChangeText={setDraft}
-                onSubmitEditing={addDraft}
+                onDone={addDraft}
                 submitBehavior="submit"
                 returnKeyType="done"
                 placeholder={draftStar ? 'Add a priority' : 'Add a commitment'}

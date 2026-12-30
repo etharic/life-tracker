@@ -3,16 +3,22 @@ import XCTest
 /** Whatever is written stays, letter for letter: written fast, and with the app gone the next moment. */
 final class Writing: Sim {
     private let words = "The quick brown fox walked home in the snow and jumped over 13 lazy dogs"
+    /** A day nothing else writes to. */
     private func today() -> String {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); return f.string(from: Date())
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); return f.string(from: Date().addingTimeInterval(-9 * 86400))
     }
     private var line: XCUIElement { app.textFields["One line for the day"].firstMatch }
-    private var more: XCUIElement { app.textViews["Anything else about the day"].firstMatch }
+    private var more: XCUIElement { app.textViews.firstMatch }
     private func text(_ e: XCUIElement) -> String { (e.value as? String) ?? "" }
+    private func empty(_ e: XCUIElement) {
+        // Below and after the text: the cursor lands behind its last letter.
+        e.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.9)).tap(); sleep(1)
+        let n = text(e).count; e.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: n + 2)); sleep(1)
+    }
     func test1Fast() {
-        open("/close-day/\(today())"); line.tap(); line.typeText(words); sleep(1)
+        open("/close-day/\(today())"); empty(line); line.typeText(words); sleep(1)
         XCTAssertEqual(text(line), words)
-        more.tap(); for _ in 0..<4 { more.typeText(words + ". ") }; sleep(1); shot("typed")
+        empty(more); for _ in 0..<4 { more.typeText(words + ". ") }; sleep(1); shot("typed")
         XCTAssertEqual(text(more), String(repeating: words + ". ", count: 4))
     }
     /** Home, then gone: what force-closing from the app switcher does. */

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -69,8 +69,11 @@ export function Strip({ months, from, out }: { months: MonthId[]; from: number; 
       opacity: Object.keys(all).length < months.length ? 0 : 1,
     };
   });
+  // Kept here too: the months report all at once, and a shared value read back right after is still the one before.
+  const heights = useRef<Record<string, number>>({});
   const measure = (m: MonthId, h: number) => {
-    const next = { ...tall.get(), [m]: h };
+    const next = { ...heights.current, [m]: h };
+    heights.current = next;
     tall.set(next);
     setMeasured(Object.keys(next).length);
   };

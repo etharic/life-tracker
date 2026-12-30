@@ -78,8 +78,8 @@ export function WeekItems({
   );
   const items = rec.priorities;
 
-  const add = () => {
-    const text = draft.trim();
+  const add = (written: string) => {
+    const text = written.trim();
     if (text && !items.some((p) => p.text === text)) {
       updateWeek(
         week,
@@ -259,11 +259,9 @@ export function WeekItems({
                 selectionColor={colors.accent}
                 returnKeyType="done"
                 submitBehavior="submit"
-                onSubmitEditing={add}
-                onBlur={() => {
-                  add();
-                  setAdding(false);
-                }}
+                onDone={add}
+                doneOnBlur
+                onBlur={() => setAdding(false)}
                 style={styles.input}
                 maxLength={80}
               />

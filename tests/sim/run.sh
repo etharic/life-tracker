@@ -29,28 +29,32 @@ node tests/sim/pixel.mjs "$OUT/pixel" "$DATA/Documents/Journal" & PIXEL=$!
 ONLY=(); [ -f tests/sim/RUN ] && while read -r t; do [ -n "$t" ] && ONLY+=("-only-testing:UITests/$t"); done < tests/sim/RUN
 run() { xcodebuild "$@" -project tests/sim/SimTests.xcodeproj -scheme UITests -destination "id=$UDID" -derivedDataPath tests/sim/derived; }
 run build-for-testing > "$OUT/build.log" 2>&1 || { grep error: "$OUT/build.log"; exit 1; }
-xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/film.mp4" 2> "$OUT/film.log" & P=$!
-until grep -q "Recording started" "$OUT/film.log"; do sleep 0.1; done
-T0=$(python3 -c 'import time; print(time.time())')
+# A film a test asks for is a recording of its own: the test waits until it runs (Support.swift).
+rm -rf /tmp/simfilm; mkdir -p /tmp/simfilm "$OUT/films"
+(cd /tmp/simfilm; while :; do
+  if [ -f go ]; then
+    N=$(cat go); rm -f go stop log; [ -f "$OUT/films/$N.mp4" ] && N="$N again"
+    xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/films/$N.mp4" 2> log & R=$!
+    for _ in $(seq 60); do grep -q "Recording started" log && break; sleep 0.1; done
+    touch on; for _ in $(seq 900); do [ -f stop ] && break; sleep 0.1; done
+    kill -INT $R; wait $R; rm -f stop on
+  fi; sleep 0.1
+done) & P=$!
 run test-without-building -retry-tests-on-failure -test-iterations 2 ${ONLY[@]+"${ONLY[@]}"} -resultBundlePath "$OUT/r.xcresult" > "$OUT/test.log" 2>&1; R=$?
-kill -INT $P; wait $P
+kill $P
 grep -E "^Test Case.*(passed|failed)|error:|^NOTE" "$OUT/test.log" | sort -u | cut -c1-400 | tee "$OUT/result.txt"
 xcrun xcresulttool export attachments --path "$OUT/r.xcresult" --output-path "$OUT/shots" >/dev/null 2>&1
-T0=$T0 python3 - "$OUT" <<'P'
-import json, os, re, subprocess, sys
-out = sys.argv[1]; d = out + '/shots'; t0 = float(os.environ['T0'])
+python3 - "$OUT" <<'P'
+import json, os, subprocess, sys
+out = sys.argv[1]; d = out + '/shots'
 for x in json.load(open(d + '/manifest.json')):
     for i, a in enumerate(x['attachments']):
         f = os.path.join(d, a['exportedFileName'])
         if f.endswith('.png'):
             n = f"{x['testIdentifier'].split('/')[-1][4:-2]} {i:02d} {a['suggestedHumanReadableName'].split('_')[0]}"
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-vf', 'scale=600:-1', '-q:v', '3', os.path.join(d, n + '.jpg')]); os.remove(f)
-seen = set()
-for name, a, b in re.findall(r'FILM (.+?) ([\d.]+) ([\d.]+)', open(out + '/test.log', errors='replace').read()):
-    if name in seen: continue
-    seen.add(name)
-    s, l = float(a) - t0 - 0.1, float(b) - float(a) + 0.2
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{s:.2f}', '-t', f'{l:.2f}', '-i', out + '/film.mp4', '-vf', 'fps=30,mpdecimate=hi=768:lo=256:frac=0.02,scale=230:-1,tile=10x5', '-frames:v', '1', '-q:v', '3', f'{out}/film {name}.jpg'])
+for f in sorted(os.listdir(out + '/films')):
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{out}/films/{f}', '-vf', 'fps=30,mpdecimate=hi=768:lo=256:frac=0.02,scale=230:-1,tile=10x5', '-frames:v', '1', '-q:v', '3', f'{out}/film {f[:-4]}.jpg'])
 P
 xcrun simctl spawn "$UDID" log show --last 20m --predicate "process == \"$(basename "$APP" .app)\" AND messageType >= error" --style compact 2>/dev/null | tail -300 > "$OUT/app.log"
 cp "$DATA"/Documents/*.json "$DATA"/Documents/book-check.* "$OUT/" 2>/dev/null

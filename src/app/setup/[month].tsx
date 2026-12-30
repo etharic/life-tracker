@@ -153,8 +153,8 @@ function ChoiceList({
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
 
-  const add = () => {
-    const text = draft.trim();
+  const add = (written: string) => {
+    const text = written.trim();
     setDraft('');
     setAdding(false);
     if (!text) return;
@@ -220,8 +220,9 @@ function ChoiceList({
             autoFocus
             value={draft}
             onChangeText={setDraft}
-            onSubmitEditing={add}
-            onBlur={add}
+            onDone={add}
+            doneOnBlur
+            onBlur={() => setAdding(false)}
             returnKeyType="done"
             placeholder={`A new ${CATEGORY_LABEL[category].toLowerCase()} idea`}
             placeholderTextColor={colors.ink3}

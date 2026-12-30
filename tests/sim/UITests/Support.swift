@@ -20,8 +20,11 @@ class Sim: XCTestCase {
     func gone(_ s: String, line: UInt = #line) { XCTAssertFalse(any(s).exists, "should not show “\(s)”", line: line) }
     /** Frames of what happens in here end up on one sheet. */
     func film(_ name: String, _ work: () -> Void) {
-        let a = Date().timeIntervalSince1970; work()
-        print("FILM \(name) \(a) \(Date().timeIntervalSince1970)")
+        let d = URL(fileURLWithPath: "/tmp/simfilm"), fm = FileManager.default
+        func wait(_ on: Bool) { for _ in 0..<80 { if fm.fileExists(atPath: d.path + "/on") == on { return }; usleep(100_000) } }
+        try? name.write(to: d.appendingPathComponent("go"), atomically: true, encoding: .utf8); wait(true); usleep(300_000)
+        work()
+        try? "".write(to: d.appendingPathComponent("stop"), atomically: true, encoding: .utf8); wait(false)
     }
     func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
     func swipe(_ e: XCUIElement, by dx: CGFloat, _ dy: CGFloat = 0, speed: CGFloat = 600, hold: TimeInterval = 0) {
