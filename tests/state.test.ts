@@ -9,8 +9,13 @@ let mockClock = 1;
 
 jest.mock('../src/storage/file-store', () => ({
   FileStore: class {
-    async list() {
-      return [...mockDisk].map(([path, f]) => ({ path, modified: f.modified, size: f.text.length }));
+    async list(folder = '') {
+      return [...mockDisk]
+        .filter(([p]) => (folder ? p.startsWith(`${folder}/`) : !p.startsWith('.')))
+        .map(([path, f]) => ({ path, modified: f.modified, size: f.text.length }));
+    }
+    async remove(path: string) {
+      mockDisk.delete(path);
     }
     async readText(path: string) {
       return mockDisk.get(path)?.text ?? null;
@@ -77,6 +82,7 @@ describe('journal saves', () => {
     mockSlow = true;
     useJournal.getState().updateDay(DAY, (d) => void (d.writing = 'First'));
     await useJournal.getState().reload();
+    await useJournal.getState().need(DAY);
     expect(useJournal.getState().days[DAY]?.writing).toBe('First');
     useJournal.getState().updateDay(DAY, (d) => void (d.writing += ', then more'));
     await flushWrites();

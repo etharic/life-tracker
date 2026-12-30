@@ -12,6 +12,7 @@ import type { ExtremeIncident, MonthId } from '@/domain/types';
 import { AchievementBanner } from '@/features/achievements';
 import { askList } from '@/features/list-question';
 import { useDayLookup, useMonth, useMonthsMap, useToday } from '@/features/hooks';
+import { draftOf, dropDraft, useKept } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { recapSlides } from '@/domain/recap';
 import { Stories } from '@/ui/stories';
@@ -27,6 +28,7 @@ import { T } from '@/ui/text';
 import { colors, space, TARGET } from '@/ui/theme';
 import { launchStep } from '@/ui/launch';
 import { Room } from '@/ui/backdrop';
+import { whole } from '@/features/whole';
 
 function KeepCard({
   label,
@@ -68,7 +70,7 @@ function KeepCard({
   );
 }
 
-export default function CloseMonth() {
+function CloseMonth() {
   const params = useLocalSearchParams<{ month: string }>();
   const month: MonthId = typeof params.month === 'string' && /^\d{4}-\d{2}$/.test(params.month) ? params.month : '';
   const rec = useMonth(month || '2000-01');
@@ -79,9 +81,10 @@ export default function CloseMonth() {
   const next = addMonths(month || '2000-01', 1);
   const name = monthName(month || '2000-01');
 
-  const [step, setStep] = useState(() => launchStep() ?? 1);
+  const form = `month-close:${month}`;
+  const [step, setStep] = useKept(form, 'step', () => launchStep() ?? 1);
   // The month in a few cards first; the questions come after.
-  const [recap, setRecap] = useState(() => launchStep() == null);
+  const [recap, setRecap] = useState(() => launchStep() == null && !draftOf(form));
   const challenges = useJournal((s) => s.challenges);
   const allDays = useJournal((s) => s.days);
   const allMonths = useJournal((s) => s.months);
@@ -93,14 +96,14 @@ export default function CloseMonth() {
       ),
     [month, allDays, allMonths, challenges, today],
   );
-  const [extremeDone, setExtremeDone] = useState<boolean | null>(rec.extremeDone);
-  const [incident, setIncident] = useState<ExtremeIncident | null>(rec.extremeIncident);
-  const [highlight, setHighlight] = useState(rec.highlight);
-  const [fromWeek, setFromWeek] = useState<string | null>(rec.highlightFromWeek);
+  const [extremeDone, setExtremeDone] = useKept<boolean | null>(form, 'extremeDone', rec.extremeDone);
+  const [incident, setIncident] = useKept<ExtremeIncident | null>(form, 'incident', rec.extremeIncident);
+  const [highlight, setHighlight] = useKept(form, 'highlight', rec.highlight);
+  const [fromWeek, setFromWeek] = useKept<string | null>(form, 'fromWeek', rec.highlightFromWeek);
   const weekItems = useMemo(() => monthSuggestions(month || '2000-01', rec), [month, rec]);
-  const [keepPriority, setKeepPriority] = useState(true);
-  const [keepSkill, setKeepSkill] = useState(true);
-  const [keepLineup, setKeepLineup] = useState(true);
+  const [keepPriority, setKeepPriority] = useKept(form, 'keepPriority', true);
+  const [keepSkill, setKeepSkill] = useKept(form, 'keepSkill', true);
+  const [keepLineup, setKeepLineup] = useKept(form, 'keepLineup', true);
 
   const titled = useMemo(
     () =>
@@ -145,12 +148,12 @@ export default function CloseMonth() {
       if (extremeDone !== true) m.extremeDoneOn = null;
       m.extremeIncident = incident;
       m.highlight = highlight.trim();
-      // The week it came from, kept only while the text still equals that week's highlight.
-      m.highlightFromWeek =
-        fromWeek && highlight.trim() && m.weeks[fromWeek]?.highlight.trim() === highlight.trim() ? fromWeek : null;
+      // The week it came from, also when it was reworded.
+      m.highlightFromWeek = highlight.trim() ? fromWeek : null;
       m.close = { closedOn: today, keepPriority, keepSkill, keepLineup };
     });
     useJournal.getState().checkAchievements();
+    dropDraft(form);
     haptic.success();
     if (thenSetup && !months.get(next)?.setup) router.replace(`/setup/${next}`);
     else router.back();
@@ -226,6 +229,7 @@ export default function CloseMonth() {
           label="Highlight"
           items={weekItems}
           value={highlight}
+          from={fromWeek ? `week:${fromWeek}` : null}
           onChange={(t, from) => {
             setHighlight(t);
             setFromWeek(chainSource(from?.key)?.ref ?? null);
@@ -432,3 +436,5 @@ const styles = StyleSheet.create({
   dayNo: { width: 28, fontVariant: ['tabular-nums'] },
   seg: { marginTop: space.s },
 });
+
+export default whole(CloseMonth);

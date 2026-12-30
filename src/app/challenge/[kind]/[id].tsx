@@ -1,12 +1,12 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { ActionSheetIOS, StyleSheet, useColorScheme, View } from 'react-native';
 
 import { formatFull, toISO } from '@/domain/dates';
 import type { ChallengeKind, ISODate } from '@/domain/types';
 import { CHALLENGE_COPY } from '@/features/past/challenges';
 import { useToday } from '@/features/hooks';
+import { dropDraft, useKept } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { Button, Field, Segmented, TextAction } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
@@ -36,9 +36,12 @@ export default function ChallengeEditor() {
   const today = useToday();
   const scheme = useColorScheme();
   const existing = useJournal((s) => s.challenges[kind].find((r) => r.id === params.id));
-  const [title, setTitle] = useState(existing?.title ?? '');
-  const [date, setDate] = useState<ISODate | null>(existing?.date ?? null);
-  const [status, setStatus] = useState<Status>(
+  const form = `challenge:${kind}:${existing ? existing.id : params.start ? 'new-active' : 'new'}`;
+  const [title, setTitle] = useKept(form, 'title', existing?.title ?? '');
+  const [date, setDate] = useKept<ISODate | null>(form, 'date', existing?.date ?? null);
+  const [status, setStatus] = useKept<Status>(
+    form,
+    'status',
     !existing
       ? params.start
         ? 'active'
@@ -49,7 +52,7 @@ export default function ChallengeEditor() {
           ? 'active'
           : 'todo',
   );
-  const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [notes, setNotes] = useKept(form, 'notes', existing?.notes ?? '');
 
   const save = () => {
     if (!title.trim()) return;
@@ -61,6 +64,7 @@ export default function ChallengeEditor() {
       outcome: status === 'failed' || status === 'succeeded' ? status : 'open',
       notes: notes.replace(/\s+$/, ''),
     });
+    dropDraft(form);
     haptic.success();
     router.back();
   };
@@ -76,6 +80,7 @@ export default function ChallengeEditor() {
       },
       (i) => {
         if (i !== 0 || !existing) return;
+        dropDraft(form);
         useJournal.getState().removeChallenge(kind, existing.id);
         router.back();
       },

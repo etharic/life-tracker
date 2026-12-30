@@ -16,13 +16,14 @@ import { Icon } from '@/ui/icon';
 import { Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
+import { whole } from '@/features/whole';
 
 /**
  * A year's page: what defined it, the misogi set for it and whether it was done, the misogi it
  * set for the next year, and the voice note sealed at its review. Anything missing from the
  * sitting can be set here afterwards (the safety net), so nothing is lost to a skipped step.
  */
-export default function YearPage() {
+function YearPage() {
   const params = useLocalSearchParams<{ year: string }>();
   const y = typeof params.year === 'string' && /^\d{4}$/.test(params.year) ? params.year : '';
   const today = useToday();
@@ -186,3 +187,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   buttons: { flexDirection: 'row', gap: space.m },
 });
+
+export default whole(YearPage);

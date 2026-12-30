@@ -5,6 +5,7 @@ import {
   hobbyHours,
   type Achievement,
   type Category,
+  type HobbyCategory,
   type ISODate,
   type MonthId,
   type MonthRecord,
@@ -81,9 +82,24 @@ export function newAchievements(
   today: ISODate,
   existing: Achievement[],
 ): Achievement[] {
+  const roles = roleAchievements(months, day, today, existing);
+  return [...roles, ...hourAchievements(hobbyTotals(months, day, today), today, [...existing, ...roles])];
+}
+
+/**
+ * The part of it for three months in one role. A changed day can only matter to its own month and the two after it,
+ * so `span` (first and last month) says which months to look at.
+ */
+export function roleAchievements(
+  months: Map<MonthId, MonthRecord>,
+  day: DayLookup,
+  today: ISODate,
+  existing: Achievement[],
+  span?: [MonthId, MonthId],
+): Achievement[] {
   const found: Achievement[] = [];
   const all = [...existing];
-  const sorted = [...months.keys()].sort();
+  const sorted = [...months.keys()].filter((m) => !span || (m >= span[0] && m <= span[1])).sort();
   for (const kind of ['priority', 'skill'] as const) {
     for (const month of sorted) {
       if (today <= lastOfMonth(month) && !months.get(month)?.close) continue;
@@ -111,7 +127,6 @@ export function newAchievements(
       }
     }
   }
-  for (const a of hourAchievements(months, day, today, all)) found.push(a);
   return found;
 }
 
@@ -142,15 +157,24 @@ export function hobbyTotals(
   day: DayLookup,
   today: ISODate,
 ): Map<string, HobbyTotal> {
+  return totalsBy(months, (month, c) =>
+    monthDates(month).reduce((n, d) => (d <= today ? n + hobbyHours(day(d), c) : n), 0),
+  );
+}
+
+/** The same from the hours of a month and category, however those are known. */
+export function totalsBy(
+  months: Map<MonthId, MonthRecord>,
+  hoursIn: (month: MonthId, c: HobbyCategory) => number,
+): Map<string, HobbyTotal> {
   const totals = new Map<string, HobbyTotal>();
   for (const month of [...months.keys()].sort()) {
     const s = months.get(month)?.setup;
     if (!s) continue;
-    const dates = monthDates(month).filter((d) => d <= today);
     for (const c of HOBBY_CATEGORIES) {
       const { bankId, text } = s.hobbies[c];
       if (!bankId) continue;
-      const hours = dates.reduce((n, d) => n + hobbyHours(day(d), c), 0);
+      const hours = hoursIn(month, c);
       const t = totals.get(bankId) ?? { bankId, text, category: c, hours: 0, months: [] };
       t.hours += hours;
       t.text = text;
@@ -164,13 +188,12 @@ export function hobbyTotals(
 
 /** A badge for each milestone a hobby has passed, once each, on the day it is reached. Never revoked. */
 export function hourAchievements(
-  months: Map<MonthId, MonthRecord>,
-  day: DayLookup,
+  totals: Map<string, HobbyTotal>,
   today: ISODate,
   existing: Achievement[],
 ): Achievement[] {
   const found: Achievement[] = [];
-  for (const t of hobbyTotals(months, day, today).values()) {
+  for (const t of totals.values()) {
     for (const m of HOUR_MILESTONES) {
       if (t.hours < m) break;
       if (existing.some((a) => a.kind === 'hours' && a.bankId === t.bankId && a.hours === m)) continue;

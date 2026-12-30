@@ -30,6 +30,11 @@ function fromUTC(ms: number): ISODate {
   return toISO(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
 }
 
+/** The iPhone's time zone now, e.g. Europe/Berlin. */
+export function currentZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+}
+
 export function isISODate(s: unknown): s is ISODate {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   return fromUTC(toUTC(s)) === s;

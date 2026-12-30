@@ -3,8 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { feeling } from '@/domain/feelings';
 import { bestWeekdaySentence, weekdayFeelings } from '@/domain/stats';
-import { useToday } from '@/features/hooks';
-import { useJournal } from '@/state/journal';
+import { useDayLookup, useToday } from '@/features/hooks';
 import { Ribbon } from '@/ui/ribbon';
 import { T } from '@/ui/text';
 import { colors, radius, space } from '@/ui/theme';
@@ -14,9 +13,9 @@ import { colors, radius, space } from '@/ui/theme';
  * whole group is left out until at least two weekdays have that many.
  */
 export function Weekdays() {
-  const days = useJournal((s) => s.days);
+  const day = useDayLookup();
   const today = useToday();
-  const rows = useMemo(() => weekdayFeelings(days, today), [days, today]);
+  const rows = useMemo(() => weekdayFeelings(day, today), [day, today]);
   const shown = rows.filter((r) => r.avg != null);
   if (shown.length < 2) return null;
   const sentence = bestWeekdaySentence(rows);

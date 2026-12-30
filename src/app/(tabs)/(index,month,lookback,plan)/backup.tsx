@@ -42,7 +42,7 @@ const BACKUPS: Record<BackupKind, { label: string; button: string; body: string 
 
 function BackupScreenPage() {
   const { due } = useLocalSearchParams<{ due?: string }>();
-  const days = useJournal((s) => s.days);
+  const lines = useJournal((s) => s.lines);
   const settings = useJournal((s) => s.settings);
   const today = useToday();
   const { driveSync } = usePromptInput();
@@ -51,7 +51,7 @@ function BackupScreenPage() {
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [failedKind, setFailedKind] = useState<BackupKind | null>(null);
   const [bookError, setBookError] = useState<string | null>(null);
-  const years = useMemo(() => [...new Set(Object.keys(days).map((d) => d.slice(0, 4)))].sort().reverse(), [days]);
+  const years = useMemo(() => [...new Set(Object.keys(lines).map((m) => m.slice(0, 4)))].sort().reverse(), [lines]);
   // The backup the Today card asked for comes first; on its own, the writing backup leads.
   const order: BackupKind[] = due === 'full' ? ['full', 'text'] : ['text', 'full'];
 

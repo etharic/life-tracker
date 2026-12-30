@@ -77,8 +77,10 @@ export async function syncNow(): Promise<void> {
       do {
         again = false;
         await flushWrites();
-        const r = await runSync(journalStore());
-        if (r.downloaded > 0) await useJournal.getState().reload();
+        const r = await runSync(journalStore(), useJournal.getState().unreadable);
+        if (r.downloaded + r.repaired > 0) await useJournal.getState().reload();
+        // What was entered meanwhile has just been added to the repaired files: send them as well.
+        if (r.repaired) again = true;
         useSyncState.setState({ lastSync: Date.now(), error: null, conflicts: [...new Set(r.conflicts)].sort() });
       } while (again);
       // Once a week, a snapshot of the writing goes to Backups/ (photos and videos are already in Journal/).

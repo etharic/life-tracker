@@ -6,7 +6,7 @@ import { monthOfWeek, weekDates } from '@/domain/dates';
 import { plusPlace } from '@/domain/lists';
 import { CHECK_KEYS, type ISODate, type WeekId } from '@/domain/types';
 import { useMonth, useWeek } from '@/features/hooks';
-import { useJournal } from '@/state/journal';
+import { newId, useJournal } from '@/state/journal';
 import { AddButton, CheckRow } from '@/ui/controls';
 import { Divider } from '@/ui/layout';
 import { haptic } from '@/ui/haptics';
@@ -68,26 +68,32 @@ export function WeekItems({
       1400,
     );
   };
-  const doneSet = useMemo(() => new Set(weekDates(week).flatMap((d) => days[d]?.prioritiesDone ?? [])), [days, week]);
+  const doneSet = useMemo(
+    () => new Set(weekDates(week).flatMap((d) => days[d]?.prioritiesDone.map((p) => p.id) ?? [])),
+    [days, week],
+  );
   const items = rec.priorities;
 
   const add = () => {
     const text = draft.trim();
     if (text && !items.some((p) => p.text === text)) {
-      updateWeek(week, (w) => void w.priorities.push({ text, done: false, ...(starDraft ? {} : { plain: true }) }));
+      updateWeek(
+        week,
+        (w) => void w.priorities.push({ id: newId('p'), text, done: false, ...(starDraft ? {} : { plain: true }) }),
+      );
       haptic.commit();
     }
     setDraft('');
     setStarDraft(false);
   };
-  const setStar = (text: string, star: boolean) =>
+  const setStar = (id: string, star: boolean) =>
     updateWeek(week, (w) => {
-      const p = w.priorities.find((x) => x.text === text);
+      const p = w.priorities.find((x) => x.id === id);
       if (!p) return;
       if (star) delete p.plain;
       else p.plain = true;
     });
-  const menu = (text: string, star: boolean) =>
+  const menu = (id: string, text: string, star: boolean) =>
     ActionSheetIOS.showActionSheetWithOptions(
       {
         title: text,
@@ -98,18 +104,18 @@ export function WeekItems({
       (i) => {
         if (i === 0) {
           haptic.select();
-          setStar(text, !star);
+          setStar(id, !star);
           return;
         }
         if (i !== 1) return;
         for (const d of weekDates(week)) {
-          if (days[d]?.prioritiesDone.includes(text)) {
+          if (days[d]?.prioritiesDone.some((p) => p.id === id)) {
             useJournal
               .getState()
-              .updateDay(d, (x) => void (x.prioritiesDone = x.prioritiesDone.filter((p) => p !== text)));
+              .updateDay(d, (x) => void (x.prioritiesDone = x.prioritiesDone.filter((p) => p.id !== id)));
           }
         }
-        updateWeek(week, (w) => void (w.priorities = w.priorities.filter((p) => p.text !== text)));
+        updateWeek(week, (w) => void (w.priorities = w.priorities.filter((p) => p.id !== id)));
       },
     );
 
@@ -117,12 +123,12 @@ export function WeekItems({
 
   const rows = [
     ...items.map((p) => ({
-      key: `p:${p.text}`,
+      key: `p:${p.id}`,
       label: p.text,
-      checked: doneSet.has(p.text),
+      checked: doneSet.has(p.id),
       star: !p.plain,
-      toggle: () => togglePriority(week, p.text, date),
-      menu: () => menu(p.text, !p.plain),
+      toggle: () => togglePriority(week, p.id, date),
+      menu: () => menu(p.id, p.text, !p.plain),
     })),
     ...(setup
       ? CHECK_KEYS.map((k) => ({

@@ -1,14 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Settings, StyleSheet, View } from 'react-native';
 
 import { formatLong, isISODate } from '@/domain/dates';
-import { isActive, runEndingToday } from '@/domain/progress';
+import { isFilled } from '@/domain/lines';
+import { runEndingToday } from '@/domain/progress';
 import type { ISODate } from '@/domain/types';
 import { ChallengesRow } from '@/features/day/challenges-tile';
 import { useActiveChallenges } from '@/features/day/day-layout';
 import { MediaEditor } from '@/features/day/media-editor';
 import { useDay, useToday } from '@/features/hooks';
+import { useSavedTyping } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { Button, Field } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
@@ -18,6 +20,7 @@ import { T } from '@/ui/text';
 import { ModalHeader } from '@/ui/modal';
 import { colors, space } from '@/ui/theme';
 import { Room } from '@/ui/backdrop';
+import { whole } from '@/features/whole';
 
 const TITLE_LIMIT = 80;
 
@@ -28,17 +31,16 @@ const TITLE_LIMIT = 80;
  */
 function streakMoment(today: ISODate, title: string, writing: string): number {
   if (Settings.get('LTStreakShown') === today) return 0;
-  const days = useJournal.getState().days;
-  const cur = days[today];
-  const counts = isActive(cur) || title.trim() !== '' || writing.trim() !== '';
+  const { lines } = useJournal.getState();
+  const counts = isFilled(lines, today) || title.trim() !== '' || writing.trim() !== '';
   if (!counts) return 0;
-  const n = runEndingToday(today, (d) => (d === today ? true : isActive(days[d])));
+  const n = runEndingToday(today, (d) => d === today || isFilled(lines, d));
   if (n < 2) return 0;
   Settings.set({ LTStreakShown: today });
   return n;
 }
 
-export default function CloseDaySheet() {
+function CloseDaySheet() {
   const params = useLocalSearchParams<{ date: string; focus?: string }>();
   const today = useToday();
   const date = isISODate(params.date) ? params.date : today;
@@ -47,24 +49,15 @@ export default function CloseDaySheet() {
   const [title, setTitle] = useState(day.title);
   const [writing, setWriting] = useState(day.writing);
 
-  // Whatever was typed is kept, however the sheet is closed (Save, X or a swipe down).
-  const draft = useRef({ title, writing });
-  useEffect(() => {
-    draft.current = { title, writing };
-  }, [title, writing]);
-  useEffect(
-    () => () => {
-      const { title: t, writing: w } = draft.current;
-      const cur = useJournal.getState().days[date];
-      if ((cur?.title ?? '') !== t.trim() || (cur?.writing ?? '') !== w.trim()) {
-        useJournal.getState().updateDay(date, (d) => {
-          d.title = t.trim();
-          d.writing = w.trim();
-        });
-      }
-    },
-    [date],
-  );
+  // Whatever is typed is in the journal at the next pause, however the sheet is closed (Save, X or a swipe down).
+  useSavedTyping(title, (t) => {
+    if ((useJournal.getState().days[date]?.title ?? '') !== t.trim())
+      useJournal.getState().updateDay(date, (d) => void (d.title = t.trim()));
+  });
+  useSavedTyping(writing, (t) => {
+    if ((useJournal.getState().days[date]?.writing ?? '') !== t.trim())
+      useJournal.getState().updateDay(date, (d) => void (d.writing = t.trim()));
+  });
 
   const save = () => {
     // Closing today in a way that keeps a run going earns the streak moment, once a day.
@@ -144,3 +137,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
   gap: { gap: space.m },
 });
+
+export default whole(CloseDaySheet);

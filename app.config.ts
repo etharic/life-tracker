@@ -71,6 +71,10 @@ const config: ExpoConfig = {
     // Reminders are local notifications only. Free signing (SideStore) cannot carry the push
     // entitlement, so remote notifications stay off and aps-environment is never written.
     ['expo-notifications', { enableRemoteNotifications: false }],
+    // Only for the build that goes inside another app (embed/build.sh); the app itself never sees it.
+    ...(process.env.LT_EMBED
+      ? [['expo-brownfield', { ios: { targetName: 'LifeTrackerKit', bundleIdentifier: 'com.etharic.lifetracker.kit' } }] as [string, unknown]]
+      : []),
   ],
   extra: { googleIosClientId: GOOGLE },
   experiments: { typedRoutes: true, reactCompiler: true },

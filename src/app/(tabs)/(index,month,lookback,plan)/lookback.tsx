@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 
 import { monthOf } from '@/domain/dates';
-import { monthHighlightRows } from '@/domain/lists';
+import { countsOf, type MonthCounts } from '@/domain/shorts';
+import type { DayEntry } from '@/domain/types';
 import { CHALLENGE_KINDS } from '@/domain/types';
 import { CHALLENGE_COPY, CHALLENGE_ROUTE } from '@/features/past/challenges';
 import { useToday } from '@/features/hooks';
@@ -39,12 +40,22 @@ function useArchive(): { title: string; items: Item[] }[] {
   const years = useJournal((s) => s.years);
   const achievements = useJournal((s) => s.achievements);
   const challenges = useJournal((s) => s.challenges);
+  const counts = useJournal((s) => s.counts);
+  const through = useJournal((s) => s.through);
   const today = useToday();
   return useMemo(() => {
-    const dayList = Object.values(days);
-    const monthList = Object.values(months);
-    const weekList = monthList.flatMap((m) => Object.values(m.weeks));
-    const thisMonth = dayList.filter((d) => monthOf(d.date) === monthOf(today) && d.feeling != null);
+    // The older months are counted already; this one and the last are counted here.
+    const sum: MonthCounts = { titles: 0, weekHighlights: 0, weeks: 0, highlights: 0, kevin: 0 };
+    const add = (c: MonthCounts) => (Object.keys(sum) as (keyof MonthCounts)[]).forEach((k) => (sum[k] += c[k]));
+    Object.values(counts).forEach(add);
+    const live = new Map<string, DayEntry[]>();
+    for (const m of Object.keys(months)) if (m > through) live.set(m, []);
+    for (const d of Object.values(days)) {
+      const m = monthOf(d.date);
+      if (m > through) live.set(m, [...(live.get(m) ?? []), d]);
+    }
+    for (const [m, list] of live) add(countsOf(list, months[m]));
+    const thisMonth = (live.get(monthOf(today)) ?? []).filter((d) => d.feeling != null);
     const avg = thisMonth.length ? thisMonth.reduce((k, d) => k + (d.feeling ?? 0), 0) / thisMonth.length : null;
     const n = (x: number) => String(x);
     return [
@@ -65,7 +76,7 @@ function useArchive(): { title: string; items: Item[] }[] {
             title: 'Day titles',
             href: '/past/titles',
             icon: 'text.book.closed',
-            value: n(dayList.filter((d) => d.title).length),
+            value: n(sum.titles),
           },
           {
             title: 'Feelings',
@@ -82,13 +93,13 @@ function useArchive(): { title: string; items: Item[] }[] {
             title: 'Week highlights',
             href: '/past/highlights',
             icon: 'sparkle',
-            value: n(weekList.filter((w) => w.highlight).length),
+            value: n(sum.weekHighlights),
           },
           {
             title: 'Commitments',
             href: '/past/priorities',
             icon: 'checklist',
-            value: n(weekList.filter((w) => w.started || w.priorities.length).length),
+            value: n(sum.weeks),
           },
         ],
       },
@@ -100,13 +111,13 @@ function useArchive(): { title: string; items: Item[] }[] {
             href: '/past/month-highlights',
             icon: 'sparkles',
             // Good or bad: the closing highlight and the extreme incident count together.
-            value: n(monthHighlightRows(monthList).length),
+            value: n(sum.highlights),
           },
           {
             title: 'Kevin’s Rules',
             href: '/past/extremes',
             icon: 'flag',
-            value: n(monthList.filter((m) => m.setup?.extremeThing).length),
+            value: n(sum.kevin),
           },
           { title: 'Achievements', href: '/past/achievements', icon: 'star', value: n(achievements.length) },
         ],
@@ -129,7 +140,7 @@ function useArchive(): { title: string; items: Item[] }[] {
         ],
       },
     ];
-  }, [days, months, years, achievements, challenges, today]);
+  }, [days, months, years, achievements, challenges, counts, through, today]);
 }
 
 /**

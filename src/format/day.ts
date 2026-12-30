@@ -1,5 +1,6 @@
 import { isISODate } from '../domain/dates';
 import { isFeelingScore } from '../domain/feelings';
+import { idOfText } from '../domain/ids';
 import {
   emptyDay,
   GOAL_CATEGORIES,
@@ -13,12 +14,14 @@ import { arr, bool, extras, FORMAT, obj, parseFrontmatter, serializeFrontmatter,
 const KNOWN = [
   'format',
   'date',
+  'time_zone',
   'title',
   'feeling',
   'goals',
   'hobbies',
   'hobby_hours',
   'priorities_done',
+  'priorities_done_ids',
   'attachments',
 ] as const;
 
@@ -66,6 +69,8 @@ export function parseAttachments(v: unknown): MediaRef[] {
     const addedAt = time(a.added_at);
     if (takenAt) m.takenAt = takenAt;
     if (addedAt) m.addedAt = addedAt;
+    if (str(a.time_zone)) m.zone = str(a.time_zone);
+    if (str(a.taken_offset)) m.takenOffset = str(a.taken_offset);
     if (str(a.name)) m.name = str(a.name);
     for (const k of ['size', 'width', 'height', 'duration'] as const) {
       const n = num(a[k]);
@@ -82,6 +87,8 @@ export function serializeAttachments(media: MediaRef[]): Record<string, unknown>
     const a: Record<string, unknown> = { kind: m.kind, file: m.path };
     if (m.takenAt) a.taken_at = m.takenAt;
     if (m.addedAt) a.added_at = m.addedAt;
+    if (m.zone) a.time_zone = m.zone;
+    if (m.takenOffset) a.taken_offset = m.takenOffset;
     if (m.name) a.name = m.name;
     for (const k of ['size', 'width', 'height', 'duration'] as const) if (m[k] != null) a[k] = m[k];
     return a;
@@ -104,6 +111,7 @@ export function parseDay(text: string, fallbackDate: ISODate): DayEntry {
   const { data, body } = parseFrontmatter(text);
   const date = isISODate(data.date) ? data.date : fallbackDate;
   const day = emptyDay(date);
+  day.zone = str(data.time_zone);
   day.title = str(data.title).trim();
   day.feeling = isFeelingScore(data.feeling) ? data.feeling : null;
   const goals = obj(data.goals);
@@ -115,9 +123,16 @@ export function parseDay(text: string, fallbackDate: ISODate): DayEntry {
     const h = Number(hours[c]);
     if (day.hobbies[c] && Number.isFinite(h) && h > 0 && h !== 1) day.hobbyHours[c] = Math.min(24, h);
   }
+  // `priorities_done` keeps the words alone, as older versions read and write it; the ids stand beside it. Words
+  // without one (from before 1.47) get the id worked out from them, as in the week they belong to.
+  const ids = arr(data.priorities_done_ids).map((x) => obj(x));
   day.prioritiesDone = arr(data.priorities_done)
     .map((p) => str(p))
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((text) => {
+      const i = ids.findIndex((x) => str(x.text) === text);
+      return { id: (i < 0 ? '' : str(ids.splice(i, 1)[0].id)) || idOfText('p', text), text };
+    });
 
   const { writing, media } = readBody(data, body);
   day.writing = writing;
@@ -130,12 +145,16 @@ export function serializeDay(day: DayEntry): string {
   const data: Record<string, unknown> = {
     format: FORMAT,
     date: day.date,
+    ...(day.zone ? { time_zone: day.zone } : {}),
     title: day.title,
     feeling: day.feeling,
     goals: { ...day.goals },
     hobbies: { ...day.hobbies },
     ...(Object.keys(day.hobbyHours).length ? { hobby_hours: { ...day.hobbyHours } } : {}),
-    priorities_done: [...day.prioritiesDone],
+    priorities_done: day.prioritiesDone.map((p) => p.text),
+    ...(day.prioritiesDone.length
+      ? { priorities_done_ids: day.prioritiesDone.map((p) => ({ id: p.id, text: p.text })) }
+      : {}),
     ...day.extra,
     attachments: serializeAttachments(day.media),
   };

@@ -14,8 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { weekDates, weekdayShort, weekOf } from '@/domain/dates';
 import { isActive } from '@/domain/progress';
-import { useStreaks, useToday } from '@/features/hooks';
-import { useJournal } from '@/state/journal';
+import { useStreaks, useToday, useDayLookup } from '@/features/hooks';
 import { Burst } from '@/ui/burst';
 import { Button } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
@@ -40,7 +39,7 @@ export default function StreakMoment() {
   const { current, longest } = useStreaks();
   const n = viewing ? current : Math.max(2, Number(params.n) || current);
   const today = useToday();
-  const days = useJournal((s) => s.days);
+  const day = useDayLookup();
   const p = usePalette();
   const [shown, setShown] = useState(viewing ? n : n - 1);
   const [lit, setLit] = useState(viewing);
@@ -99,7 +98,7 @@ export default function StreakMoment() {
             {n === 1 ? 'day in a row' : 'days in a row'}
           </T>
         </View>
-        <Week today={today} lit={lit} active={(d) => (d === today ? lit : isActive(days[d]))} />
+        <Week today={today} lit={lit} active={(d) => (d === today ? lit : isActive(day(d)))} />
         <T variant="body" tone="ink2" center style={styles.line}>
           {line}
         </T>

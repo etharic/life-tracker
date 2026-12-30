@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { misogiCandidates } from '@/domain/misogi';
 import { misogiOf } from '@/domain/names';
 import { commitNextMisogi } from '@/features/year/commit';
+import { dropDraft, useKept } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { Button } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
@@ -14,12 +15,13 @@ import { SuggestPicker } from '@/ui/suggest-picker';
 import { T } from '@/ui/text';
 import { colors } from '@/ui/theme';
 import { Room } from '@/ui/backdrop';
+import { whole } from '@/features/whole';
 
 /**
  * The misogi for the year after `year` (kept on `year`'s record, as it is chosen at that review):
  * set or changed at any time, from Plan or the year page.
  */
-export default function SetMisogi() {
+function SetMisogi() {
   const params = useLocalSearchParams<{ year: string }>();
   const y = typeof params.year === 'string' && /^\d{4}$/.test(params.year) ? params.year : '';
   const rec = useJournal((s) => s.years[y]);
@@ -33,13 +35,14 @@ export default function SetMisogi() {
       })),
     [bucket],
   );
-  const [text, setText] = useState(rec?.nextMisogi?.text ?? '');
-  const [pick, setPick] = useState<string | null>(rec?.nextMisogi?.link?.id ?? null);
+  const [text, setText] = useKept(`misogi:${y}`, 'text', rec?.nextMisogi?.text ?? '');
+  const [pick, setPick] = useKept<string | null>(`misogi:${y}`, 'pick', rec?.nextMisogi?.link?.id ?? null);
   if (!y) return null;
   const next = String(Number(y) + 1);
 
   const save = async () => {
     await commitNextMisogi(y, text, pick);
+    dropDraft(`misogi:${y}`);
     haptic.success();
     router.back();
   };
@@ -54,6 +57,7 @@ export default function SetMisogi() {
           label="The challenge"
           items={items}
           value={text}
+          from={pick ? `bucket:${pick}` : null}
           onChange={(t, from) => {
             setText(t);
             setPick(from ? from.key.slice('bucket:'.length) : null);
@@ -76,3 +80,5 @@ export default function SetMisogi() {
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
 });
+
+export default whole(SetMisogi);

@@ -50,6 +50,10 @@ export interface MediaRef {
   takenAt?: string;
   /** Local time it was added to the journal. */
   addedAt?: string;
+  /** The time zone the iPhone was in when it was added, e.g. Europe/Berlin. */
+  zone?: string;
+  /** The photo's own offset from UTC where it was taken (EXIF), e.g. +09:00. */
+  takenOffset?: string;
   /** The file's name where it came from (a document's title). */
   name?: string;
   /** Bytes. */
@@ -67,18 +71,23 @@ export function mediaTime(m: MediaRef): string {
 
 export interface DayEntry {
   date: ISODate;
+  /** The time zone the day was lived in; empty when it was only written later, or before 1.47. */
+  zone: string;
   title: string;
   feeling: number | null;
   goals: Record<GoalCategory, boolean>;
   hobbies: Record<HobbyCategory, boolean>;
   /** Time on a ticked hobby when it was more than the hour a tick stands for. */
   hobbyHours: Partial<Record<HobbyCategory, number>>;
-  prioritiesDone: string[];
+  /** The week's commitments done on this day: which ones (by id), and their words at the time. */
+  prioritiesDone: { id: string; text: string }[];
   /** Free writing without the media links. */
   writing: string;
   media: MediaRef[];
   /** Frontmatter keys this version does not know, kept on save. */
   extra: Record<string, unknown>;
+  /** Read from a month's line (domain/lines), without words or attachments. Never saved, never edited. */
+  brief?: true;
 }
 
 export interface Choice {
@@ -98,6 +107,8 @@ export interface MonthSetup {
 }
 
 export interface Priority {
+  /** Stays the same when it carries over to the next week. */
+  id: string;
   text: string;
   done: boolean;
   /** Copied forward from the previous week. */
@@ -135,22 +146,26 @@ export interface MonthRecord {
   extremeDone: boolean | null;
   /** The day Kevin's Rule was marked done, when it was marked from Today. */
   extremeDoneOn: ISODate | null;
-  /** Outlook items marked complete during the month, by their text. */
+  /** The outlook's items, in order. An item keeps its id when it is moved or reworded. */
+  outlookItems: { id: string; text: string }[];
+  /** Outlook items marked complete during the month, by id. */
   outlookDone: string[];
   weeks: Record<WeekId, WeekRecord>;
   extremeIncident: ExtremeIncident | null;
   close: MonthClose | null;
   /** The month's highlight, chosen at month close (often one of its week highlights). */
   highlight: string;
-  /** The week whose highlight it was, while the text still matches it. */
+  /** The week whose highlight it was. */
   highlightFromWeek: WeekId | null;
-  /** Week id -> the day whose title became that week's highlight (while it still matches). */
+  /** Week id -> the day whose title became that week's highlight. */
   weekHighlightFrom: Record<WeekId, ISODate>;
   /** Kevin's Rule taken from a challenge list. */
   kevinLink: ListLink | null;
   /** Prompt id -> note written when it was skipped. */
   skipped: Record<string, string>;
   extra: Record<string, unknown>;
+  /** From the short summary (domain/shorts): only its ideas and when it was closed. Never saved, never edited. */
+  brief?: true;
 }
 
 /** A link from a misogi or Kevin's Rule to the challenge-list item it came from. */
@@ -165,6 +180,7 @@ export interface ListLink {
 
 /** The challenge committed at a year's review for the following year. */
 export interface NextMisogi {
+  id: string;
   text: string;
   link: ListLink | null;
   /** Judged at the following year's review (or earlier, when done early). */
@@ -190,7 +206,7 @@ export interface YearRecord {
   year: string;
   /** The defining moment: what defined the year. Its date (optional) is defining.date. */
   defining: DefiningIncident | null;
-  /** The month whose highlight became the defining moment, while the text still matches. */
+  /** The month whose highlight became the defining moment. */
   definingFrom: MonthId | null;
   /** Next year's misogi, committed at this year's review. */
   nextMisogi: NextMisogi | null;
@@ -217,6 +233,8 @@ export interface BankEntry {
 export interface Bank {
   goals: Record<GoalCategory, BankEntry[]>;
   hobbies: Record<HobbyCategory, BankEntry[]>;
+  /** Ideas taken off the lists. Their names stay for the months that used them, and adding one again brings it back. */
+  deleted: (BankEntry & { kind: BankKind })[];
 }
 
 export interface Achievement {
@@ -313,6 +331,7 @@ export function emptyChecks(): Record<CheckKey, boolean> {
 export function emptyDay(date: ISODate): DayEntry {
   return {
     date,
+    zone: '',
     title: '',
     feeling: null,
     goals: emptyGoals(),
@@ -331,6 +350,7 @@ export function emptyMonth(month: MonthId): MonthRecord {
     setup: null,
     extremeDone: null,
     extremeDoneOn: null,
+    outlookItems: [],
     outlookDone: [],
     weeks: {},
     extremeIncident: null,
@@ -352,6 +372,7 @@ export function emptyBank(): Bank {
   return {
     goals: { health: [], wealth: [], wise: [], versatility: [] },
     hobbies: { intellectual: [], physical: [], creative: [], social: [] },
+    deleted: [],
   };
 }
 

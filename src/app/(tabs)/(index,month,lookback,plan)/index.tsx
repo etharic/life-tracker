@@ -5,7 +5,7 @@ import Animated, { useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { formatTitle, monthOf } from '@/domain/dates';
 import { unjudgedMisogi } from '@/domain/misogi';
-import { isActive } from '@/domain/progress';
+import { filledInYear } from '@/domain/lines';
 import { misogiOf, NAMES } from '@/domain/names';
 import { AllDone } from '@/features/day/all-done';
 import { JournalGroup, NoSetupNote, WeekGroup } from '@/features/day/day-layout';
@@ -144,12 +144,9 @@ export default function TodayScreen() {
   const today = useToday();
   const prompts = usePrompts();
   const { current, longest } = useStreaks();
-  const days = useJournal((s) => s.days);
+  const lines = useJournal((s) => s.lines);
   const year = today.slice(0, 4);
-  const thisYear = useMemo(
-    () => Object.values(days).filter((d) => d.date.startsWith(year) && isActive(d)).length,
-    [days, year],
-  );
+  const thisYear = useMemo(() => filledInYear(lines, year), [lines, year]);
   const record =
     current > 0 && current >= longest
       ? 'Your longest run yet.'

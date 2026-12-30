@@ -12,12 +12,13 @@ import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
 import { Room } from '@/ui/backdrop';
+import { whole } from '@/features/whole';
 
 /**
  * A document kept with a day (or a year): read in the app, as Quick Look shows one: PDFs, Office
  * files, text and pictures. Share hands it to any other app (Files, Mail, Books).
  */
-export default function DocumentScreen() {
+function DocumentScreen() {
   const { owner, path } = useLocalSearchParams<{ owner: string; path: string }>();
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
@@ -84,3 +85,5 @@ const styles = StyleSheet.create({
   web: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
 });
+
+export default whole(DocumentScreen);

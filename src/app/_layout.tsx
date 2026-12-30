@@ -13,6 +13,7 @@ import { installErrorHandlers, setErrorRoute } from '@/storage/error-log';
 import { startReminders } from '@/reminders/scheduler';
 import { startSync } from '@/sync/scheduler';
 import { makeBookPdf } from '@/export/run';
+import { loadDrafts, startDrafts } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { Empty } from '@/ui/layout';
 import { colors } from '@/ui/theme';
@@ -33,9 +34,10 @@ export default function RootLayout() {
   useEffect(() => setErrorRoute(pathname), [pathname]);
 
   useEffect(() => {
-    void useJournal
-      .getState()
-      .init()
+    const from = Date.now();
+    void loadDrafts()
+      .then(() => useJournal.getState().init())
+      .then(() => noteOpening(Date.now() - from))
       .finally(() => void SplashScreen.hideAsync());
   }, []);
 
@@ -85,6 +87,8 @@ export default function RootLayout() {
       })
       .catch((e: unknown) => note(`failed: ${e instanceof Error ? e.message : String(e)}`));
   }, [status]);
+
+  useEffect(startDrafts, []);
 
   // The journal date changes at the day boundary (04:00 by default), also while the app is open.
   useEffect(() => {
@@ -153,6 +157,14 @@ export default function RootLayout() {
       <SaveErrorNotice />
     </GestureHandlerRootView>
   );
+}
+
+/** Simulator check only (`-LTTime 1`): how long reading the journal took, written beside it. */
+function noteOpening(ms: number): void {
+  if (Settings.get('LTTime') == null) return;
+  const f = new File(Paths.document, 'open.json');
+  if (!f.exists) f.create();
+  f.write(`${f.textSync()}${ms}\n`);
 }
 
 const styles = StyleSheet.create({

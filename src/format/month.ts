@@ -1,4 +1,5 @@
 import { isISODate } from '../domain/dates';
+import { idOfText } from '../domain/ids';
 import {
   CHECK_KEYS,
   emptyMonth,
@@ -7,6 +8,7 @@ import {
   HOBBY_CATEGORIES,
   isGoalCategory,
   isHobbyCategory,
+  outlookItems,
   type Choice,
   type MonthId,
   type MonthRecord,
@@ -29,6 +31,7 @@ const KNOWN = [
   'extreme_thing',
   'extreme_done',
   'outlook_done',
+  'outlook_items',
   'weeks',
   'extreme_incident',
   'close',
@@ -80,8 +83,10 @@ function parseWeek(v: unknown): WeekRecord {
   w.priorities = arr(o.priorities)
     .map((p) => {
       const po = obj(p);
+      const text = str(po.text).trim();
       return {
-        text: str(po.text).trim(),
+        id: str(po.id) || idOfText('p', text),
+        text,
         done: bool(po.done),
         ...(bool(po.carried) ? { carried: true } : {}),
         // Written only for an ordinary commitment, so older files read as priorities.
@@ -102,9 +107,15 @@ export function parseMonth(text: string, fallback: MonthId): MonthRecord {
   const et = obj(data.extreme_thing);
   rec.extremeDone = boolOrNull(et.done ?? data.extreme_done);
   rec.extremeDoneOn = rec.extremeDone === true && isISODate(et.done_on) ? et.done_on : null;
-  rec.outlookDone = arr(data.outlook_done)
-    .map((x) => str(x).trim())
-    .filter(Boolean);
+  const listed = arr(data.outlook_items).map((x) => obj(x));
+  const done = new Set(arr(data.outlook_done).map((x) => str(x).trim()));
+  for (const text of rec.setup ? outlookItems(rec.setup.outlook) : []) {
+    // Before 1.47 an item was known by its words alone. The outlook itself decides what is on the list.
+    const x = listed.find((o) => str(o.text) === text);
+    const id = str(x?.id) || idOfText('o', text);
+    rec.outlookItems.push({ id, text });
+    if (done.has(text)) rec.outlookDone.push(id);
+  }
   for (const [id, w] of Object.entries(obj(data.weeks))) {
     if (/^\d{4}-W\d{2}$/.test(id)) rec.weeks[id] = parseWeek(w);
   }
@@ -158,7 +169,10 @@ export function serializeMonth(rec: MonthRecord): string {
       done: rec.extremeDone,
       ...(rec.extremeDone === true && rec.extremeDoneOn ? { done_on: rec.extremeDoneOn } : {}),
     };
-    if (rec.outlookDone.length) data.outlook_done = [...rec.outlookDone];
+    if (rec.outlookItems.length) data.outlook_items = rec.outlookItems.map((o) => ({ id: o.id, text: o.text }));
+    // The words of the ticked ones, as older versions read and write them.
+    const ticked = rec.outlookItems.filter((o) => rec.outlookDone.includes(o.id)).map((o) => o.text);
+    if (ticked.length) data.outlook_done = ticked;
   }
   const weekIds = Object.keys(rec.weeks).sort();
   if (weekIds.length) {
@@ -171,6 +185,7 @@ export function serializeMonth(rec: MonthRecord): string {
             checks: { ...w.checks },
             highlight: w.highlight,
             priorities: w.priorities.map((p) => ({
+              id: p.id,
               text: p.text,
               done: p.done,
               ...(p.carried ? { carried: true } : {}),

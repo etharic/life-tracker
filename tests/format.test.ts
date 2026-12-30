@@ -1,3 +1,4 @@
+import { idOfText } from '../src/domain/ids';
 import { readableMonth } from '../src/format/readable';
 import { emptyMonth, emptyWeek, emptyYear, type MonthRecord } from '../src/domain/types';
 import { parseDay, serializeDay } from '../src/format/day';
@@ -50,7 +51,7 @@ describe('day file', () => {
     expect(d.feeling).toBe(7);
     expect(d.goals).toEqual({ health: true, wealth: true, wise: false, versatility: true });
     expect(d.hobbies.creative).toBe(true);
-    expect(d.prioritiesDone).toEqual(['Send application']);
+    expect(d.prioritiesDone).toEqual([{ id: idOfText('p', 'Send application'), text: 'Send application' }]);
     expect(d.media).toEqual([
       { kind: 'photo', path: 'media/2026-11-19-1.jpg' },
       { kind: 'audio', path: 'media/2026-11-19-1.m4a' },
@@ -115,7 +116,11 @@ describe('month file', () => {
       },
       extremeDone: true,
       extremeDoneOn: '2026-11-20',
-      outlookDone: ['Land two interviews'],
+      outlookItems: [
+        { id: 'o1', text: 'Finish the valuation chapters' },
+        { id: 'o2', text: 'Land two interviews' },
+      ],
+      outlookDone: ['o2'],
       extremeIncident: { date: '2026-11-14', title: 'Museum day with friends', mark: 'positive' },
       skipped: { 'week-close:2026-W46': 'Travelling' },
     };
@@ -123,8 +128,8 @@ describe('month file', () => {
       ...emptyWeek(),
       highlight: 'Got the interview invite',
       priorities: [
-        { text: 'Send application', done: true },
-        { text: 'Plan the museum visit', done: false, carried: true },
+        { id: 'p1', text: 'Send application', done: true },
+        { id: 'p2', text: 'Plan the museum visit', done: false, carried: true },
       ],
       started: true,
       closed: true,
@@ -197,8 +202,8 @@ describe('week commitments', () => {
     m.weeks['2026-W47'] = {
       ...emptyWeek(),
       priorities: [
-        { text: 'Draft the cover letter', done: false },
-        { text: 'Water the plants', done: false, plain: true },
+        { id: 'p1', text: 'Draft the cover letter', done: false },
+        { id: 'p2', text: 'Water the plants', done: false, plain: true },
       ],
     };
     const text = serializeMonth(m);

@@ -19,11 +19,12 @@ import {
   weekMonday,
   weekOf,
   weeksOfMonth,
+  monthDates,
 } from '@/domain/dates';
 import { feeling } from '@/domain/feelings';
 import type { ISODate, MonthId, WeekId } from '@/domain/types';
-import { useToday } from '@/features/hooks';
-import { useJournal } from '@/state/journal';
+import { useToday, useDayLookup } from '@/features/hooks';
+import { useNeed } from '@/features/whole';
 import { Segmented } from '@/ui/controls';
 import { FeelingBox, FeelingScale } from '@/ui/feelings';
 import { haptic } from '@/ui/haptics';
@@ -73,7 +74,9 @@ function Pager({
 
 /** What a tapped box says: its date, number, name and title, with a way into the day. */
 function Selection({ date }: { date: ISODate | null }) {
-  const day = useJournal((s) => (date ? s.days[date] : undefined));
+  const ready = useNeed(date ? [date] : []);
+  const lookup = useDayLookup();
+  const day = date ? lookup(date) : undefined;
   if (!date) {
     return (
       <T variant="footnote" tone="ink2" center>
@@ -96,7 +99,7 @@ function Selection({ date }: { date: ISODate | null }) {
           weight="600"
         >{`${weekdayShort(date)} ${formatShort(date)}, ${f ? `${f.name.toLowerCase()} (${f.score})` : 'no feeling logged'}`}</T>
         <T variant="footnote" tone="ink2" numberOfLines={1}>
-          {day?.title || 'No title'}
+          {day?.title || (ready ? 'No title' : ' ')}
         </T>
       </View>
       <T variant="subhead" weight="600" tone="accent">
@@ -107,11 +110,11 @@ function Selection({ date }: { date: ISODate | null }) {
 }
 
 function WeekView({ week, selected, today }: { week: WeekId; selected: ISODate | null; today: ISODate }) {
-  const days = useJournal((s) => s.days);
+  const day = useDayLookup();
   return (
     <View style={styles.weekList}>
       {weekDates(week).map((d) => {
-        const f = feeling(days[d]?.feeling);
+        const f = feeling(day(d)?.feeling);
         const future = d > today;
         const row = (
           <Pressable
@@ -129,7 +132,7 @@ function WeekView({ week, selected, today }: { week: WeekId; selected: ISODate |
             >
               {`${weekdayShort(d)} ${dayNumber(d)}`}
             </T>
-            <FeelingBox score={days[d]?.feeling ?? null} showNumber selected={selected === d} style={styles.weekBox} />
+            <FeelingBox score={day(d)?.feeling ?? null} showNumber selected={selected === d} style={styles.weekBox} />
             <T variant="subhead" tone="ink2" style={styles.weekName} numberOfLines={1}>
               {f?.name ?? ''}
             </T>
@@ -148,7 +151,7 @@ function WeekView({ week, selected, today }: { week: WeekId; selected: ISODate |
 }
 
 function MonthGrid({ month, selected, today }: { month: MonthId; selected: ISODate | null; today: ISODate }) {
-  const days = useJournal((s) => s.days);
+  const day = useDayLookup();
   const weeks = weeksOfMonth(month);
   return (
     <View style={styles.monthGrid}>
@@ -170,7 +173,7 @@ function MonthGrid({ month, selected, today }: { month: MonthId; selected: ISODa
           {weekDates(w).map((d) => {
             const outside = monthOf(d) !== month;
             const future = d > today;
-            const score = days[d]?.feeling ?? null;
+            const score = day(d)?.feeling ?? null;
             const cell = (
               <Pressable
                 disabled={future}
@@ -210,8 +213,10 @@ function MonthGrid({ month, selected, today }: { month: MonthId; selected: ISODa
 }
 
 function MonthStats({ month }: { month: MonthId }) {
-  const days = useJournal((s) => s.days);
-  const logged = Object.values(days).filter((d) => monthOf(d.date) === month && d.feeling != null);
+  const day = useDayLookup();
+  const logged = monthDates(month)
+    .flatMap((d) => day(d) ?? [])
+    .filter((d) => d.feeling != null);
   if (!logged.length) return null;
   const avg = logged.reduce((n, d) => n + (d.feeling ?? 0), 0) / logged.length;
   const max = Math.max(...logged.map((d) => d.feeling!));
@@ -259,7 +264,7 @@ function YearGrid({
   onSelect: (d: ISODate) => void;
   today: ISODate;
 }) {
-  const days = useJournal((s) => s.days);
+  const day = useDayLookup();
   const { width } = useWindowDimensions();
   const labelW = 20;
   const cell = Math.floor((width - GUTTER * 2 - labelW - 11 * 3) / 12);
@@ -284,7 +289,7 @@ function YearGrid({
             if (dn > daysInMonth(month)) return <View key={mi} style={{ width: cell }} />;
             const d = toISO(Number(year), mi + 1, dn);
             const future = d > today;
-            const score = days[d]?.feeling ?? null;
+            const score = day(d)?.feeling ?? null;
             return (
               <Pressable
                 key={mi}

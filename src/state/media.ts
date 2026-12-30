@@ -2,6 +2,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { File } from 'expo-file-system';
 
+import { currentZone } from '../domain/dates';
 import { mediaTime, type MediaRef } from '../domain/types';
 import { mediaFile } from '../format/paths';
 import { journalStore, useJournal } from './journal';
@@ -40,6 +41,12 @@ export function exifTime(exif: Record<string, unknown> | null | undefined): stri
   const raw = exif?.DateTimeOriginal ?? exif?.DateTimeDigitized ?? exif?.DateTime;
   const m = typeof raw === 'string' ? /^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(raw) : null;
   return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}` : undefined;
+}
+
+/** Where the photo was taken, as its EXIF offset from UTC ("+09:00"), or undefined. */
+export function exifOffset(exif: Record<string, unknown> | null | undefined): string | undefined {
+  const raw = exif?.OffsetTimeOriginal ?? exif?.OffsetTimeDigitized ?? exif?.OffsetTime;
+  return typeof raw === 'string' && /^[+-]\d{2}:\d{2}$/.test(raw.trim()) ? raw.trim() : undefined;
 }
 
 /** A document's own name, safe as part of a file name. */
@@ -108,6 +115,7 @@ export async function addPhoto(owner: MediaOwner, photo: PickedPhoto): Promise<M
   const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.85 });
   const added = localStamp();
   const taken = exifTime(photo.exif) ?? (photo.justTaken ? added : undefined);
+  const offset = exifOffset(photo.exif);
   const rel = mediaName(owner, taken ?? added, 'jpg');
   await journalStore().importFile(saved.uri, mediaFile(owner, rel));
   return attach(owner, {
@@ -115,6 +123,8 @@ export async function addPhoto(owner: MediaOwner, photo: PickedPhoto): Promise<M
     path: rel,
     ...(taken ? { takenAt: taken } : {}),
     addedAt: added,
+    zone: currentZone(),
+    ...(offset ? { takenOffset: offset } : {}),
     ...(photo.fileName ? { name: photo.fileName } : {}),
     size: sizeOf(saved.uri),
     width: saved.width,
@@ -136,6 +146,7 @@ export async function addAudio(
     path: rel,
     ...(file.recorded ? { takenAt: added } : { name: file.name }),
     addedAt: added,
+    zone: currentZone(),
     ...(size != null ? { size } : {}),
     ...(file.duration ? { duration: Math.round(file.duration * 10) / 10 } : {}),
   });
@@ -165,6 +176,7 @@ export async function addVideo(
     path: rel,
     ...(taken ? { takenAt: taken } : {}),
     addedAt: added,
+    zone: currentZone(),
     ...(file.fileName ? { name: file.fileName } : {}),
     ...(size != null ? { size } : {}),
     ...(file.width ? { width: file.width, height: file.height } : {}),
@@ -184,6 +196,7 @@ export async function addDocument(
     kind: 'document',
     path: rel,
     addedAt: added,
+    zone: currentZone(),
     name: file.name,
     ...(file.size ? { size: file.size } : {}),
   });

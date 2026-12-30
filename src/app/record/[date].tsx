@@ -42,6 +42,7 @@ import { colors, GUTTER, radius, space } from '@/ui/theme';
 import { levelFromDb, Waveform } from '@/ui/waveform';
 import { NAMES } from '@/domain/names';
 import { Room } from '@/ui/backdrop';
+import { whole } from '@/features/whole';
 
 type Phase = 'idle' | 'recording' | 'paused' | 'preview' | 'saving';
 
@@ -112,7 +113,7 @@ function RoundButton({
  * record again, or save. Nothing is lost: closing asks first, and a take left behind by a crash
  * is attached to its day at the next launch.
  */
-export default function RecordSheet() {
+function RecordSheet() {
   const params = useLocalSearchParams<{ date: string }>();
   const today = useToday();
   // A day (2026-11-19), a year (2026) when recording for that year's defining moment, or
@@ -428,3 +429,5 @@ const styles = StyleSheet.create({
   recordInner: { backgroundColor: colors.accent },
   footer: { paddingHorizontal: GUTTER, paddingTop: space.m },
 });
+
+export default whole(RecordSheet);

@@ -30,7 +30,7 @@ export class FileStore implements Store {
     return this.file(path);
   }
 
-  async list(): Promise<StoredFile[]> {
+  async list(folder = ''): Promise<StoredFile[]> {
     const out: StoredFile[] = [];
     const walk = (dir: Directory, prefix: string) => {
       for (const item of dir.list()) {
@@ -39,7 +39,8 @@ export class FileStore implements Store {
         else out.push({ path: `${prefix}${item.name}`, modified: item.modificationTime ?? 0, size: item.size });
       }
     };
-    walk(this.root, '');
+    const from = folder ? new Directory(this.root, ...folder.split('/')) : this.root;
+    if (from.exists) walk(from, folder ? `${folder}/` : '');
     return out;
   }
 

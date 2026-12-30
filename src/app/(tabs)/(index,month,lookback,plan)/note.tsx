@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Boxed } from '@/ui/boxed';
 
+import { useSavedTyping } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { Field } from '@/ui/controls';
 import { Explainer, Screen, Section } from '@/ui/layout';
@@ -10,18 +11,10 @@ import { Explainer, Screen, Section } from '@/ui/layout';
 function NoteToReadersPage() {
   const saved = useJournal((s) => s.settings.noteToReaders);
   const [text, setText] = useState(saved);
-  const latest = useRef(text);
-  useEffect(() => {
-    latest.current = text;
-  }, [text]);
-  useEffect(
-    () => () => {
-      if (latest.current.trim() !== useJournal.getState().settings.noteToReaders) {
-        useJournal.getState().updateSettings((s) => void (s.noteToReaders = latest.current.trim()));
-      }
-    },
-    [],
-  );
+  useSavedTyping(text, (t) => {
+    if (t.trim() !== useJournal.getState().settings.noteToReaders)
+      useJournal.getState().updateSettings((x) => void (x.noteToReaders = t.trim()));
+  });
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Note to future readers', headerLargeTitleEnabled: true }} />

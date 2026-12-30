@@ -1,7 +1,8 @@
 import { activateQuestion, outcomeQuestion } from '@/domain/misogi';
+import { reworded } from '@/domain/ids';
 import type { ListLink } from '@/domain/types';
 import { askList } from '@/features/list-question';
-import { useJournal } from '@/state/journal';
+import { newId, useJournal } from '@/state/journal';
 
 /**
  * Sets the misogi committed at year `year`'s review (for year + 1). Picked from the bucket list,
@@ -17,7 +18,7 @@ export async function commitNextMisogi(year: string, text: string, pickedId: str
   }
   const prev = s.years[year]?.nextMisogi ?? null;
   const bucket = s.challenges.bucket;
-  let id = pickedId && bucket.find((b) => b.id === pickedId)?.title.trim() === clean ? pickedId : null;
+  let id = pickedId && bucket.some((b) => b.id === pickedId) ? pickedId : null;
   if (!id) {
     // Writing the same words as the current misogi keeps its link.
     const same = prev?.link && prev.text === clean ? prev.link.id : null;
@@ -30,12 +31,15 @@ export async function commitNextMisogi(year: string, text: string, pickedId: str
     prev?.link && prev.link.kind === 'bucket' && prev.link.id === id
       ? prev.link
       : { kind: 'bucket', id, confirmed: null, outcomeConfirmed: null };
+  // Only reworded: still the same misogi, with its id and how it went.
+  const kept = prev && (prev.link?.id === id || reworded(prev.text, clean)) ? prev : null;
   s.updateYear(year, (y) => {
     y.nextMisogi = {
+      id: kept?.id ?? newId('m'),
       text: clean,
       link,
-      done: prev && prev.text === clean ? prev.done : null,
-      doneOn: prev && prev.text === clean ? prev.doneOn : null,
+      done: kept?.done ?? null,
+      doneOn: kept?.doneOn ?? null,
     };
   });
   const item = useJournal.getState().challenges.bucket.find((b) => b.id === id);

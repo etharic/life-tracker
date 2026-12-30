@@ -22,6 +22,7 @@ import {
 import { useDayLookup, useMonthsMap } from '@/features/hooks';
 import { askList } from '@/features/list-question';
 import { runHint, usageCounts, usageLabel } from '@/features/setup/usage';
+import { dropDraft, useKept } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { AddButton, Button, Field, Segmented } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
@@ -34,6 +35,7 @@ import { T } from '@/ui/text';
 import { colors, space, TARGET, type } from '@/ui/theme';
 import { launchStep } from '@/ui/launch';
 import { Room } from '@/ui/backdrop';
+import { whole } from '@/features/whole';
 
 type Draft = {
   goals: Partial<Record<GoalCategory, Choice>>;
@@ -267,14 +269,15 @@ function StarCards<C extends Category>({
   );
 }
 
-export default function SetupFlow() {
+function SetupFlow() {
   const params = useLocalSearchParams<{ month: string }>();
   const month = typeof params.month === 'string' && /^\d{4}-\d{2}$/.test(params.month) ? params.month : '';
   const months = useMonthsMap();
   const lookup = useDayLookup();
   const rec = months.get(month);
   const prevRec = months.get(addMonths(month, -1));
-  const [draft, setDraft] = useState<Draft>(() =>
+  const form = `setup:${month}`;
+  const [draft, setDraft] = useKept<Draft>(form, 'draft', () =>
     initialDraft(
       rec?.setup ?? null,
       prevRec?.setup ?? null,
@@ -288,7 +291,9 @@ export default function SetupFlow() {
   );
   const challenges = useJournal((st) => st.challenges);
   const existingLink = useJournal((st) => st.months[month]?.kevinLink ?? null);
-  const [kevinPick, setKevinPick] = useState<{ kind: 'bucket' | 'rejections'; id: string } | null>(
+  const [kevinPick, setKevinPick] = useKept<{ kind: 'bucket' | 'rejections'; id: string } | null>(
+    form,
+    'kevin',
     existingLink ? { kind: existingLink.kind, id: existingLink.id } : null,
   );
   // Not-started or active bucket items, and not-started rejection items.
@@ -303,7 +308,7 @@ export default function SetupFlow() {
     ],
     [challenges],
   );
-  const [index, setIndex] = useState(() => launchStep() ?? 0);
+  const [index, setIndex] = useKept(form, 'page', () => launchStep() ?? 0);
   const page = PAGES[index];
   const name = monthName(month);
   const editing = !!rec?.setup;
@@ -346,7 +351,7 @@ export default function SetupFlow() {
     const item = kevinPick ? challenges[kevinPick.kind].find((x) => x.id === kevinPick.id) : undefined;
     const prevLink = useJournal.getState().months[month]?.kevinLink ?? null;
     const link =
-      kevinPick && item && item.title.trim() === setup.extremeThing
+      kevinPick && item && setup.extremeThing
         ? prevLink && prevLink.kind === kevinPick.kind && prevLink.id === kevinPick.id
           ? prevLink
           : { kind: kevinPick.kind, id: kevinPick.id, confirmed: null, outcomeConfirmed: null }
@@ -355,6 +360,7 @@ export default function SetupFlow() {
       m.setup = setup;
       m.kevinLink = link;
     });
+    dropDraft(form);
     const q = activateQuestion(link, item);
     if (q) {
       const a = await askList(q);
@@ -496,6 +502,7 @@ export default function SetupFlow() {
           label=""
           items={listItems}
           value={draft.extremeThing}
+          from={kevinPick ? `${kevinPick.kind}:${kevinPick.id}` : null}
           onChange={(t, from) => {
             setDraft((d) => ({ ...d, extremeThing: t }));
             const [kind, id] = (from?.key ?? '').split(':');
@@ -608,3 +615,5 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', gap: space.s },
   back: { width: 110 },
 });
+
+export default whole(SetupFlow);

@@ -12,6 +12,7 @@ import { useToday } from '@/features/hooks';
 import { commitNextMisogi, judgeMisogi } from '@/features/year/commit';
 import { definingFrom, definingKey } from '@/features/year/defining';
 import { SealedCard } from '@/features/year/sealed-card';
+import { draftOf, dropDraft, keep, useKept } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { recapSlides } from '@/domain/recap';
 import { Stories } from '@/ui/stories';
@@ -26,6 +27,7 @@ import { T } from '@/ui/text';
 import { colors, space } from '@/ui/theme';
 import { launchStep } from '@/ui/launch';
 import { Room } from '@/ui/backdrop';
+import { whole } from '@/features/whole';
 
 type Step = SittingStep | 'end';
 
@@ -38,7 +40,7 @@ type Step = SittingStep | 'end';
  *   seal      an optional voice note to open next 25 December
  * and a quiet closing screen. Each answer is saved as you go; the review counts as done at the end.
  */
-export default function YearReview() {
+function YearReview() {
   const params = useLocalSearchParams<{ year: string }>();
   const y = typeof params.year === 'string' && /^\d{4}$/.test(params.year) ? params.year : '';
   const today = useToday();
@@ -51,9 +53,18 @@ export default function YearReview() {
 
   // The steps are fixed when the sitting opens, so answering one never moves the dots.
   const [steps] = useState<Step[]>(() => [...sittingSteps(years, y, today), 'end']);
-  const [index, setIndex] = useState(() => Math.min(launchStep() ?? 0, steps.length - 1));
+  const form = `review:${y}`;
+  const [index, setIndex] = useState(() => {
+    // Left halfway: the same step, by its name, as answers given since may have changed how many there are.
+    const left = steps.indexOf(draftOf(form)?.step?.v as Step);
+    return left >= 0 ? left : Math.min(launchStep() ?? 0, steps.length - 1);
+  });
+  const goTo = (i: number) => {
+    setIndex(i);
+    keep(form, 'step', steps[i]);
+  };
   // The year in a few cards first; the questions come after.
-  const [recap, setRecap] = useState(() => launchStep() == null);
+  const [recap, setRecap] = useState(() => launchStep() == null && !draftOf(form));
   const challenges = useJournal((s) => s.challenges);
   const slides = useMemo(
     () => recapSlides({ kind: 'year', year: y || '2000' }, { days, months, challenges, today }),
@@ -63,11 +74,11 @@ export default function YearReview() {
 
   const last = misogiFor(years, y);
   const lastNote = years[String(Number(y) - 1)]?.sealedNote ?? null;
-  const [judged, setJudged] = useState<boolean | null>(last?.done ?? null);
+  const [judged, setJudged] = useKept<boolean | null>(form, 'judged', last?.done ?? null);
 
   const suggestions = useMemo(() => yearSuggestions(y, months, days), [y, months, days]);
-  const [defText, setDefText] = useState(rec.defining?.text ?? '');
-  const [defKey, setDefKey] = useState<string | null>(definingKey(rec.defining, rec.definingFrom));
+  const [defText, setDefText] = useKept(form, 'defText', rec.defining?.text ?? '');
+  const [defKey, setDefKey] = useKept<string | null>(form, 'defKey', definingKey(rec.defining, rec.definingFrom));
 
   const candidates = useMemo(
     () =>
@@ -78,8 +89,8 @@ export default function YearReview() {
       })),
     [bucket],
   );
-  const [misogiText, setMisogiText] = useState(rec.nextMisogi?.text ?? '');
-  const [misogiPick, setMisogiPick] = useState<string | null>(rec.nextMisogi?.link?.id ?? null);
+  const [misogiText, setMisogiText] = useKept(form, 'misogiText', rec.nextMisogi?.text ?? '');
+  const [misogiPick, setMisogiPick] = useKept<string | null>(form, 'misogiPick', rec.nextMisogi?.link?.id ?? null);
 
   if (!y) return null;
 
@@ -91,7 +102,7 @@ export default function YearReview() {
 
   const real = steps.filter((s) => s !== 'end');
   const overline = `Review ${y}`;
-  const go = () => setIndex((i) => Math.min(i + 1, steps.length - 1));
+  const go = () => goTo(Math.min(index + 1, steps.length - 1));
 
   const saveDefining = () => {
     const { defining, from } = definingFrom(defText, defKey, months, rec.defining?.date ?? null);
@@ -109,6 +120,7 @@ export default function YearReview() {
       if (!reviewHeld(r, y)) r.reviewedOn = today;
       r.skipped = null;
     });
+    dropDraft(form);
     haptic.success();
     router.back();
   };
@@ -169,6 +181,7 @@ export default function YearReview() {
           label="In a line"
           items={suggestions}
           value={defText}
+          from={defKey}
           onChange={(t, from) => {
             setDefText(t);
             setDefKey(from?.key ?? null);
@@ -191,6 +204,7 @@ export default function YearReview() {
           label="The challenge"
           items={candidates}
           value={misogiText}
+          from={misogiPick ? `bucket:${misogiPick}` : null}
           onChange={(t, from) => {
             setMisogiText(t);
             setMisogiPick(from ? from.key.slice('bucket:'.length) : null);
@@ -273,7 +287,7 @@ export default function YearReview() {
     <Room style={styles.fill}>
       <ModalHeader
         title=""
-        onClose={() => (index > 0 ? setIndex(index - 1) : router.back())}
+        onClose={() => (index > 0 ? goTo(index - 1) : router.back())}
         closeIcon={index > 0 ? 'chevron.left' : 'xmark'}
         fullScreen
       />
@@ -289,3 +303,5 @@ const styles = StyleSheet.create({
   end: { gap: space.xl, paddingTop: space.xxl },
   endLines: { gap: space.l },
 });
+
+export default whole(YearReview);

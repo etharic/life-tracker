@@ -1,6 +1,6 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 
 import { yearSuggestions } from '@/domain/chain';
@@ -10,6 +10,7 @@ import { emptyYear, type ISODate } from '@/domain/types';
 import { MediaEditor } from '@/features/day/media-editor';
 import { useToday } from '@/features/hooks';
 import { definingFrom, definingKey } from '@/features/year/defining';
+import { dropDraft, useKept } from '@/state/drafts';
 import { useJournal } from '@/state/journal';
 import { Button, Field, TextAction } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
@@ -19,6 +20,7 @@ import { SuggestPicker } from '@/ui/suggest-picker';
 import { T } from '@/ui/text';
 import { colors, palette, space, TARGET } from '@/ui/theme';
 import { Room } from '@/ui/backdrop';
+import { whole } from '@/features/whole';
 
 const toDate = (iso: ISODate) =>
   new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
@@ -30,7 +32,7 @@ const fromDate = (d: Date) => toISO(d.getFullYear(), d.getMonth() + 1, d.getDate
  * notes. The review itself (from 25 December) is /year-review; a year's page is /year.
  *   ?date=YYYY-MM-DD  opened from Today's menu: it happened today
  */
-export default function DefiningMoment() {
+function DefiningMoment() {
   const params = useLocalSearchParams<{ year: string; mode?: string; date?: string }>();
   const y = typeof params.year === 'string' && /^\d{4}$/.test(params.year) ? params.year : '';
   const today = useToday();
@@ -39,11 +41,12 @@ export default function DefiningMoment() {
   const days = useJournal((s) => s.days);
   const rec = useJournal((s) => s.years[y]) ?? emptyYear(y);
   const items = useMemo(() => yearSuggestions(y, months, days), [y, months, days]);
-  const [text, setText] = useState(rec.defining?.text ?? '');
-  const [key, setKey] = useState<string | null>(definingKey(rec.defining, rec.definingFrom));
+  const form = `defining:${y}`;
+  const [text, setText] = useKept(form, 'text', rec.defining?.text ?? '');
+  const [key, setKey] = useKept<string | null>(form, 'key', definingKey(rec.defining, rec.definingFrom));
   const asked = isISODate(params.date) && params.date.startsWith(`${y}-`) ? params.date : null;
-  const [date, setDate] = useState<ISODate | null>(rec.defining?.date ?? asked);
-  const [notes, setNotes] = useState(rec.notes);
+  const [date, setDate] = useKept<ISODate | null>(form, 'date', rec.defining?.date ?? asked);
+  const [notes, setNotes] = useKept(form, 'notes', rec.notes);
 
   if (!y) return null;
   if (params.mode === 'view') return <Redirect href={`/year/${y}`} />;
@@ -57,6 +60,7 @@ export default function DefiningMoment() {
       r.definingFrom = from;
       r.notes = notes.trim();
     });
+    dropDraft(form);
     haptic.success();
     router.back();
   };
@@ -73,6 +77,7 @@ export default function DefiningMoment() {
           label={`Which moment defined ${y}?`}
           items={items}
           value={text}
+          from={key}
           onChange={(t, from) => {
             setText(t);
             setKey(from?.key ?? null);
@@ -130,3 +135,5 @@ const styles = StyleSheet.create({
   gap: { gap: space.m },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: TARGET },
 });
+
+export default whole(DefiningMoment);

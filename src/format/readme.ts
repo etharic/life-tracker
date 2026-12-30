@@ -37,7 +37,25 @@ Every file is JSON: named fields, one per line. "format": "journal-v2" names
 the version of this layout. A day's (or year's) own writing is in "text", in
 Markdown. Its "attachments" list each file in media/: its kind, the file, when
 it was taken ("taken_at") and added ("added_at"), its original name, size,
-pixels and length. Dates are written YYYY-MM-DD, times YYYY-MM-DDTHH:MM:SS.
+pixels and length. Dates are written YYYY-MM-DD, times YYYY-MM-DDTHH:MM:SS, as
+the clock on the phone showed them. "time_zone" says where that clock was.
+
+HOW THINGS ARE LINKED
+
+Days, months and years are known by their dates, attachments by their file
+names, and everything else by an "id" that never changes, also when the words
+do. Each link is written down once, on one side:
+
+    a month's goals and hobbies     "bank_id" is the "id" of an idea in bank.json;
+                                    ideas taken off the lists stay under "deleted"
+    a day's ticked goals, hobbies   belong to the month's choice of that category
+    a day's commitments             "priorities_done_ids" are ids in its week, in
+                                    month.json; one that carries over keeps its id
+    Kevin's Rule, the misogi        "bucket_id" or "rejection_id" is an item in
+                                    challenges/
+    a week's, month's, year's       "week_highlight_from", "highlight_from_week"
+    highlight                       and "defining_from" name the day, week or month
+    an achievement                  "bank_id", and the months it was earned in
 
 THE METHOD
 

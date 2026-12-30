@@ -3,9 +3,10 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { formatMonth } from '@/domain/dates';
 import { MonthView } from '@/features/month/month-view';
 import { Empty, Screen } from '@/ui/layout';
+import { whole } from '@/features/whole';
 
 /** Any month, opened from Look back. */
-export default function AnyMonthScreen() {
+function AnyMonthScreen() {
   const { month } = useLocalSearchParams<{ month: string }>();
   const valid = typeof month === 'string' && /^\d{4}-\d{2}$/.test(month);
   return (
@@ -15,3 +16,5 @@ export default function AnyMonthScreen() {
     </Screen>
   );
 }
+
+export default whole(AnyMonthScreen);

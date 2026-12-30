@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { formatFull, monthName, monthOf, weekIndexInMonth, weeksOfMonth, weekOf } from '@/domain/dates';
 import { weekScore } from '@/domain/progress';
 import { NAMES } from '@/domain/names';
-import { outlookItems, type MonthId } from '@/domain/types';
+import { type MonthId } from '@/domain/types';
 import { useDayLookup, useMonth, useMonthRings, useToday } from '@/features/hooks';
 import { useJournal } from '@/state/journal';
 import { AddButton, Button, CheckRow, Field, TextAction } from '@/ui/controls';
@@ -78,11 +78,11 @@ function PlanGroup({ month }: { month: MonthId }) {
   const setup = rec.setup;
   const inc = rec.extremeIncident;
   const status = rec.extremeDone === false ? 'Not done this time' : undefined;
-  const items = outlookItems(setup.outlook);
+  const items = rec.outlookItems;
   const done = new Set(rec.outlookDone);
-  const toggle = (item: string) =>
+  const toggle = (id: string) =>
     useJournal.getState().updateMonth(month, (m) => {
-      m.outlookDone = m.outlookDone.includes(item) ? m.outlookDone.filter((x) => x !== item) : [...m.outlookDone, item];
+      m.outlookDone = m.outlookDone.includes(id) ? m.outlookDone.filter((x) => x !== id) : [...m.outlookDone, id];
     });
   const edit = () => {
     setDraft(setup.outlook);
@@ -155,9 +155,9 @@ function PlanGroup({ month }: { month: MonthId }) {
           // The same checklist as the week's commitments; the + sits at the end of the last line.
           <View>
             {items.map((item, i) => (
-              <View key={item} style={styles.line}>
+              <View key={item.id} style={styles.line}>
                 <View style={styles.flex}>
-                  <CheckRow label={item} strike checked={done.has(item)} onToggle={() => toggle(item)} />
+                  <CheckRow label={item.text} strike checked={done.has(item.id)} onToggle={() => toggle(item.id)} />
                 </View>
                 {i === items.length - 1 ? (
                   <View style={styles.plusEnd}>

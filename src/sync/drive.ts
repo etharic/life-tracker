@@ -4,6 +4,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import type { FileStore } from '../storage/file-store';
 import { accessToken } from './auth';
 import { planSync, type BaseEntry } from './plan';
+import { inspect, isRecord, readable } from './repair';
 import { snapshotsToRemove } from './retention';
 
 const API = 'https://www.googleapis.com/drive/v3';
@@ -163,6 +164,27 @@ async function downloadTo(id: string, target: File): Promise<void> {
   await tmp.move(target, { overwrite: true });
 }
 
+async function textOf(url: string): Promise<string> {
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${await accessToken()}` } });
+  if (!res.ok) throw new Error(`Google Drive answered ${res.status}`);
+  return res.text();
+}
+
+/** A readable copy of a record from Drive: the one there now, or else the newest earlier version Drive kept. */
+async function goodCopy(path: string, id: string): Promise<{ text: string; current: boolean } | null> {
+  const now = await textOf(`${API}/files/${id}?alt=media`);
+  if (readable(path, now)) return { text: now, current: true };
+  const fields = encodeURIComponent('revisions(id, modifiedTime)');
+  const { revisions = [] } = await api<{ revisions?: { id: string; modifiedTime: string }[] }>(
+    `${API}/files/${id}/revisions?fields=${fields}&pageSize=1000`,
+  );
+  for (const v of revisions.sort((a, b) => (a.modifiedTime < b.modifiedTime ? 1 : -1))) {
+    const text = await textOf(`${API}/files/${id}/revisions/${v.id}?alt=media`);
+    if (readable(path, text)) return { text, current: false };
+  }
+  return null;
+}
+
 // ---------- The folders ----------
 
 const oldest = (files: DriveFile[]) =>
@@ -229,10 +251,13 @@ export async function uploadSnapshot(zip: File, name: string, day: string): Prom
 export interface SyncResult {
   uploaded: number;
   downloaded: number;
+  /** Damaged files replaced by a good copy. */
+  repaired: number;
   conflicts: string[];
 }
 
-export async function runSync(store: FileStore): Promise<SyncResult> {
+/** `suspect`: records the app itself could not read. */
+export async function runSync(store: FileStore, suspect: string[] = []): Promise<SyncResult> {
   const m = await readManifest();
   const all = await listAll();
 
@@ -268,13 +293,20 @@ export async function runSync(store: FileStore): Promise<SyncResult> {
     local.set(f.path, b && b.mt === f.modified && b.sz === f.size ? b.local : ((await store.md5(f.path)) ?? ''));
   }
 
+  // Nothing damaged is ever sent: whatever changed here is read before it goes.
+  const { damaged, closed } = await inspect(
+    store,
+    new Set([...suspect, ...[...local].filter(([p, hash]) => m.base[p]?.local !== hash).map(([p]) => p)]),
+  );
+
   const actions = planSync(
     local,
     new Map([...remote].map(([p, r]) => [p, r.md5])),
     m.base,
-    new Set(Object.keys(m.conflicts)),
+    new Set([...Object.keys(m.conflicts), ...closed]),
+    damaged,
   );
-  const result: SyncResult = { uploaded: 0, downloaded: 0, conflicts: Object.keys(m.conflicts) };
+  const result: SyncResult = { uploaded: 0, downloaded: 0, repaired: 0, conflicts: Object.keys(m.conflicts) };
 
   const record = (path: string, localHash: string, remoteMd5: string) => {
     const s = store.fileRef(path);
@@ -313,7 +345,21 @@ export async function runSync(store: FileStore): Promise<SyncResult> {
         result.uploaded++;
         break;
       }
+      case 'repair': {
+        const good = await goodCopy(a.path, r!.id);
+        if (!good) break; // stays as it is, and is tried again at the next sync
+        await store.writeText(a.path, good.text);
+        if (good.current) record(a.path, (await store.md5(a.path)) ?? '', r!.md5);
+        // An earlier version is not what Drive has now: the next sync sends it.
+        else m.base[a.path] = { local: '', remote: r!.md5, mt: -1, sz: -1 };
+        delete m.conflicts[a.path];
+        result.repaired++;
+        break;
+      }
       case 'download': {
+        // A record damaged in Drive never replaces the one here.
+        if (local.has(a.path) && isRecord(a.path) && !readable(a.path, await textOf(`${API}/files/${r!.id}?alt=media`)))
+          break;
         await downloadTo(r!.id, store.fileRef(a.path));
         record(a.path, r!.md5, r!.md5);
         result.downloaded++;

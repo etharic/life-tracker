@@ -48,5 +48,19 @@ coverage/
 .env
 build-output/
 build-output-*.log
+
+# embed build
+artifacts/
+derived/
+screens/
+embed/build/
+embed/project.gen.yml
+embed/*.xcodeproj
+kit.log
+host.log
+splash/
+scripts/.screens-*.sh
+metro.config.js
+!embed/metro.config.js
 tests/ideas-ui/*.xcodeproj
 tests/ideas-ui/derived

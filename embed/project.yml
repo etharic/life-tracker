@@ -1,0 +1,23 @@
+name: EmbedHost
+options:
+  bundleIdPrefix: com.etharic
+  deploymentTarget: { iOS: "17.0" }
+targets:
+  EmbedHost:
+    type: application
+    platform: iOS
+    sources: [Host]
+    info:
+      path: build/Info.plist
+      properties:
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
+        NSCameraUsageDescription: Take photos and videos for a day in your journal.
+        NSMicrophoneUsageDescription: Record voice notes and videos for a day in your journal.
+        NSPhotoLibraryUsageDescription: Photos you choose are added to that day in your journal.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.etharic.embedhost
+        SWIFT_VERSION: 5.10
+        TARGETED_DEVICE_FAMILY: 1
+    # dependencies are added by embed/build.sh: every framework it built, embedded but not linked

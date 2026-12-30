@@ -8,7 +8,8 @@ import type { DayEntry, MediaRef } from '../domain/types';
 import { mediaFile, README, VIEWER } from '../format/paths';
 import { READABLE, readableMonth } from '../format/readable';
 import { readmeText } from '../format/readme';
-import { flushWrites, journalStore, useJournal } from '../state/journal';
+import { flushWrites, journalStore, readYear, settleNow, useJournal } from '../state/journal';
+import type { JournalData } from '../storage/load';
 import { bookNote } from '../domain/book-rules';
 import { misogiFor } from '../domain/misogi';
 import { bookHtml } from './book';
@@ -24,16 +25,44 @@ function cacheFile(name: string): File {
   return f;
 }
 
+/** The whole journal, every year of it. Held only while a copy is being made. */
+async function everything(): Promise<Pick<JournalData, 'days' | 'months'>> {
+  const s = useJournal.getState();
+  const out = { days: {} as JournalData['days'], months: {} as JournalData['months'] };
+  for (const y of [
+    ...new Set(
+      Object.keys(s.lines)
+        .concat(Object.keys(s.counts))
+        .map((m) => m.slice(0, 4)),
+    ),
+  ]) {
+    const got = await yearOf(y);
+    Object.assign(out.days, got.days);
+    Object.assign(out.months, got.months);
+  }
+  return out;
+}
+
+/** One year whole: its older months from the summary, and the newest from the store. */
+async function yearOf(year: string): Promise<Pick<JournalData, 'days' | 'months'>> {
+  await settleNow();
+  const got = await readYear(year);
+  const s = useJournal.getState();
+  for (const [d, v] of Object.entries(s.days)) if (d.startsWith(year)) got.days[d] = v;
+  for (const [m, v] of Object.entries(s.months)) if (m.startsWith(year) && !v.brief) got.months[m] = v;
+  return got;
+}
+
 /** Writes README.txt and viewer.html into the Journal folder, fresh. */
-export async function refreshReadmeAndViewer(): Promise<void> {
+export async function refreshReadmeAndViewer(all: Pick<JournalData, 'days' | 'months'>): Promise<void> {
   const s = useJournal.getState();
   const store = journalStore();
   await store.writeText(README, readmeText(s.settings.noteToReaders));
   await store.writeText(
     VIEWER,
     viewerHtml({
-      days: Object.values(s.days),
-      months: Object.values(s.months),
+      days: Object.values(all.days),
+      months: Object.values(all.months),
       years: Object.values(s.years),
       note: s.settings.noteToReaders,
       generated: s.today,
@@ -80,15 +109,15 @@ export async function buildZip(
   opts: { skipArchive?: boolean; name?: string } = {},
 ): Promise<File> {
   await flushWrites();
-  await refreshReadmeAndViewer();
+  const all = await everything();
+  await refreshReadmeAndViewer(all);
   const store = journalStore();
   const zip = new JSZip();
   const root = zip.folder('Journal')!;
   const files = await store.list();
   // A readable copy beside the JSON: one Markdown page per month, linking its photos and files.
-  const s = useJournal.getState();
-  for (const month of [...new Set(Object.keys(s.days).map((d) => d.slice(0, 7)))].sort())
-    root.file(`${READABLE}/${month}.md`, readableMonth(month, Object.values(s.days)));
+  for (const month of [...new Set(Object.keys(all.days).map((d) => d.slice(0, 7)))].sort())
+    root.file(`${READABLE}/${month}.md`, readableMonth(month, Object.values(all.days)));
   for (const f of files) {
     if (opts.skipArchive && f.path.startsWith('Archive/')) continue;
     if (kind === 'text' && !TEXT.test(f.path)) continue;
@@ -110,12 +139,10 @@ export async function buildZip(
 }
 
 /** Every photo of the year as a small inline JPEG, keyed by day and path. */
-async function bookPhotos(year: string): Promise<Map<string, string>> {
-  const s = useJournal.getState();
+async function bookPhotos(days: DayEntry[]): Promise<Map<string, string>> {
   const store = journalStore();
   const photos = new Map<string, string>();
-  for (const d of Object.values(s.days)) {
-    if (!d.date.startsWith(year)) continue;
+  for (const d of days) {
     for (const m of d.media) {
       if (m.kind !== 'photo') continue;
       try {
@@ -133,14 +160,14 @@ async function bookPhotos(year: string): Promise<Map<string, string>> {
   return photos;
 }
 
-function bookInput(year: string, photos: Map<string, string>) {
+function bookInput(year: string, all: Pick<JournalData, 'days' | 'months'>, photos: Map<string, string>) {
   const s = useJournal.getState();
   return {
     year,
     misogi: misogiFor(s.years, year),
     openedNote: bookNote(s.years, year, s.today),
-    days: Object.values(s.days),
-    months: Object.values(s.months),
+    days: Object.values(all.days),
+    months: Object.values(all.months),
     yearRec: s.years[year],
     note: s.settings.noteToReaders,
     photo: (d: DayEntry, path: string) => photos.get(`${d.date}/${path}`),
@@ -180,11 +207,11 @@ const MAX_TOTAL = 300 * 1024 * 1024;
 export async function exportBookWithSound(year: string): Promise<void> {
   await flushWrites();
   const store = journalStore();
-  const photos = await bookPhotos(year);
+  const all = await yearOf(year);
+  const photos = await bookPhotos(Object.values(all.days));
   const sounds = new Map<string, string>();
   let total = 0;
-  for (const d of Object.values(useJournal.getState().days)) {
-    if (!d.date.startsWith(year)) continue;
+  for (const d of Object.values(all.days)) {
     for (const m of d.media) {
       if (m.kind !== 'audio' && m.kind !== 'video') continue;
       const path = mediaFile(d.date, m.path);
@@ -208,7 +235,7 @@ export async function exportBookWithSound(year: string): Promise<void> {
     }
   }
   const html = bookHtml({
-    ...bookInput(year, photos),
+    ...bookInput(year, all, photos),
     mode: 'player',
     sound: (d, m) => sounds.get(`${d.date}/${m.path}`),
     noteSound,
@@ -237,9 +264,10 @@ export async function exportBook(year: string): Promise<void> {
 export async function makeBookPdf(year: string, note?: (step: string) => void): Promise<File> {
   await flushWrites();
   note?.('flushed');
-  const photos = await bookPhotos(year);
+  const all = await yearOf(year);
+  const photos = await bookPhotos(Object.values(all.days));
   note?.(`photos ${photos.size}`);
-  const html = bookHtml(bookInput(year, photos));
+  const html = bookHtml(bookInput(year, all, photos));
   note?.(`html ${html.length}`);
   // A4 at 72 points per inch.
   const { uri } = await Print.printToFileAsync({

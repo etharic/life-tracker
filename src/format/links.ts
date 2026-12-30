@@ -1,4 +1,5 @@
 import { isISODate } from '../domain/dates';
+import { idOfText } from '../domain/ids';
 import type { ListLink, NextMisogi, SealedNote } from '../domain/types';
 import { boolOrNull, obj, str } from './frontmatter';
 
@@ -30,6 +31,7 @@ export function parseNextMisogi(v: unknown): NextMisogi | null {
   if (!text) return null;
   const done = boolOrNull(o.done);
   return {
+    id: str(o.id) || idOfText('m', text),
     text,
     link: parseLink(o),
     done,
@@ -39,6 +41,7 @@ export function parseNextMisogi(v: unknown): NextMisogi | null {
 
 export function serializeNextMisogi(m: NextMisogi): Record<string, unknown> {
   return {
+    id: m.id,
     text: m.text,
     ...(m.link ? serializeLink(m.link) : {}),
     done: m.done,

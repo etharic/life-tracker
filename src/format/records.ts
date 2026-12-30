@@ -111,6 +111,11 @@ export function parseBank(text: string): Bank {
   const h = obj(data.hobbies);
   for (const c of GOAL_CATEGORIES) bank.goals[c] = entries(g[c]);
   for (const c of HOBBY_CATEGORIES) bank.hobbies[c] = entries(h[c]);
+  const gone = arr(data.deleted).map((x) => obj(x));
+  bank.deleted = entries(gone).map((e) => ({
+    ...e,
+    kind: gone.find((o) => str(o.id) === e.id)?.kind === 'hobbies' ? 'hobbies' : 'goals',
+  }));
   return bank;
 }
 
@@ -121,6 +126,9 @@ export function serializeBank(bank: Bank): string {
     format: FORMAT,
     goals: Object.fromEntries(GOAL_CATEGORIES.map((c) => [c, list(bank.goals[c])])),
     hobbies: Object.fromEntries(HOBBY_CATEGORIES.map((c) => [c, list(bank.hobbies[c])])),
+    ...(bank.deleted.length
+      ? { deleted: bank.deleted.map((e) => ({ id: e.id, kind: e.kind, text: e.text, added: e.added })) }
+      : {}),
   };
   return serializeFrontmatter(
     data,

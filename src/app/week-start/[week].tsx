@@ -5,7 +5,8 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { addWeeks, formatLong, monthName, monthOfWeek, weekDates, weekIndexInMonth, weekMonday } from '@/domain/dates';
 import type { Priority } from '@/domain/types';
 import { useMonth, useWeek } from '@/features/hooks';
-import { useJournal } from '@/state/journal';
+import { dropDraft, useKept } from '@/state/drafts';
+import { newId, useJournal } from '@/state/journal';
 import { Button, Field, TextAction } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/icon';
@@ -15,6 +16,7 @@ import { Press } from '@/ui/press';
 import { T } from '@/ui/text';
 import { colors, radius, space, TARGET, type } from '@/ui/theme';
 import { Room } from '@/ui/backdrop';
+import { whole } from '@/features/whole';
 
 /** A star that makes a commitment a priority, the same as on Today. */
 function StarToggle({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
@@ -38,7 +40,7 @@ function StarToggle({ on, onToggle, label }: { on: boolean; onToggle: () => void
  * Monday: the outlook, last week's unfinished commitments (keep or drop), then this week's.
  * Everything sits on the page, one thin line between parts, as on Today.
  */
-export default function StartWeek() {
+function StartWeek() {
   const { week } = useLocalSearchParams<{ week: string }>();
   const valid = typeof week === 'string' && /^\d{4}-W\d{2}$/.test(week);
   const w = valid ? week : '2000-W01';
@@ -49,23 +51,33 @@ export default function StartWeek() {
   const days = useJournal((s) => s.days);
 
   const leftover = useMemo(() => {
-    const done = new Set(weekDates(prevWeek).flatMap((d) => days[d]?.prioritiesDone ?? []));
-    const here = new Set(rec.priorities.map((p) => p.text));
-    return prev.priorities.filter((p) => !done.has(p.text) && !here.has(p.text));
+    const done = new Set(weekDates(prevWeek).flatMap((d) => days[d]?.prioritiesDone.map((p) => p.id) ?? []));
+    const here = new Set(rec.priorities.map((p) => p.id));
+    return prev.priorities.filter((p) => !done.has(p.id) && !here.has(p.id));
   }, [prev, prevWeek, days, rec]);
 
-  const [decisions, setDecisions] = useState<Record<string, 'keep' | 'drop'>>({});
-  const [list, setList] = useState<Priority[]>(rec.priorities);
-  const [draft, setDraft] = useState('');
-  const [draftStar, setDraftStar] = useState(false);
+  const form = `week-start:${w}`;
+  const [decisions, setDecisions] = useKept<Record<string, 'keep' | 'drop'>>(form, 'decisions', {});
+  // With the commitments the week had when the list was last changed: one added on Today since then joins it.
+  const [own, setOwn] = useKept(form, 'list', { items: rec.priorities, had: rec.priorities.map((p) => p.id) });
+  const list = [...own.items, ...rec.priorities.filter((p) => !own.had.includes(p.id))];
+  const setList = (fn: (l: Priority[]) => Priority[]) =>
+    setOwn({ items: fn(list), had: rec.priorities.map((p) => p.id) });
+  const [draft, setDraft] = useKept(form, 'draft', '');
+  const [draftStar, setDraftStar] = useKept(form, 'draftStar', false);
   const [editingOutlook, setEditingOutlook] = useState(false);
-  const [outlook, setOutlook] = useState(month.setup?.outlook ?? '');
+  const [outlook, setOutlook] = useKept(form, 'outlook', month.setup?.outlook ?? '');
 
   if (!valid) return null;
 
-  const undecided = leftover.some((p) => !decisions[p.text]);
-  const kept = leftover.filter((p) => decisions[p.text] === 'keep');
-  const make = (text: string, star: boolean): Priority => ({ text, done: false, ...(star ? {} : { plain: true }) });
+  const undecided = leftover.some((p) => !decisions[p.id]);
+  const kept = leftover.filter((p) => decisions[p.id] === 'keep');
+  const make = (text: string, star: boolean, id = newId('p')): Priority => ({
+    id,
+    text,
+    done: false,
+    ...(star ? {} : { plain: true }),
+  });
 
   const addDraft = () => {
     const text = draft.trim();
@@ -73,11 +85,12 @@ export default function StartWeek() {
     setDraft('');
     setDraftStar(false);
   };
-  const toggleStar = (text: string) => setList((l) => l.map((p) => (p.text === text ? make(p.text, !!p.plain) : p)));
+  const toggleStar = (text: string) =>
+    setList((l) => l.map((p) => (p.text === text ? make(p.text, !!p.plain, p.id) : p)));
 
   const start = () => {
     const text = draft.trim();
-    const carried = kept.map((p) => ({ ...make(p.text, !p.plain), carried: true }));
+    const carried = kept.map((p) => ({ ...make(p.text, !p.plain, p.id), carried: true }));
     const all = [...carried, ...list, ...(text && !list.some((p) => p.text === text) ? [make(text, draftStar)] : [])];
     useJournal.getState().updateWeek(w, (x) => {
       x.priorities = all;
@@ -88,6 +101,7 @@ export default function StartWeek() {
         if (m.setup) m.setup.outlook = outlook.trim();
       });
     }
+    dropDraft(form);
     haptic.success();
     router.back();
   };
@@ -141,7 +155,7 @@ export default function StartWeek() {
               </T>
               <View style={styles.bare}>
                 {leftover.map((p, i) => {
-                  const d = decisions[p.text];
+                  const d = decisions[p.id];
                   return (
                     <View key={p.text}>
                       {i > 0 ? <Divider /> : null}
@@ -153,7 +167,7 @@ export default function StartWeek() {
                         <Press
                           onPress={() => {
                             haptic.select();
-                            setDecisions((x) => ({ ...x, [p.text]: 'drop' }));
+                            setDecisions((x) => ({ ...x, [p.id]: 'drop' }));
                           }}
                           style={[styles.choice, d === 'drop' && styles.choiceDrop]}
                           accessibilityRole="radio"
@@ -167,7 +181,7 @@ export default function StartWeek() {
                         <Press
                           onPress={() => {
                             haptic.select();
-                            setDecisions((x) => ({ ...x, [p.text]: 'keep' }));
+                            setDecisions((x) => ({ ...x, [p.id]: 'keep' }));
                           }}
                           style={[styles.choice, d === 'keep' && styles.choiceKeep]}
                           accessibilityRole="radio"
@@ -282,3 +296,5 @@ const styles = StyleSheet.create({
   choiceKeep: { backgroundColor: colors.accentStrong },
   addInput: { ...type.body, flex: 1, color: colors.ink, minHeight: TARGET },
 });
+
+export default whole(StartWeek);

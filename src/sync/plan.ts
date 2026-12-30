@@ -15,6 +15,8 @@ export interface BaseEntry {
 export type Action =
   | { kind: 'upload'; path: string }
   | { kind: 'download'; path: string }
+  /** The file here is damaged: it is never sent, a good copy from Drive takes its place. */
+  | { kind: 'repair'; path: string }
   | { kind: 'delete-remote'; path: string }
   | { kind: 'delete-local'; path: string }
   | { kind: 'record'; path: string; hash: string }
@@ -26,10 +28,15 @@ export function planSync(
   remote: Map<string, string>,
   base: Record<string, BaseEntry>,
   unresolved: Set<string>,
+  damaged: Set<string> = new Set(),
 ): Action[] {
   const paths = new Set([...local.keys(), ...remote.keys(), ...Object.keys(base)]);
   const out: Action[] = [];
   for (const path of [...paths].sort()) {
+    if (damaged.has(path)) {
+      if (remote.has(path)) out.push({ kind: 'repair', path });
+      continue;
+    }
     if (unresolved.has(path)) continue;
     const L = local.get(path) ?? null;
     const R = remote.get(path) ?? null;

@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+
+import { reworded } from '@/domain/ids';
 
 import { Field } from './controls';
 import { haptic } from './haptics';
@@ -29,6 +31,7 @@ export function SuggestPicker({
   label,
   items,
   value,
+  from,
   onChange,
   placeholder,
   heading,
@@ -38,14 +41,20 @@ export function SuggestPicker({
   label: string;
   items: Suggestion[];
   value: string;
-  /** The text, and the suggestion it still equals (null once reworded or typed). */
+  /** The key of the suggestion the text came from, if any. */
+  from?: string | null;
+  /** The text, and the suggestion it came from: kept while it is only reworded, null once it says something else. */
   onChange: (text: string, from: Suggestion | null) => void;
   placeholder?: string;
   heading?: string;
   multiline?: boolean;
   footer?: ReactNode;
 }) {
-  const match = (t: string) => items.find((i) => i.text.trim() === t.trim()) ?? null;
+  // Where the text came from is remembered while it is being edited, so passing through half a word loses nothing.
+  const [origin, setOrigin] = useState(from ? { key: from, text: value } : null);
+  const match = (t: string) =>
+    items.find((i) => i.text.trim() === t.trim()) ??
+    (origin && reworded(origin.text, t) ? (items.find((i) => i.key === origin.key) ?? null) : null);
   return (
     <View style={styles.wrap}>
       {/* The field's name sits inside it, as its placeholder: no line spent on a label. */}
@@ -66,7 +75,7 @@ export function SuggestPicker({
           </T>
           <View style={styles.bare}>
             {items.map((s, i) => {
-              const selected = value.trim() === s.text.trim();
+              const selected = from ? s.key === from : value.trim() === s.text.trim();
               return (
                 <View key={s.key}>
                   {i > 0 ? <Divider /> : null}
@@ -74,6 +83,7 @@ export function SuggestPicker({
                     feedback="highlight"
                     onPress={() => {
                       haptic.select();
+                      setOrigin({ key: s.key, text: s.text });
                       onChange(s.text, s);
                     }}
                     accessibilityRole="radio"

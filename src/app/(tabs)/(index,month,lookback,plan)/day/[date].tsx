@@ -9,10 +9,11 @@ import { Button } from '@/ui/controls';
 import { haptic } from '@/ui/haptics';
 import { Empty, Screen } from '@/ui/layout';
 import { space } from '@/ui/theme';
+import { whole } from '@/features/whole';
 
 /** Any day. A past one is read-only until Edit is chosen and confirmed; fixing a tick then recomputes
  * rings, streaks and achievements. */
-export default function DayScreen() {
+function DayScreen() {
   const { date } = useLocalSearchParams<{ date: string }>();
   const today = useToday();
   const valid = isISODate(date);
@@ -72,3 +73,5 @@ export default function DayScreen() {
 const styles = StyleSheet.create({
   groups: { gap: space.xxl },
 });
+
+export default whole(DayScreen);

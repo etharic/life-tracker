@@ -24,7 +24,9 @@ export const VOICE_NOTE: RecordingOptions = {
 
 /** Where expo-audio writes recordings in progress (Documents/ExpoAudio). */
 function inProgressDir(): Directory {
-  return new Directory(Paths.document, 'ExpoAudio');
+  // Inside another app (embed/) the journal's folder is its own, but recordings still start in Documents.
+  const root = (Paths as { recordings?: Directory }).recordings ?? Paths.document;
+  return new Directory(root, 'ExpoAudio');
 }
 
 /** Written when a sealed note starts recording, removed once it is saved or discarded. */
