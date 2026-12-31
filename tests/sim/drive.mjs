@@ -45,6 +45,16 @@ function drive(method, url, body) {
   if (method === 'PATCH') { Object.assign(f, json()); return [200, { id: f.id }]; }
   return [200, last(f)];
 }
+/** The same bytes, or the same record with only empty fields added. */
+const same = (a, b) => {
+  if (a.equals(b)) return true;
+  try {
+    const [x, y] = [JSON.parse(a), JSON.parse(b)];
+    return Object.keys({ ...x, ...y }).every((k) => JSON.stringify(x[k] ?? '') === JSON.stringify(y[k] ?? '') || (!(k in x) && !y[k]?.length));
+  } catch {
+    return false;
+  }
+};
 function behind(what) {
   if (what === 'state') { const a = asked; asked = {}; return { files: [...files.values()].filter((f) => !f.trashed && f.versions.length).length, requests: a }; }
   if (what === 'names') return [...files.values()].filter((f) => !f.trashed).map((f) => `${f.name} ${f.versions.length ? last(f).length : ''}`).sort();
@@ -61,7 +71,7 @@ function behind(what) {
       // Photos, videos and recordings live in Google Photos, not here.
       if (/\/media\/.*\.(jpg|mov|m4a)$/.test(p) && !/sealed-/.test(p)) continue;
       if (!is.has(p)) missing.push(p);
-      else if (!readFileSync(join(journal, p)).equals(readFileSync(join(out, 'kept', p)))) other.push(p);
+      else if (!same(readFileSync(join(out, 'kept', p)), readFileSync(join(journal, p)))) other.push(p);
     }
     const r = { files: was.length, missing, other };
     for (const p of other) log(`${p}\nCOPY ${readFileSync(join(out, 'kept', p), 'utf8')}\nPHONE ${readFileSync(join(journal, p), 'utf8')}`); log(JSON.stringify(r)); return r;

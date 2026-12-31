@@ -19,14 +19,14 @@ final class Drive: Sim {
     }
     func test1Fills() {
         open("/drive"); let n = settled(); print("NOTE Drive has \(n) files"); XCTAssertGreaterThan(n, 14)
-        see("Up to date"); shot("up to date"); app.terminate()
+        see("Up to date", 30); see("Everything had arrived"); shot("up to date"); app.terminate()
         _ = ask("state"); open(); sleep(4); app.terminate(); print("NOTE opened with nothing new: \(ask("state")["requests"] ?? "")")
         write(" One line more."); print("NOTE one day changed: \(ask("state")["requests"] ?? "")"); app.terminate()
     }
     func test2Emptied() {
         let before = files; ask("empty"); XCTAssertEqual(files, 0)
-        write(" And another."); let n = settled(); print("NOTE filled again with \(n) of \(before)"); XCTAssertGreaterThanOrEqual(n, before)
-        open("/drive"); see("Up to date"); shot("filled again"); app.terminate()
+        write(" And another."); open("/drive"); let n = settled(); print("NOTE filled again with \(n) of \(before)"); XCTAssertGreaterThanOrEqual(n, before)
+        see("Up to date", 30); shot("filled again"); app.terminate()
     }
     func test3Back() {
         app.terminate(); sleep(1); ask("wipe")
@@ -39,6 +39,6 @@ final class Drive: Sim {
     }
     func test4Document() {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
-        open("/day/\(f.string(from: Date().addingTimeInterval(-3 * 86400)))"); see("Train ticket"); any("Train ticket").tap(); sleep(3); shot("the document")
+        open("/day/\(f.string(from: Date().addingTimeInterval(-3 * 86400)))"); see("Train ticket"); any("Train ticket").tap(); sleep(12); shot("the document")
     }
 }

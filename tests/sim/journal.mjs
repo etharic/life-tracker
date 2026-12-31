@@ -34,7 +34,16 @@ const H = { intellectual: ['Reading', 'Chess puzzles'], physical: ['Run 5 km', '
 const RULES = ['Swim across the lake', 'Give a talk without notes', 'Run 10 km without stopping'];
 const TODO = ['Send two applications', 'Plan the museum visit', 'Call the landlord', 'Buy running shoes', 'Clean up the budget sheet'];
 
-const PDF = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>>>endobj\n4 0 obj<</Length 48>>stream\nBT /F 24 Tf 40 100 Td (A pretend ticket) Tj ET \nendstream endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n';
+const PDF = (() => {
+  const text = 'BT /F 24 Tf 40 100 Td (A pretend ticket) Tj ET';
+  const parts = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>',
+    `<</Length ${text.length}>>\nstream\n${text}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+  let out = '%PDF-1.4\n';
+  const at = parts.map((p, i) => { const n = out.length; out += `${i + 1} 0 obj\n${p}\nendobj\n`; return n; });
+  const x = out.length;
+  return `${out}xref\n0 6\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF\n`;
+})();
 const start = `${Number(today.slice(0, 4)) - Number(years || 1)}${today.slice(4, 8)}01`;
 const bank = { format: 'journal-v2', type: 'bank' };
 const ideas = {};

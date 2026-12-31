@@ -50,19 +50,10 @@ final class Writing: Sim {
     func test6Kinds() {
         let w = "Water the plants on day "
         func got(_ a: XCUIApplication) -> String { (a.textFields.matching(NSPredicate(format: "hasKeyboardFocus == 1")).firstMatch.value as? String) ?? "-" }
-        for (kind, args) in [("ours", []), ("bare", ["-LTTyped", "2"]), ("by hand", [])] as [(String, [String])] {
-            for n in 1...8 {
-                open("/(tabs)/(index)", args); app.buttons["Add a commitment"].firstMatch.tap(); sleep(1)
-                if kind == "by hand" { for c in w { app.typeText(String(c)); usleep(60_000) } } else { app.typeText(w) }
-                sleep(1); let g = got(app); print("NOTE \(kind) \(n) \(g == w ? "right" : "wrong"): \(g)")
-                app.terminate()
-            }
-        }
-        let c = XCUIApplication(bundleIdentifier: "com.apple.MobileAddressBook")
-        for n in 1...8 {
-            c.launch(); sleep(3); let add = c.buttons["Add"].firstMatch; if !add.waitForExistence(timeout: 5) { shot("contacts"); print("NOTE no Add"); break }
-            add.tap(); sleep(2); let f = c.textFields["First name"].firstMatch; if !f.waitForExistence(timeout: 5) { shot("contacts"); print("NOTE no field"); break }
-            f.tap(); sleep(1); c.typeText(w); sleep(1); let g = got(c); print("NOTE Apple \(n) \(g == w ? "right" : "wrong"): \(g)"); c.terminate()
+        for n in 1...16 {
+            open("/(tabs)/(index)", ["-LTTyped", "3"]); app.buttons["Add a commitment"].firstMatch.tap(); sleep(1)
+            app.typeText(w); sleep(1); let g = got(app); print("NOTE ours \(n) \(Int(Date().timeIntervalSince1970) % 1000) \(g == w ? "right" : "wrong"): \(g)")
+            app.terminate()
         }
     }
     /** The first letters after opening the app, ten times over; `typed.txt` holds what the field was given. */
