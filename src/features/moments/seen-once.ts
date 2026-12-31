@@ -6,7 +6,8 @@ let all: Record<string, number> | null = null;
 function read(): Record<string, number> {
   if (all) return all;
   try {
-    const v = JSON.parse(String(Settings.get(KEY) ?? '{}')) as unknown;
+    const kept: unknown = Settings.get(KEY) ?? '{}';
+    const v = typeof kept === 'string' ? (JSON.parse(kept) as unknown) : kept;
     all = v && typeof v === 'object' ? (v as Record<string, number>) : {};
   } catch {
     all = {};

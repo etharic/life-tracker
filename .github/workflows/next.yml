@@ -12,6 +12,8 @@ jobs:
   sim:
     runs-on: macos-26
     timeout-minutes: 90
+    # What runs on which phone: tests/sim/JOBS, one a line: name, settings, tests.
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
     steps:
       - uses: actions/checkout@v4
       - name: Xcode 26.6
@@ -36,20 +38,28 @@ jobs:
         uses: actions/cache/save@v4
         with: { path: native, key: "${{ steps.native.outputs.cache-primary-key }}" }
       - name: Its JavaScript
+        # The fourth phone copies to a pretend Drive on this Mac (tests/sim/drive.mjs).
+        env: { EXPO_PUBLIC_PRETEND_DRIVE: "${{ matrix.n == 4 && 'http://127.0.0.1:8766' || '' }}" }
         run: |
           APP=$(ls -d native/*.app); test -f "$APP/main.jsbundle"
           npx expo export:embed --platform ios --dev false --bytecode --bundle-output "$APP/main.jsbundle" --assets-dest "$APP"
           codesign --force --sign - "$APP"
       - run: |
-          set -a; [ -f tests/sim/ENV ] && . tests/sim/ENV; set +a
+          IFS='|' read -r NAME SET TESTS <<< "$(sed -n '${{ matrix.n }}p' tests/sim/JOBS)"; echo "$NAME: $SET: $TESTS"
+          [ -n "$NAME" ] || exit 0
+          tr ' ' '\n' <<< "$TESTS" | grep . > tests/sim/RUN
+          while IFS= read -r x; do [ -n "$x" ] && export "$x"; done < <(tr ';' '\n' <<< "$SET")
           bash tests/sim/run.sh "$(ls -d native/*.app)" out
       - name: What Shortcuts calls the readings of Apple Health
-        if: always()
+        if: matrix.n == 9
         run: |
           R=$(ls -d /Library/Developer/CoreSimulator/Volumes/*/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS*.simruntime | tail -1)
           mkdir -p out
-          for f in $(find "$R" -iname '*HealthKitConstants*' 2>/dev/null | head -3); do plutil -convert xml1 -o - "$f"; done > out/health-names.xml || true
-          grep -ioE 'daylight|exercise (time|minutes)|resting heart rate|vo2 max|heart rate variability' out/health-names.xml | sort -u || true
+          find "$R" -ipath '*health*' \( -name '*.loctable' -o -path '*/en.lproj/*.strings' \) -print0 2>/dev/null | xargs -0 grep -laE 'Time in Daylight|Resting Heart Rate' | head -12 | while read -r f; do
+            echo "== ${f#"$R"}"
+            plutil -extract en xml1 -o - "$f" 2>/dev/null || plutil -convert xml1 -o - "$f"
+          done > out/health-names.xml || true
+          grep -iE -B1 'daylight|exercise (time|minutes)|resting heart rate|vo2 max|cardio fitness|heart rate variability' out/health-names.xml | grep -v '^--' | cut -c1-160 | head -60 || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: out, path: out, if-no-files-found: ignore }
+        with: { name: "out${{ matrix.n }}", path: out, if-no-files-found: ignore }

@@ -191,6 +191,25 @@ export function withMonth(places: Place[], month: MonthId, visits: Visit[], dayS
   return out;
 }
 
+/** The visits of one month's file put into the places as they are: how the whole list is made again, month by month. */
+export function addVisits(places: Place[], month: MonthId, visits: Visit[], dayStart: number): void {
+  const byId = new Map(places.map((p) => [p.id, p]));
+  const next = addMonths(month, 1);
+  for (const v of visits) {
+    let p = byId.get(v.place);
+    for (const d of daysOf(v, dayStart)) {
+      const m = monthOf(d);
+      if (m !== month && m !== next) continue;
+      if (!p) {
+        p = { id: v.place, lat: v.lat, lon: v.lon, days: {} };
+        byId.set(p.id, p);
+        places.push(p);
+      }
+      p.days[m] = (p.days[m] ?? 0) | (1 << (Number(d.slice(8)) - 1));
+    }
+  }
+}
+
 /** Every day spent at a place, newest first. */
 export function daysAt(p: Place): ISODate[] {
   const out: ISODate[] = [];
@@ -204,8 +223,6 @@ export function countDays(p: Place): number {
   for (let b of Object.values(p.days)) for (; b; b &= b - 1) n++;
   return n;
 }
-/** The months a visit counts in. */
-export const monthsOf = (v: Visit, dayStart: number): MonthId[] => [...new Set(daysOf(v, dayStart).map(monthOf))];
 export const before = (m: MonthId) => addMonths(m, -1);
 
 // ---------- The file ----------

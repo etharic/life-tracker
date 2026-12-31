@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingRight: space.l, minHeight: TARGET + 8 },
   bar: { width: 4, alignSelf: 'stretch', marginVertical: space.s, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
-  year: { width: 46, fontVariant: ['tabular-nums'] },
+  year: { minWidth: 46, fontVariant: ['tabular-nums'] },
   patternRow: {
     flexDirection: 'row',
     alignItems: 'center',

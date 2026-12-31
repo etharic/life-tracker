@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
+import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
@@ -19,7 +19,7 @@ export interface Reading {
 
 /**
  * One measure over a month or a year. What is counted (sleep, steps) stands on a zero line as bars; what is a level
- * (weight, a pulse) is a line within its own range, broken where a reading is missing. A finger on it reads a day.
+ * (weight, a pulse) is a line within its own range, broken where a reading is missing. A tap reads a day, another lets go of it.
  */
 export function HealthChart({
   label,
@@ -48,34 +48,16 @@ export function HealthChart({
 
   const pick = (px: number) => {
     const i = Math.max(0, Math.min(n - 1, Math.floor(px / slot)));
-    if (i === at) return;
     haptic.select();
-    setAt(i);
+    setAt(i === at ? null : i);
   };
-  const clear = () => setAt(null);
-  const pan = usePanGesture({
-    // A finger resting on it reads; one that moves straight on turns the page.
-    activateAfterLongPress: 180,
-    onActivate: (e) => {
-      'worklet';
-      scheduleOnRN(pick, e.x);
-    },
-    onUpdate: (e) => {
-      'worklet';
-      scheduleOnRN(pick, e.x);
-    },
-    onFinalize: () => {
-      'worklet';
-      scheduleOnRN(clear);
-    },
-  });
+  // Only a tap: a finger that moves turns the page or scrolls it.
   const tap = useTapGesture({
     onDeactivate: (e) => {
       'worklet';
       if (!e.canceled) scheduleOnRN(pick, e.x);
     },
   });
-  const gesture = useSimultaneousGestures(pan, tap);
 
   let line = '';
   let open = false;
@@ -104,7 +86,7 @@ export function HealthChart({
           {chosen ? (chosen.value == null ? 'No reading' : show(chosen.value)) : average == null ? '' : show(average)}
         </T>
       </View>
-      <GestureDetector gesture={gesture}>
+      <GestureDetector gesture={tap}>
         <View style={styles.chart} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
           {w ? (
             <Svg width={w} height={H}>

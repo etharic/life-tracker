@@ -287,19 +287,7 @@ export function ChallengeRow({
 
   const sub = [caption, item.date ? formatFull(item.date) : null].filter(Boolean).join(', ') || null;
   const content = (
-    <View
-      style={styles.item}
-      accessible={false}
-      accessibilityActions={[
-        { name: 'succeeded', label: copy.succeeded },
-        { name: 'failed', label: copy.failed },
-        { name: 'delete', label: 'Delete' },
-      ]}
-      onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'delete') deleteChallenge(kind, item.id);
-        else conclude(e.nativeEvent.actionName as ChallengeOutcome);
-      }}
-    >
+    <View style={styles.item}>
       <StatusBox item={item} kind={kind} onPress={toggleStarted} />
       <View style={styles.itemCell}>
         <Press
@@ -308,7 +296,16 @@ export function ChallengeRow({
           onLongPress={menu}
           style={styles.itemText}
           accessibilityLabel={[item.title, sub].filter(Boolean).join(', ')}
-          accessibilityHint="Opens it to edit. Swipe right or left to mark how it went."
+          accessibilityHint="Opens it to edit. Swipe up or down to mark how it went."
+          accessibilityActions={[
+            { name: 'succeeded', label: copy.succeeded },
+            { name: 'failed', label: copy.failed },
+            { name: 'delete', label: 'Delete' },
+          ]}
+          onAccessibilityAction={(e) => {
+            if (e.nativeEvent.actionName === 'delete') deleteChallenge(kind, item.id);
+            else conclude(e.nativeEvent.actionName as ChallengeOutcome);
+          }}
         >
           <T variant="body" weight="500" numberOfLines={2} tone={item.outcome === 'open' ? 'ink' : 'ink2'}>
             {item.title}

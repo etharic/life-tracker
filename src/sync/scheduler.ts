@@ -86,9 +86,9 @@ async function work(): Promise<void> {
     if (r.brought) {
       await useJournal.getState().reload();
       await settleNow();
-      // What was entered while a file was damaged has just joined it.
-      if (await copy.waiting()) await copy.run();
     }
+    // What came while it was sending, or was entered while a file was damaged and has just joined it.
+    if (await copy.waiting()) await copy.run();
     set({ error: null, restoring: null, lastSync: state.done, late: false });
   } catch (e) {
     const msg = String(e instanceof Error ? e.message : e);

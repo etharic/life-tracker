@@ -128,8 +128,11 @@ export function Pager({ index, onIndex, min = -Infinity, max = Infinity, swipe, 
   // How tall each page is, as they are drawn. Until the first is known it simply takes its room.
   const tall = useSharedValue<Record<number, number>>({});
   const [known, setKnown] = useState(false);
+  // Kept here too: several pages report at once, and a shared value read back right after is still the one before.
+  const heights = useRef<Record<number, number>>({});
   const measured = (i: number, h: number) => {
-    tall.set({ ...tall.get(), [i]: h });
+    heights.current = { ...heights.current, [i]: h };
+    tall.set(heights.current);
     if (i === index) setKnown(true);
   };
   const room = useAnimatedStyle(() => {

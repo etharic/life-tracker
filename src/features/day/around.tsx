@@ -54,7 +54,7 @@ export function Around({ date }: { date: ISODate }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingBottom: space.s },
+  wrap: { paddingBottom: space.s, paddingHorizontal: space.l },
   line: { fontVariant: ['tabular-nums'], paddingVertical: space.xs },
   places: { minHeight: TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
 });

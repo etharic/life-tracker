@@ -34,6 +34,16 @@ const H = { intellectual: ['Reading', 'Chess puzzles'], physical: ['Run 5 km', '
 const RULES = ['Swim across the lake', 'Give a talk without notes', 'Run 10 km without stopping'];
 const TODO = ['Send two applications', 'Plan the museum visit', 'Call the landlord', 'Buy running shoes', 'Clean up the budget sheet'];
 
+const PDF = (() => {
+  const text = 'BT /F 24 Tf 40 100 Td (A pretend ticket) Tj ET';
+  const parts = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>',
+    `<</Length ${text.length}>>\nstream\n${text}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+  let out = '%PDF-1.4\n';
+  const at = parts.map((p, i) => { const n = out.length; out += `${i + 1} 0 obj\n${p}\nendobj\n`; return n; });
+  const x = out.length;
+  return `${out}xref\n0 6\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF\n`;
+})();
 const start = `${Number(today.slice(0, 4)) - Number(years || 1)}${today.slice(4, 8)}01`;
 const bank = { format: 'journal-v2', type: 'bank' };
 const ideas = {};
@@ -77,12 +87,16 @@ for (let d = start; d <= today; d = add(d, 1)) {
   const files = d === add(today, -1) && process.env.MEDIA ? readdirSync(process.env.MEDIA).sort() : [];
   if (files.length) mkdirSync(join(out, d.slice(0, 4), d.slice(0, 7), 'media'), { recursive: true });
   for (const f of files) copyFileSync(join(process.env.MEDIA, f), join(out, d.slice(0, 4), d.slice(0, 7), 'media', f));
+  // Three days ago there is a document too.
+  const doc = d === add(today, -3) ? [{ kind: 'document', file: `media/${d}_09-00-00.pdf`, name: 'Train ticket.pdf', added_at: `${d}T09:00:00` }] : [];
+  if (doc.length) write(`${d.slice(0, 4)}/${d.slice(0, 7)}/${doc[0].file}`, PDF);
   const wk = home.weeks[w];
   const done = wk && rnd() < 0.3 ? [wk.priorities[Math.floor(rnd() * 3)]] : [];
   write(`${d.slice(0, 4)}/${d.slice(0, 7)}/${d}.json`, {
     format: 'journal-v2', date: d, title: pick(TITLES), feeling: 3 + Math.floor(rnd() * 7),
     goals: Object.fromEntries(Object.keys(G).map((c) => [c, rnd() < 0.8])), hobbies: Object.fromEntries(Object.keys(H).map((c) => [c, rnd() < 0.6])),
-    priorities_done: done.map((p) => p.text), priorities_done_ids: done.map((p) => p.id), time_zone: 'Europe/Berlin',
+    priorities_done: done.map((p) => p.text), priorities_done_ids: done.map((p) => ({ id: p.id, text: p.text })), time_zone: 'Europe/Berlin',
+    ...(doc.length ? { attachments: doc } : {}),
     ...(files.length ? { attachments: files.map((f) => ({ kind: { jpg: 'photo', mov: 'video', m4a: 'audio' }[f.split('.')[1]], file: `media/${f}`, added_at: `${d}T${f.slice(11, 19).replaceAll('-', ':')}`, ...(f.endsWith('m4a') ? { duration: 7.4 } : {}) })) } : {}),
     writing: rnd() < 0.7 ? `${pick(TEXT)}\n\n${pick(TEXT)}` : '',
   });
@@ -126,5 +140,7 @@ write('challenges/rejections.json', items([['Ask for a later deadline', true, 'o
 write('challenges/experiments.json', items([['No phone for the first hour', true, 'open'], ['Only coffee before noon', true, 'failed']], 'e'));
 const last = String(Number(today.slice(0, 4)) - 1);
 write(`${last}/year.json`, { format: 'journal-v2', year: last, defining_incident: { text: 'Moved to a new city on my own', source: 'custom' },
-  next_misogi: { text: 'Run a marathon', bucket_id: 'b0', confirmed: true, done: null }, reviewed: true, reviewed_on: `${last}-12-25` });
+  next_misogi: { text: 'Run a marathon', bucket_id: 'b0', confirmed: true, done: null }, reviewed: true, reviewed_on: `${last}-12-25`,
+  sealed_note: { path: `media/sealed-${last}.m4a`, sealed_until: `${today.slice(0, 4)}-12-25` } });
+if (process.env.SEALED) { mkdirSync(join(out, last, 'media'), { recursive: true }); copyFileSync(process.env.SEALED, join(out, last, 'media', `sealed-${last}.m4a`)); }
 console.log(`${years} years from ${start}`);

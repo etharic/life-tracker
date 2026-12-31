@@ -65,9 +65,11 @@ export default function DriveScreen() {
           <Section>
             <View style={styles.gap}>
               <View style={styles.status}>
-                <View style={[styles.dot, { backgroundColor: sync.error ? colors.ink3 : colors.accent }]} />
+                <View
+                  style={[styles.dot, { backgroundColor: sync.error || !sync.lastSync ? colors.ink3 : colors.accent }]}
+                />
                 <T variant="headline" style={styles.flex}>
-                  {sync.syncing ? 'Copying' : sync.error ? 'Waiting' : 'Up to date'}
+                  {sync.syncing ? 'Copying' : sync.error || !sync.lastSync ? 'Waiting' : 'Up to date'}
                 </T>
                 {sync.syncing ? <ActivityIndicator color={colors.accent} /> : null}
               </View>

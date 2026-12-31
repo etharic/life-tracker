@@ -7,7 +7,7 @@ public final class LifeTrackerMediaModule: Module {
     Name("LifeTrackerMedia")
     Events("onChange")
 
-    OnCreate { Task { @MainActor [weak self] in Courier.shared.changed = { self?.sendEvent("onChange", [:]) } } }
+    OnCreate { Task { @MainActor [weak self] in Cursor.keep(); Courier.shared.changed = { self?.sendEvent("onChange", [:]) } } }
 
     AsyncFunction("thumbnail") { (source: URL, target: URL, edge: Int, video: Bool) async throws -> [Int] in
       try await Pictures.thumbnail(source, target, edge, video)

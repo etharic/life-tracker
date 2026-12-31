@@ -11,15 +11,16 @@ final class Moments: Sim {
         any("2 places").tap(); sleep(4); shot("places of a day")
         open("/past/health"); see("Steps"); shot("health month")
         film("health month before") { at(0.3, 0.5).press(forDuration: 0.02, thenDragTo: at(0.8, 0.5), withVelocity: 900, thenHoldForDuration: 0); sleep(1) }
-        shot("health before"); button("Year").tap(); sleep(2); shot("health year")
+        see("November"); shot("health before"); at(0.5, 0.47).tap(); sleep(1); shot("health day read"); button("Year").tap(); sleep(2); shot("health year")
         open("/lookback"); shot("look back"); app.swipeUp(); sleep(1); shot("look back down")
     }
     func test1Map() {
         open("/(tabs)/(map)/map"); sleep(3); shot("map")
         let pin = any("A place")
         film("pin") { if pin.exists { pin.tap() } else { at(0.5, 0.45).tap() }; sleep(3) }; shot("pin card")
-        film("card away") { at(0.5, 0.6).press(forDuration: 0.02, thenDragTo: at(0.5, 0.95), withVelocity: 900, thenHoldForDuration: 0); sleep(1) }
-        film("globe") { for _ in 0..<6 { app.pinch(withScale: 0.12, velocity: -4) }; sleep(2) }; shot("globe")
+        see("days here"); film("card away") { swipe(any("days here"), by: 0, 300, speed: 900); sleep(1) }; gone("days here"); shot("card gone")
+        let world = app.maps.firstMatch; print("NOTE map found \(world.exists)")
+        film("globe") { for _ in 0..<14 { world.twoFingerTap(); usleep(500_000) }; sleep(2) }; shot("globe")
         at(0.7, 0.4).press(forDuration: 0.02, thenDragTo: at(0.3, 0.4), withVelocity: 500, thenHoldForDuration: 0); sleep(2); shot("globe turned")
         let group = any(" places"); if group.exists { film("down from the globe") { group.tap(); sleep(3) }; shot("down again") }
     }
@@ -32,17 +33,17 @@ final class Moments: Sim {
         open("/past/rejections"); shot("rejection jar")
     }
     func test3Jar() {
-        open("/past/item/h11", ["-LTMoments", "{\"jar:h11\":3}"]); film("jar") { sleep(3) }; shot("hour jar")
-        open("/past/achievements", ["-LTMoments", "{\"stickers\":0}"]); film("stickers placed") { sleep(2) }; shot("sticker page")
+        film("jar") { open("/past/item/h11", moments("{\"jar:h11\":3}")) }; shot("hour jar")
+        film("stickers placed") { open("/past/achievements", moments("{\"stickers\":0}")) }; shot("sticker page")
     }
     func test4Month() {
-        let m = String(day(-31).prefix(7))
+        let m = String(day(0).prefix(7))
         open("/month-close/\(m)", ["-LTStep", "3"]); sleep(1); shot("stickers")
         let s = any("New achievement")
         if s.exists { film("peel") { swipe(s, by: 0, -150, speed: 250); sleep(2) }; shot("peeled") }
-        for _ in 0..<4 { let n = button("Next"); if n.exists { n.tap(); sleep(1) } }
+        for _ in 0..<5 { for w in ["Next", "Save and continue"] { let n = button(w); if n.exists { n.tap(); sleep(1); break } } }
         shot("last question")
-        for w in ["Close", "Set up", "Done", "Save"] { let b = button(w); if b.exists && b.isHittable { b.tap(); break } }
+        for w in ["Close the month", "Continue to", "Set up", "Done", "Save"] { let b = button(w); if b.exists && b.isHittable { b.tap(); break } }
         sleep(1); shot("calendar page")
         film("torn halfway") { at(0.2, 0.25).press(forDuration: 0.02, thenDragTo: at(0.5, 0.27), withVelocity: 250, thenHoldForDuration: 0.4); sleep(1) }
         shot("half torn")
@@ -54,14 +55,13 @@ final class Moments: Sim {
     }
     func test6Voice() {
         addUIInterruptionMonitor(withDescription: "mic") { a in a.buttons.element(boundBy: a.buttons.count - 1).tap(); return true }
-        open("/record/\(day(0))"); shot("record"); any("Record").tap(); sleep(2); app.tap()
+        open("/record/\(day(0))"); shot("record"); button("Record").tap(); see("Recording")
         film("voice ring") { sleep(2) }; shot("recording")
     }
     func test7Yearbook() {
         let y = day(-1).prefix(4), before = Int(y)! - 1
         // As if only the months of the year before had been printed so far.
-        open("/yearbook", ["-LTMoments", "{\"book\":\(before)12}", "-LTOwner", "Sam"])
-        film("strip prints") { sleep(6) }; shot("yearbook")
+        film("strip prints") { open("/yearbook", moments("{\"book\":\(before)12}") + ["-LTOwner", "Sam"]); sleep(3) }; shot("yearbook")
         app.swipeUp(); sleep(1); shot("the strip further down"); app.swipeDown(); sleep(1)
         film("years") { button("Previous year").tap(); sleep(2) }; shot("the year before")
         film("book made") { button("Digital book").tap(); sleep(6) }; shot("book shared")

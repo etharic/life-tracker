@@ -19,6 +19,8 @@ export const INDEX = '.index';
 const ALL = `${INDEX}/all.json`;
 /** Months and years whose files are being changed: if the app stops in the middle, the next start reads them again. */
 const CHANGING = `${INDEX}/changing.json`;
+/** The first time, year by year: how far it got. If the app is closed in the middle, the next start goes on there. */
+const BUILDING = `${INDEX}/building.json`;
 const VERSION = 1;
 
 export interface AllSummary {
@@ -106,7 +108,7 @@ export class Summaries {
     return this.run(async () => {
       const until = addMonths(monthOf(today), -2);
       const all = await readJson<AllSummary>(this.store, ALL);
-      if (!all) return this.build(until);
+      if (!all) return this.build(until, true);
       this.all = all;
       const left = await readJson<{ v: number; ids: string[] }>(this.store, CHANGING);
       for (const id of [...(left?.ids ?? []), ...all.unreadable.map(idOf)]) this.changing.set(id, 1);
@@ -118,11 +120,11 @@ export class Summaries {
   }
 
   /** Everything again from the journal's files: the first time, or after a restore. */
-  rebuild(today: ISODate): Promise<AllSummary> {
-    return this.run(() => this.build(addMonths(monthOf(today), -2)));
+  rebuild(today: ISODate, goOn = false): Promise<AllSummary> {
+    return this.run(() => this.build(addMonths(monthOf(today), -2), goOn));
   }
 
-  private async build(until: MonthId): Promise<AllSummary> {
+  private async build(until: MonthId, goOn: boolean): Promise<AllSummary> {
     const ids = new Set<string>();
     for (const f of await this.store.list()) {
       const c = classify(f.path);
@@ -130,18 +132,37 @@ export class Summaries {
       else if (c.type === 'month') ids.add(c.month);
       else if (c.type === 'year') ids.add(c.year);
     }
-    this.all = empty(until);
-    for (const f of await this.store.list(INDEX)) await this.store.remove(f.path);
     this.changing.clear();
-    await this.put([...ids].filter((m) => m.length === 4 || m <= until).sort(), until, true);
+    const half = goOn ? await readJson<AllSummary & { done: string[] }>(this.store, BUILDING) : null;
+    const done: string[] = [];
+    if (half?.through === until) {
+      const { done: had, ...all } = half;
+      done.push(...had);
+      this.all = all;
+    } else {
+      this.all = empty(until);
+      for (const f of await this.store.list(INDEX)) await this.store.remove(f.path);
+    }
+    const covered = [...ids].filter((m) => m.length === 4 || m <= until).sort();
+    for (const year of new Set(covered.map((m) => m.slice(0, 4)))) {
+      if (done.includes(year)) continue;
+      done.push(year);
+      await this.put(
+        covered.filter((m) => m.startsWith(year)),
+        until,
+        done,
+      );
+    }
+    await this.store.writeText(ALL, JSON.stringify(this.all));
+    if (this.store.exists(BUILDING)) await this.store.remove(BUILDING);
     return this.all;
   }
 
   /**
    * Reads these months and years, and everything being changed, from their files, and puts them in place of what
-   * the summaries had.
+   * the summaries had. `building`: the years there are so far, while they are made for the first time.
    */
-  private async put(ids: string[], through: MonthId, fresh = false): Promise<void> {
+  private async put(ids: string[], through: MonthId, building?: string[]): Promise<void> {
     const taken = new Map(this.changing);
     const list = [...new Set([...ids, ...taken.keys()])];
     const all: AllSummary = {
@@ -160,7 +181,7 @@ export class Summaries {
       else if (id <= through) byYear.set(id.slice(0, 4), [...(byYear.get(id.slice(0, 4)) ?? []), id]);
     }
     for (const [year, months] of byYear) {
-      const had = fresh ? null : await readJson<YearSummary>(this.store, yearFile(year));
+      const had = building ? null : await readJson<YearSummary>(this.store, yearFile(year));
       // The year's summary is gone or damaged: all of its months are read, not only these.
       const known = [...Object.keys(all.counts), ...months].filter((m) => m.startsWith(year));
       const need = had ? months : [...new Set(known)];
@@ -186,7 +207,8 @@ export class Summaries {
         next.days.push(...read.days);
 
         const mm = m.slice(5);
-        if (!on.has(mm)) on.set(mm, fresh ? { v: VERSION, days: [] } : await readJson<OnFile>(this.store, onFile(mm)));
+        if (!on.has(mm))
+          on.set(mm, (await readJson<OnFile>(this.store, onFile(mm))) ?? (building ? { v: VERSION, days: [] } : null));
         const o = on.get(mm);
         if (o) o.days = [...o.days.filter((d) => monthOf(d.date) !== m), ...read.days.filter(shows).map(onDay)];
       }
@@ -197,7 +219,7 @@ export class Summaries {
     for (const [mm, o] of on) if (o) await this.store.writeText(onFile(mm), JSON.stringify(o));
     this.all = all;
     // Last: until it says so, the old one stands and the months are read again at the next start.
-    await this.store.writeText(ALL, JSON.stringify(all));
+    await this.store.writeText(building ? BUILDING : ALL, JSON.stringify(building ? { ...all, done: building } : all));
     for (const [id, n] of taken) if (this.changing.get(id) === n) this.changing.delete(id);
     if (this.changing.size) await this.mark();
     else if (this.store.exists(CHANGING)) await this.store.remove(CHANGING);

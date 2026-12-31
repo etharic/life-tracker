@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { bankList, stillOffered } from '@/domain/bank';
 import { addMonths, monthName, monthOf } from '@/domain/dates';
@@ -37,6 +37,7 @@ import { Press } from '@/ui/press';
 import { StepHead } from '@/ui/steps';
 import { SuggestPicker } from '@/ui/suggest-picker';
 import { T } from '@/ui/text';
+import { TextField } from '@/ui/text-field';
 import { colors, space, TARGET, type } from '@/ui/theme';
 import { launchStep } from '@/ui/launch';
 import { whole } from '@/features/whole';
@@ -152,8 +153,8 @@ function ChoiceList({
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
 
-  const add = () => {
-    const text = draft.trim();
+  const add = (written: string) => {
+    const text = written.trim();
     setDraft('');
     setAdding(false);
     if (!text) return;
@@ -215,12 +216,13 @@ function ChoiceList({
       )}
       {adding ? (
         <View style={styles.newIdea}>
-          <TextInput
+          <TextField
             autoFocus
             value={draft}
             onChangeText={setDraft}
-            onSubmitEditing={add}
-            onBlur={add}
+            onDone={add}
+            doneOnBlur
+            onBlur={() => setAdding(false)}
             returnKeyType="done"
             placeholder={`A new ${CATEGORY_LABEL[category].toLowerCase()} idea`}
             placeholderTextColor={colors.ink3}

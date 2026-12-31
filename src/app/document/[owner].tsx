@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 import { useJournal } from '@/state/journal';
@@ -20,7 +19,6 @@ import { whole } from '@/features/whole';
  */
 function DocumentScreen() {
   const { owner, path } = useLocalSearchParams<{ owner: string; path: string }>();
-  const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const ref = useJournal((s) =>
@@ -32,7 +30,7 @@ function DocumentScreen() {
 
   return (
     <Room style={styles.fill}>
-      <View style={[styles.bar, { paddingTop: insets.top + space.s }]}>
+      <View style={[styles.bar, { paddingTop: space.l }]}>
         <Press onPress={() => router.back()} accessibilityLabel="Close" hitSlop={12} style={styles.button}>
           <Icon name="xmark" size={16} color={colors.ink} weight="semibold" />
         </Press>

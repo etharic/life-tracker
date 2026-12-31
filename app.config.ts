@@ -27,7 +27,7 @@ const GOOGLE_SCHEME = GOOGLE ? `com.googleusercontent.apps.${GOOGLE.replace(/\.a
 const config: ExpoConfig = {
   name: 'Life-Tracker',
   slug: 'life-tracker',
-  version: '1.46.0',
+  version: '1.47.0',
   scheme: 'lifetracker',
   orientation: 'portrait',
   icon: './assets/icon.png',
@@ -43,6 +43,8 @@ const config: ExpoConfig = {
     config: { usesNonExemptEncryption: false },
     infoPlist: {
       CADisableMinimumFrameDurationOnPhone: true,
+      // Each page decides the clock's colour, as inside Clearline.
+      UIViewControllerBasedStatusBarAppearance: true,
       NSPhotoLibraryUsageDescription: 'Photos you choose are added to that day in your journal.',
       ...(GOOGLE_SCHEME ? { CFBundleURLTypes: [{ CFBundleURLSchemes: [GOOGLE_SCHEME] }] } : {}),
     },
