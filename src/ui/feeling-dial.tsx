@@ -231,12 +231,18 @@ export function FeelingDial({
         <Animated.View style={[styles.orb, ring, orb, !f && { borderColor: p.hairline, borderWidth: 1.5 }]}>
           {compact ? (
             <Animated.View style={[styles.fill, questionStyle]}>
-              <T variant="footnote" weight="600" tone="ink2" style={[styles.center, { maxWidth: size - 22 }]}>
+              <T
+                variant="footnote"
+                weight="600"
+                tone="ink2"
+                maxFontSizeMultiplier={1.15}
+                style={[styles.center, { maxWidth: size - 22 }]}
+              >
                 {question}
               </T>
             </Animated.View>
           ) : !f ? (
-            <T variant="footnote" tone="ink2" style={[styles.center, { maxWidth: size - 40 }]}>
+            <T variant="footnote" tone="ink2" chrome style={[styles.center, { maxWidth: size - 40 }]}>
               Drag or tap the scale
             </T>
           ) : null}
@@ -274,7 +280,7 @@ export function FeelingDial({
         </View>
       </GestureDetector>
       <View style={styles.ends}>
-        <T variant="caption" tone="ink2">
+        <T variant="caption" tone="ink2" narrow>
           {compact ? '0 worst' : '0 worst day ever'}
         </T>
         {compact ? (
@@ -294,7 +300,7 @@ export function FeelingDial({
         ) : value != null ? (
           <TextAction title="Clear" tone="ink2" onPress={clear} accessibilityLabel="Clear the feeling" />
         ) : null}
-        <T variant="caption" tone="ink2">
+        <T variant="caption" tone="ink2" narrow>
           {compact ? '10 best' : '10 best day ever'}
         </T>
       </View>

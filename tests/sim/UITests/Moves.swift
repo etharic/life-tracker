@@ -40,7 +40,7 @@ final class Moves: Sim {
         film("panel opens") { button("New hobby idea").tap(); sleep(1) }
         shot("panel")
         film("panel dragged away") { let g = at(0.5, 0.52); g.press(forDuration: 0.05, thenDragTo: at(0.5, 0.95), withVelocity: 500, thenHoldForDuration: 0); sleep(1) }
-        shot("panel gone")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "the panel should be gone"); shot("panel gone")
     }
     func test3Week() {
         open("/week-start/\(week())"); shot("start week")

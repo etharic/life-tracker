@@ -10,6 +10,9 @@ import * as SecureStore from 'expo-secure-store';
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
+/** Only in the simulator's own build: a pretend Drive on the same machine (tests/sim/drive.mjs), without a sign-in. */
+export const PRETEND = process.env.EXPO_PUBLIC_PRETEND_DRIVE || null;
+
 const discovery: AuthSession.DiscoveryDocument = {
   authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
   tokenEndpoint: 'https://oauth2.googleapis.com/token',
@@ -46,7 +49,7 @@ export async function storedClientId(): Promise<string | null> {
 }
 
 export async function isConnected(): Promise<boolean> {
-  return !!(await SecureStore.getItemAsync(K_REFRESH)) && !!(await storedClientId());
+  return !!PRETEND || (!!(await SecureStore.getItemAsync(K_REFRESH)) && !!(await storedClientId()));
 }
 
 export async function connectedAccount(): Promise<string | null> {
@@ -99,6 +102,7 @@ export class AuthLostError extends Error {}
 
 /** A valid access token, refreshed when needed. */
 export async function accessToken(): Promise<string> {
+  if (PRETEND) return 'test';
   if (access && access.expires - Date.now() > 60_000) return access.token;
   const clientId = await storedClientId();
   const refreshToken = await SecureStore.getItemAsync(K_REFRESH);

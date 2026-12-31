@@ -5,11 +5,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Settings,
   StyleSheet,
+  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
+import { STACK_SCALE } from '@/ui/bar';
 import { TextField } from '@/ui/text-field';
 
 import { monthOf } from '@/domain/dates';
@@ -35,6 +37,7 @@ type Item = { title: string; href: Href; icon: SFSymbol; value: string };
 
 /** Every list in the archive, grouped by how often it grows, each with a live count. */
 function useArchive(): { title: string; items: Item[] }[] {
+  const large = useWindowDimensions().fontScale > STACK_SCALE;
   const days = useJournal((s) => s.days);
   const months = useJournal((s) => s.months);
   const years = useJournal((s) => s.years);
@@ -82,7 +85,7 @@ function useArchive(): { title: string; items: Item[] }[] {
             title: 'Feelings',
             href: '/past/feelings',
             icon: 'square.grid.3x3',
-            value: avg == null ? '' : `${avg.toFixed(1)} this month`,
+            value: avg == null ? '' : large ? avg.toFixed(1) : `${avg.toFixed(1)} this month`,
           },
           { title: 'Health', href: '/past/health', icon: 'heart', value: '' },
         ],
@@ -141,7 +144,7 @@ function useArchive(): { title: string; items: Item[] }[] {
         ],
       },
     ];
-  }, [days, months, years, achievements, challenges, counts, through, today]);
+  }, [days, months, years, achievements, challenges, counts, through, today, large]);
 }
 
 /**

@@ -42,7 +42,7 @@ export function Weekdays() {
                     : `${r.name}, not enough days yet`
                 }
               >
-                <T variant="caption" weight="600" tone="ink2" style={styles.tabular}>
+                <T variant="caption" weight="600" tone="ink2" narrow style={styles.tabular}>
                   {r.avg != null ? r.avg.toFixed(1) : ''}
                 </T>
                 <View style={styles.track}>
@@ -57,7 +57,7 @@ export function Weekdays() {
                     ]}
                   />
                 </View>
-                <T variant="caption" weight="600" tone={r.avg != null ? 'ink' : 'ink3'}>
+                <T variant="caption" weight="600" narrow tone={r.avg != null ? 'ink' : 'ink3'}>
                   {r.name.slice(0, 3)}
                 </T>
               </View>

@@ -13,7 +13,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 90
     # What runs on which phone: tests/sim/JOBS, one a line: name, settings, tests.
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
     steps:
       - uses: actions/checkout@v4
       - name: Xcode 26.6
@@ -38,6 +38,8 @@ jobs:
         uses: actions/cache/save@v4
         with: { path: native, key: "${{ steps.native.outputs.cache-primary-key }}" }
       - name: Its JavaScript
+        # The fourth phone copies to a pretend Drive on this Mac (tests/sim/drive.mjs).
+        env: { EXPO_PUBLIC_PRETEND_DRIVE: "${{ matrix.n == 4 && 'http://127.0.0.1:8766' || '' }}" }
         run: |
           APP=$(ls -d native/*.app); test -f "$APP/main.jsbundle"
           npx expo export:embed --platform ios --dev false --bytecode --bundle-output "$APP/main.jsbundle" --assets-dest "$APP"

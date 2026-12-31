@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingRight: space.l, minHeight: TARGET + 10 },
   bar: { width: 4, alignSelf: 'stretch', marginVertical: space.s, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   barEmpty: { backgroundColor: colors.track },
-  dayNo: { width: 28, fontVariant: ['tabular-nums'] },
+  dayNo: { minWidth: 28, fontVariant: ['tabular-nums'] },
   seg: { marginTop: space.s },
 });
 

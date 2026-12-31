@@ -11,12 +11,15 @@ interface Props extends TextProps {
   center?: boolean;
   /** Custom chrome (buttons, pills) bounds Dynamic Type; body text scales freely. */
   chrome?: boolean;
+  /** A word in a narrow column: it grows a little and never breaks onto a second line. */
+  narrow?: boolean;
 }
 
-export function T({ variant = 'body', tone = 'ink', weight, center, chrome, style, ...rest }: Props) {
+export function T({ variant = 'body', tone = 'ink', weight, center, chrome, narrow, style, ...rest }: Props) {
   return (
     <Text
-      maxFontSizeMultiplier={chrome ? 1.4 : undefined}
+      maxFontSizeMultiplier={narrow ? 1.15 : chrome ? 1.4 : undefined}
+      numberOfLines={narrow ? 1 : undefined}
       style={[
         type[variant],
         // Accent words use the text shade of the accent (it can differ from the fill).

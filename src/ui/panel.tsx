@@ -19,6 +19,8 @@ import { colors, radius, space } from './theme';
 const RISE = appleSpring(0.36);
 /** How far back the page behind moves, and its corners while it is there. */
 const BACK = 0.05;
+/** Pulled this far down (or thrown as far), it goes. */
+const ENOUGH = 80;
 
 /** The page under a panel: it moves back a little as the panel rises, and returns with it. */
 export function Behind({ at, children }: { at: SharedValue<number>; children: ReactNode }) {
@@ -78,7 +80,8 @@ export function Panel({
     onDeactivate: (e) => {
       'worklet';
       const v = -e.velocityY / tall.get();
-      const stay = landing(at.get(), v) > 0.5;
+      // Measured by what is in sight: with the keyboard up, half of the whole would be further than a finger can go.
+      const stay = (1 - landing(at.get(), v)) * tall.get() < Math.min(tall.get() / 2, ENOUGH);
       at.set(withSpring(stay ? 1 : 0, { ...RISE, velocity: v }));
       if (!stay) scheduleOnRN(onClose);
     },

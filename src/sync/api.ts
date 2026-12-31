@@ -2,10 +2,11 @@ import { fetch } from 'expo/fetch';
 import { File } from 'expo-file-system';
 
 import type { FileStore } from '../storage/file-store';
-import { accessToken } from './auth';
+import { accessToken, PRETEND } from './auth';
 
-const API = 'https://www.googleapis.com/drive/v3';
-const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+const HOST = PRETEND ?? 'https://www.googleapis.com';
+const API = `${HOST}/drive/v3`;
+const UPLOAD = `${HOST}/upload/drive/v3`;
 const FOLDER = 'application/vnd.google-apps.folder';
 
 /** A file of the app's in Drive. `props` say what it is: the app never goes by names or folders. */

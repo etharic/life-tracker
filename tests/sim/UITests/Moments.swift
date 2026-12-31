@@ -11,15 +11,16 @@ final class Moments: Sim {
         any("2 places").tap(); sleep(4); shot("places of a day")
         open("/past/health"); see("Steps"); shot("health month")
         film("health month before") { at(0.3, 0.5).press(forDuration: 0.02, thenDragTo: at(0.8, 0.5), withVelocity: 900, thenHoldForDuration: 0); sleep(1) }
-        shot("health before"); button("Year").tap(); sleep(2); shot("health year")
+        see("November"); shot("health before"); at(0.5, 0.47).tap(); sleep(1); shot("health day read"); button("Year").tap(); sleep(2); shot("health year")
         open("/lookback"); shot("look back"); app.swipeUp(); sleep(1); shot("look back down")
     }
     func test1Map() {
         open("/(tabs)/(map)/map"); sleep(3); shot("map")
         let pin = any("A place")
         film("pin") { if pin.exists { pin.tap() } else { at(0.5, 0.45).tap() }; sleep(3) }; shot("pin card")
-        film("card away") { at(0.5, 0.6).press(forDuration: 0.02, thenDragTo: at(0.5, 0.95), withVelocity: 900, thenHoldForDuration: 0); sleep(1) }
-        film("globe") { for _ in 0..<6 { app.pinch(withScale: 0.12, velocity: -4) }; sleep(2) }; shot("globe")
+        see("days here"); film("card away") { swipe(any("days here"), by: 0, 300, speed: 900); sleep(1) }; gone("days here"); shot("card gone")
+        let world = app.maps.firstMatch; print("NOTE map found \(world.exists)")
+        film("globe") { for _ in 0..<6 { (world.exists ? world : app).pinch(withScale: 0.12, velocity: -4) }; sleep(2) }; shot("globe")
         at(0.7, 0.4).press(forDuration: 0.02, thenDragTo: at(0.3, 0.4), withVelocity: 500, thenHoldForDuration: 0); sleep(2); shot("globe turned")
         let group = any(" places"); if group.exists { film("down from the globe") { group.tap(); sleep(3) }; shot("down again") }
     }

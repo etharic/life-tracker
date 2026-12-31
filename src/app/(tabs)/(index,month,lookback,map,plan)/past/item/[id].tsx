@@ -87,16 +87,16 @@ function ItemHistoryPage() {
                   accessibilityLabel={`${monthName(u.month)} ${u.month.slice(0, 4)}, ${u.stat.percent} percent${u.priority ? ', priority' : ''}${u.skill ? ', skill' : ''}`}
                   style={[styles.row, isOpen && styles.rowOpenBoxed]}
                 >
-                  <T variant="headline" style={styles.month}>
+                  <T variant="headline" narrow style={styles.month}>
                     {monthShort(u.month)}
                   </T>
                   <Bar percent={u.stat.percent} />
-                  <T variant="headline" style={styles.pct}>{`${u.stat.percent}%`}</T>
+                  <T variant="headline" narrow style={styles.pct}>{`${u.stat.percent}%`}</T>
                   <View style={styles.tag}>
                     {u.priority || u.skill ? (
                       <>
                         <Icon name="star.fill" size={11} color={colors.accent} />
-                        <T variant="caption" weight="600" tone="accent">
+                        <T variant="caption" weight="600" tone="accent" narrow>
                           {u.priority ? 'priority' : 'skill'}
                         </T>
                       </>

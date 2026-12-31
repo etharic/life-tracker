@@ -402,5 +402,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.l,
     paddingVertical: space.m + 2,
   },
-  year: { width: 52, fontVariant: ['tabular-nums'] },
+  year: { minWidth: 52, fontVariant: ['tabular-nums'] },
 });
