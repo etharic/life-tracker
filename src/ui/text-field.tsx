@@ -1,5 +1,14 @@
+import { File, Paths } from 'expo-file-system';
 import { useRef, useState } from 'react';
-import { TextInput, type TextInputProps } from 'react-native';
+import { Settings, TextInput, type TextInputProps } from 'react-native';
+
+/** Simulator check only (`-LTTyped 1`): every text a field reports, written beside the journal. */
+const typed = Settings.get('LTTyped') == null ? null : new File(Paths.document, 'typed.txt');
+function note(t: string): void {
+  if (!typed) return;
+  if (!typed.exists) typed.create();
+  typed.write(`${typed.textSync()}${Date.now() % 100000} ${t}\n`);
+}
 
 interface Props extends TextInputProps {
   /** The line is finished: its text as it stands in the field, which can be ahead of what the page has drawn. */
@@ -31,6 +40,7 @@ export function TextField({ value = '', onChangeText, onDone, doneOnBlur, onSubm
       value={s.fresh ? s.put : undefined}
       onChangeText={(t) => {
         last.current = t;
+        note(t);
         set((x) => ({ held: t, put: x.put, fresh: false }));
         onChangeText?.(t);
       }}

@@ -46,4 +46,12 @@ final class Writing: Sim {
         for w in ["Water the plants today", "Call the bank tomorrow"] { app.typeText(w + "\n"); sleep(1); see(w) }
         shot("two commitments")
     }
+    /** The first letters after opening the app, ten times over; `typed.txt` holds what the field was given. */
+    func test5First() {
+        for n in 1...10 {
+            open("/(tabs)/(index)", ["-LTTyped", "1"]); app.buttons["Add a commitment"].firstMatch.tap(); sleep(1)
+            app.typeText("Water the plants on day \(n)\n"); sleep(1); see("Water the plants on day \(n)", 4)
+        }
+        shot("ten first lines")
+    }
 }

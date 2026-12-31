@@ -46,7 +46,7 @@ function Coin({ x, y, tint, edge }: { x: number; y: number; tint: string; edge: 
 
 function Falling({ i, of, to, tint, edge }: { i: number; of: number; to: number; tint: string; edge: string }) {
   const y = useSharedValue(-24);
-  const x = W / 2 + ((i * 37) % 44) - 22;
+  const x = W / 2 + ((i * 37) % 29) - 14;
   useEffect(() => {
     const wait = 420 + i * 130;
     y.set(
