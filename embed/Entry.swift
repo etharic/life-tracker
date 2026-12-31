@@ -36,6 +36,7 @@ final class LifeTrackerScreen: ReactNativeViewController {
   override var preferredStatusBarStyle: UIStatusBarStyle { traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent }
   override func viewDidLoad() {
     super.viewDidLoad()
+    guard #available(iOS 17, *) else { return }
     registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (me: LifeTrackerScreen, _: UITraitCollection) in me.setNeedsStatusBarAppearanceUpdate() }
   }
 }

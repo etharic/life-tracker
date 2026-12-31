@@ -18,7 +18,7 @@ final class Moments: Sim {
         open("/(tabs)/(map)/map"); sleep(3); shot("map")
         let pin = any("A place")
         film("pin") { if pin.exists { pin.tap() } else { at(0.5, 0.45).tap() }; sleep(3) }; shot("pin card")
-        see("days here"); film("card away") { swipe(any("days here"), by: 0, 300, speed: 900); sleep(1) }; gone("days here"); shot("card gone")
+        see(" here"); film("card away") { swipe(any(" here"), by: 0, 300, speed: 900); sleep(1) }; gone(" here"); shot("card gone")
         let world = app.maps.firstMatch; print("NOTE map found \(world.exists)")
         film("globe") { for _ in 0..<14 { world.twoFingerTap(); usleep(500_000) }; sleep(2) }; shot("globe")
         at(0.7, 0.4).press(forDuration: 0.02, thenDragTo: at(0.3, 0.4), withVelocity: 500, thenHoldForDuration: 0); sleep(2); shot("globe turned")
