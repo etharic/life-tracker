@@ -8,7 +8,7 @@ public final class LifeTrackerEntry: NSObject {
     // The app-delegate subscribers are deliberately not started: background tasks can only be registered while an app
     // launches, and Life-Tracker is loaded long after that.
     ReactNativeHostManager.shared.initialize()
-    let vc = ReactNativeViewController(moduleName: "main", initialProps: [:], launchOptions: [:])
+    let vc = LifeTrackerScreen(moduleName: "main", initialProps: [:], launchOptions: [:])
     StartScreen.cover(vc.view)
     screen = vc
     lendWindow()
@@ -28,6 +28,15 @@ public final class LifeTrackerEntry: NSObject {
     guard !delegate.responds(to: window), let type = object_getClass(delegate) else { return }
     let answer: @convention(block) (AnyObject) -> UIWindow? = { _ in screen?.viewIfLoaded?.window }
     class_addMethod(type, window, imp_implementationWithBlock(answer), "@@:")
+  }
+}
+
+/** Says which colour the clock has, light on dark pages: left to iOS, it could stay dark on dark after some starts. */
+final class LifeTrackerScreen: ReactNativeViewController {
+  override var preferredStatusBarStyle: UIStatusBarStyle { traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent }
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (me: LifeTrackerScreen, _: UITraitCollection) in me.setNeedsStatusBarAppearanceUpdate() }
   }
 }
 

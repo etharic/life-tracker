@@ -29,6 +29,10 @@ jobs:
         run: |
           read -r RUN HASH < embed/KIT_RUN || true
           if [ "$HASH" = "$(bash embed/source-hash.sh)" ]; then gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n kit -D artifacts; else bash embed/kit.sh; fi
+      # Handed over first: the merged app can be tested while the screens are still being compared.
+      - uses: actions/upload-artifact@v4
+        if: github.job == 'inside'
+        with: { name: kit, path: artifacts, retention-days: 30 }
       - if: github.job == 'inside'
         run: |
           bash embed/host.sh
@@ -51,9 +55,6 @@ jobs:
             kit.log
             host.log
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        if: github.job == 'inside'
-        with: { name: kit, path: artifacts, retention-days: 30 }
   original:
     runs-on: macos-26
     timeout-minutes: 120
