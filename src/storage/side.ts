@@ -9,9 +9,9 @@ import {
   type HealthSums,
 } from '../domain/health';
 import {
+  addVisits,
   before,
   dayOf,
-  monthsOf,
   parseVisits,
   readNotes,
   serializeVisits,
@@ -35,6 +35,10 @@ export const placesPath = (m: MonthId) => `${monthFolder(m)}/places.json`;
 const HEALTH_SUMS = `${INDEX}/health.json`;
 const PLACES = `${INDEX}/places.json`;
 const VERSION = 1;
+/** Before any phone could have noted anything. */
+const FIRST: MonthId = '1970-01';
+/** Months read between two notes of how far a summary is. */
+const NOTED = 60;
 
 /** Notes from outside, in the order they were written. */
 export interface Inbox {
@@ -58,8 +62,15 @@ export function sideReadable(path: string, text: string): boolean | null {
   }
 }
 
+interface SumsFile {
+  v: number;
+  /** Only while it is being made: the last month that is in it. */
+  upTo?: MonthId;
+  months: Record<MonthId, HealthSums>;
+}
 interface PlacesFile {
   v: number;
+  upTo?: MonthId;
   places: Place[];
   last: Extract<Note, { k: 'move' }> | null;
 }
@@ -101,42 +112,46 @@ export class SideFiles {
       return null;
     }
   }
-  private async monthsWith(name: 'health' | 'places'): Promise<MonthId[]> {
-    return (await this.store.list())
-      .map((f) => new RegExp(`^\\d{4}/(\\d{4}-\\d{2})/${name}\\.json$`).exec(f.path)?.[1])
-      .filter((m): m is MonthId => !!m)
-      .sort();
+  /**
+   * A summary made again from the files, month by month. How far it is gets noted now and then, so that closing the
+   * app in between costs only the last few years. Looking for each month's file is far less than listing every day.
+   */
+  private async build<T extends { v: number; upTo?: MonthId }>(
+    path: string,
+    fileOf: (m: MonthId) => string,
+    none: T,
+    add: (all: T, m: MonthId) => Promise<void>,
+  ): Promise<T> {
+    const had = await this.summary<T>(path);
+    if (had && !had.upTo) return had;
+    const all = had ?? none;
+    const end = addMonths(monthOf(new Date().toISOString().slice(0, 10)), 1);
+    for (let m = all.upTo ? addMonths(all.upTo, 1) : FIRST, n = 1; m <= end; m = addMonths(m, 1)) {
+      if (!this.store.exists(fileOf(m))) continue;
+      await add(all, m);
+      all.upTo = m;
+      if (n++ % NOTED === 0) await this.store.writeText(path, JSON.stringify(all));
+    }
+    delete all.upTo;
+    await this.store.writeText(path, JSON.stringify(all));
+    return all;
   }
 
   /** Each month's averages. Made again from the files when it is missing. */
   async sums(): Promise<Record<MonthId, HealthSums>> {
-    const had = await this.summary<{ v: number; months: Record<MonthId, HealthSums> }>(HEALTH_SUMS);
-    if (had) return had.months;
-    const months: Record<MonthId, HealthSums> = {};
-    for (const m of await this.monthsWith('health')) months[m] = sumsOf(await this.health(m).catch(() => ({})));
-    await this.store.writeText(HEALTH_SUMS, JSON.stringify({ v: VERSION, months }));
-    return months;
+    const none: SumsFile = { v: VERSION, months: {} };
+    const all = await this.build(HEALTH_SUMS, healthPath, none, async (to, m) => {
+      to.months[m] = sumsOf(await this.health(m).catch(() => ({})));
+    });
+    return all.months;
   }
 
   /** The one short list the map reads. */
   async places(): Promise<PlacesFile> {
-    const had = await this.summary<PlacesFile>(PLACES);
-    if (had) return had;
-    const all: PlacesFile = { v: VERSION, places: [], last: null };
-    let carried: Visit[] = [];
-    let previous = '';
-    for (const m of await this.monthsWith('places')) {
-      const own = await this.visits(m).catch(() => []);
-      const from = previous && addMonths(previous, 1) === m ? carried : [];
-      all.places = withMonth(all.places, m, [...from, ...own], this.dayStart());
-      // A stay that went on into a month without a file of its own.
-      const next = addMonths(m, 1);
-      if (own.some((v) => monthsOf(v, this.dayStart()).includes(next)))
-        all.places = withMonth(all.places, next, own, this.dayStart());
-      [carried, previous] = [own, m];
-    }
-    await this.store.writeText(PLACES, JSON.stringify(all));
-    return all;
+    const none: PlacesFile = { v: VERSION, places: [], last: null };
+    return this.build(PLACES, placesPath, none, async (to, m) =>
+      addVisits(to.places, m, await this.visits(m).catch(() => []), this.dayStart()),
+    );
   }
 
   /** Puts everything that waits into its month. Returns the months that changed. */

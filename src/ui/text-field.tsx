@@ -33,6 +33,7 @@ export function TextField({ value = '', onChangeText, onDone, doneOnBlur, onSubm
     onDone?.(last.current ?? value);
     last.current = null;
   };
+  if (String(Settings.get('LTTyped')) === '2') return <TextInput {...rest} defaultValue="" />;
   return (
     <TextInput
       {...rest}

@@ -86,7 +86,7 @@ for (let d = start; d <= today; d = add(d, 1)) {
   write(`${d.slice(0, 4)}/${d.slice(0, 7)}/${d}.json`, {
     format: 'journal-v2', date: d, title: pick(TITLES), feeling: 3 + Math.floor(rnd() * 7),
     goals: Object.fromEntries(Object.keys(G).map((c) => [c, rnd() < 0.8])), hobbies: Object.fromEntries(Object.keys(H).map((c) => [c, rnd() < 0.6])),
-    priorities_done: done.map((p) => p.text), priorities_done_ids: done.map((p) => p.id), time_zone: 'Europe/Berlin',
+    priorities_done: done.map((p) => p.text), priorities_done_ids: done.map((p) => ({ id: p.id, text: p.text })), time_zone: 'Europe/Berlin',
     ...(doc.length ? { attachments: doc } : {}),
     ...(files.length ? { attachments: files.map((f) => ({ kind: { jpg: 'photo', mov: 'video', m4a: 'audio' }[f.split('.')[1]], file: `media/${f}`, added_at: `${d}T${f.slice(11, 19).replaceAll('-', ':')}`, ...(f.endsWith('m4a') ? { duration: 7.4 } : {}) })) } : {}),
     writing: rnd() < 0.7 ? `${pick(TEXT)}\n\n${pick(TEXT)}` : '',

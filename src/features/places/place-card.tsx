@@ -69,11 +69,16 @@ export function PlaceCard({ place, height, onClose }: { place: Place | null; hei
   const days = useMemo(() => (shown ? daysAt(shown) : []), [shown]);
   if (!shown) return null;
   return (
-    <Animated.View style={[styles.card, { height: tall }, style]}>
+    <Animated.View style={[styles.card, { height: tall }, style]} onAccessibilityEscape={onClose}>
       <GestureDetector gesture={pan}>
         <View style={styles.head}>
           <View style={styles.grip} />
-          <T variant="title3" accessibilityRole="header">
+          <T
+            variant="title3"
+            accessibilityRole="header"
+            accessibilityActions={[{ name: 'close', label: 'Close' }]}
+            onAccessibilityAction={onClose}
+          >
             {days.length === 1 ? '1 day here' : `${days.length} days here`}
           </T>
         </View>

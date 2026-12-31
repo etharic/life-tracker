@@ -10,6 +10,8 @@ UDID=$(xcrun simctl list devices available -j | NAME="$NAME" python3 -c '
 import json, os, sys
 d = [d for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS" in rt for d in ds]
 print(([x for x in d if x["name"] == os.environ["NAME"]] or [x for x in d if "Pro" in x["name"]] or d)[-1]["udid"])')
+# Midday for the tests: near midnight the journal's day and the clock's are not the same.
+sudo ln -sf "/usr/share/zoneinfo/Etc/GMT$(printf '%+d' $((10#$(date -u +%H) - 12)))" /etc/localtime; date
 sudo mdutil -a -i off >/dev/null 2>&1 || true
 xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b >/dev/null
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true

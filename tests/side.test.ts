@@ -198,6 +198,38 @@ describe('places', () => {
     expect((await p.side.places()).places).toEqual(list);
   });
 
+  test('closed again and again while the lists are made anew, they come out the same', async () => {
+    const p = new Phone();
+    for (let y = 2007; y < 2027; y++)
+      for (let m = 1; m <= 12; m++) {
+        const mm = `${y}-${String(m).padStart(2, '0')}`;
+        put(p, mm, [visit(`${mm}-10T09:00`, `${mm}-10T17:00`, m % 2 ? LIB : HOME)]);
+        await p.side.takeIn();
+        p.files.set(`${y}/${mm}/health.json`, serializeHealth(mm, { [`${mm}-10`]: { steps: y + m } }));
+      }
+    const lists = async (s: SideFiles) => [(await s.places()).places, await s.sums()];
+    const whole = await lists(p.side);
+    p.files.delete('.index/places.json');
+    p.files.delete('.index/health.json');
+    let left = 0;
+    const store = {
+      ...p.store,
+      readText: async (f: string) => {
+        if (left-- <= 0) return new Promise<null>(() => undefined);
+        return p.store.readText(f);
+      },
+    } as unknown as Store;
+    let again: unknown;
+    for (let n = 0; n < 40 && !again; n++) {
+      left = 75;
+      const s = new SideFiles(store, p, () => 4);
+      const real = p.files.size;
+      again = await Promise.race([lists(s), new Promise((r) => setTimeout(r, 60))]);
+      expect(p.files.size).toBeGreaterThanOrEqual(real);
+    }
+    expect(again).toEqual(whole);
+  });
+
   test('after fifty years, one more visit reads as many files as after one', async () => {
     const reads: number[] = [];
     for (const years of [1, 50]) {

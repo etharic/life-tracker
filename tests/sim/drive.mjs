@@ -63,7 +63,8 @@ function behind(what) {
       if (!is.has(p)) missing.push(p);
       else if (!readFileSync(join(journal, p)).equals(readFileSync(join(out, 'kept', p)))) other.push(p);
     }
-    const r = { files: was.length, missing, other }; log(JSON.stringify(r)); return r;
+    const r = { files: was.length, missing, other };
+    for (const p of other) log(`${p}\nCOPY ${readFileSync(join(out, 'kept', p), 'utf8')}\nPHONE ${readFileSync(join(journal, p), 'utf8')}`); log(JSON.stringify(r)); return r;
   }
   return { error: what };
 }
