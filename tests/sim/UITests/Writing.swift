@@ -46,20 +46,10 @@ final class Writing: Sim {
         for w in ["Water the plants today", "Call the bank tomorrow"] { app.typeText(w + "\n"); sleep(1); see(w) }
         shot("two commitments")
     }
-    /** Where do letters go astray: our field, a bare one, one of Apple's, or only when written faster than any hand? */
-    func test6Kinds() {
-        let w = "Water the plants on day "
-        func got(_ a: XCUIApplication) -> String { (a.textFields.matching(NSPredicate(format: "hasKeyboardFocus == 1")).firstMatch.value as? String) ?? "-" }
-        for n in 1...16 {
-            open("/(tabs)/(index)", ["-LTTyped", "3"]); app.buttons["Add a commitment"].firstMatch.tap(); sleep(1)
-            app.typeText(w); sleep(1); let g = got(app); print("NOTE ours \(n) \(Int(Date().timeIntervalSince1970) % 1000) \(g == w ? "right" : "wrong"): \(g)")
-            app.terminate()
-        }
-    }
-    /** The first letters after opening the app, ten times over; `typed.txt` holds what the field was given. */
+    /** The first letters after opening the app, ten times over, faster than any hand: the cursor stays with the writing. */
     func test5First() {
         for n in 1...10 {
-            open("/(tabs)/(index)", ["-LTTyped", "1"]); app.buttons["Add a commitment"].firstMatch.tap(); sleep(1)
+            open("/(tabs)/(index)"); app.buttons["Add a commitment"].firstMatch.tap(); sleep(1)
             app.typeText("Water the plants on day \(n)\n"); sleep(1); see("Water the plants on day \(n)", 4)
         }
         shot("ten first lines")

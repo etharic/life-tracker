@@ -20,7 +20,7 @@ final class Moments: Sim {
         film("pin") { if pin.exists { pin.tap() } else { at(0.5, 0.45).tap() }; sleep(3) }; shot("pin card")
         see("days here"); film("card away") { swipe(any("days here"), by: 0, 300, speed: 900); sleep(1) }; gone("days here"); shot("card gone")
         let world = app.maps.firstMatch; print("NOTE map found \(world.exists)")
-        film("globe") { for _ in 0..<6 { (world.exists ? world : app).pinch(withScale: 0.12, velocity: -4) }; sleep(2) }; shot("globe")
+        film("globe") { for _ in 0..<14 { world.twoFingerTap(); usleep(500_000) }; sleep(2) }; shot("globe")
         at(0.7, 0.4).press(forDuration: 0.02, thenDragTo: at(0.3, 0.4), withVelocity: 500, thenHoldForDuration: 0); sleep(2); shot("globe turned")
         let group = any(" places"); if group.exists { film("down from the globe") { group.tap(); sleep(3) }; shot("down again") }
     }

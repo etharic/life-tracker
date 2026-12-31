@@ -65,7 +65,7 @@ for f in sorted(os.listdir(out + '/films')):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{out}/films/{f}', '-vf', 'fps=30,mpdecimate=hi=768:lo=256:frac=0.02,scale=230:-1,tile=10x5', '-frames:v', '1', '-q:v', '3', f'{out}/film {f[:-4]}.jpg'])
 P
 xcrun simctl spawn "$UDID" log show --last 20m --predicate "process == \"$(basename "$APP" .app)\" AND messageType >= error" --style compact 2>/dev/null | tail -300 > "$OUT/app.log"
-cp "$DATA"/Documents/*.json "$DATA"/Documents/typed.txt "$DATA"/Documents/spy.txt "$DATA"/Documents/book-check.* "$OUT/" 2>/dev/null
+cp "$DATA"/Documents/*.json "$DATA"/Documents/book-check.* "$OUT/" 2>/dev/null
 (cd "$DATA/Documents" && find . -maxdepth 4 -not -path './.*/*' | head -200 > "$OUT/files.txt")
 kill $PIXEL $DRIVE; rm -rf "$OUT/drive/kept"
 for f in "$OUT"/pixel/LifeTracker_*; do [ -f "$f" ] && { echo "== $(basename "$f")"; ffprobe -v error -show_entries format=duration:format_tags=creation_time,date:stream=codec_name,width,height,nb_frames -of compact "$f"; mdls -n kMDItemContentCreationDate "$f"; sips -g pixelWidth -g creation "$f" 2>/dev/null; tail -c 60 "$f" | strings; }; done > "$OUT/pixel.txt" 2>&1
